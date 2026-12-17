@@ -229,17 +229,18 @@ function texture() {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(rampUV, 2));
   g.computeVertexNormals();
   rampMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, map: texture(), roughness: .55, metalness: .05, clearcoat: .35, clearcoatRoughness: .25, side: THREE.DoubleSide }); rampGeo = g;
-  rampMat.userData.fx = { uMacro: { value: .25 }, uWear: { value: .3 }, uDetail: { value: .5 }, uDScale: { value: 1 }, uWet: { value: 0 }, uWetCol: { value: new THREE.Color(0, 0, 0) }, uDust: { value: 0 } };
+  rampMat.userData.fx = { uMacro: { value: .25 }, uWear: { value: .3 }, uDetail: { value: .5 }, uDScale: { value: 1 }, uWet: { value: 0 }, uWetCol: { value: new THREE.Color(0, 0, 0) }, uDust: { value: 0 }, uDetTex: { value: null }, uDetOn: { value: 0 }, uDetScale: { value: 1 }, uDetStr: { value: .8 }, uDetTint: { value: new THREE.Color(1, 1, 1) } };
   rampMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, rampMat.userData.fx);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec2 vRU;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;vRU=uv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWP;varying vec2 vRU;uniform float uMacro,uWear,uDetail,uDScale,uWet,uDust;uniform vec3 uWetCol;
+varying vec3 vWP;varying vec2 vRU;uniform float uMacro,uWear,uDetail,uDScale,uWet,uDust,uDetOn,uDetScale,uDetStr;uniform vec3 uWetCol,uDetTint;uniform sampler2D uDetTex;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}
 float rampH(vec3 w){return fbm(w.xz*.012*uDScale+w.y*.004)*.7+fbm(w.xz*.03*uDScale)*.3;}`)
     .replace('#include <map_fragment>', `#include <map_fragment>
+float dl=.5,dnear=0.;if(uDetOn>0.){dnear=1.-smoothstep(220.,950.,length(vViewPosition));if(dnear>0.){vec2 dp=vWP.xz*.011*uDetScale+vec2(vWP.y*.007*uDetScale);float d1=dot(texture2D(uDetTex,dp).rgb,vec3(.3333)),d2=dot(texture2D(uDetTex,dp*3.7+.31).rgb,vec3(.3333));dl=d1*.62+d2*.38;vec3 dm=clamp(vec3(dl*2.)*mix(vec3(1.),uDetTint*1.6,.25),0.,2.2);diffuseColor.rgb*=mix(vec3(1.),dm,uDetStr*dnear);}}
 float mac=fbm(vWP.xz*.0016+vWP.y*.0007);diffuseColor.rgb*=1.+uMacro*(mac-.5)*1.6;
 float edge=max(smoothstep(.1,0.,vRU.x),smoothstep(.9,1.,vRU.x));float wear=0.;if(edge>.01&&uWear>0.){wear=uWear*edge*smoothstep(.35,.75,vn(vWP.xz*.05)*.65+vn(vWP.xz*.13)*.35);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.06,wear);}
 float dust=0.;if(uDust>0.){dust=uDust*smoothstep(.45,.8,fbm(vWP.xz*.02+3.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.58,.47),dust*.6);}
@@ -247,7 +248,7 @@ float puddle=0.;if(uWet>0.){puddle=uWet*smoothstep(.5,.62,fbm(vWP.xz*.0045+7.));
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor=mix(roughnessFactor,.05,puddle);roughnessFactor=mix(roughnessFactor,.95,dust*.7);roughnessFactor=mix(roughnessFactor,roughnessFactor*.55,wear);`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if(uDetail>0.){float hh=rampH(vWP)*(1.-puddle);vec2 dH=vec2(dFdx(hh),dFdy(hh))*uDetail*38./(1.+length(vViewPosition)*.0012);vec3 sp=-vViewPosition;vec3 sX=normalize(dFdx(sp)),sY=normalize(dFdy(sp));vec3 R1=cross(sY,normal),R2=cross(normal,sX);float fD=dot(sX,R1)*faceDirection;vec3 vG=sign(fD)*(dH.x*R1+dH.y*R2);normal=normalize(abs(fD)*normal-vG);}`);
+if(uDetail>0.){float hh=rampH(vWP)*(1.-puddle)+(dl-.5)*uDetOn*dnear*2.2;vec2 dH=vec2(dFdx(hh),dFdy(hh))*uDetail*38./(1.+length(vViewPosition)*.0012);vec3 sp=-vViewPosition;vec3 sX=normalize(dFdx(sp)),sY=normalize(dFdy(sp));vec3 R1=cross(sY,normal),R2=cross(normal,sX);float fD=dot(sX,R1)*faceDirection;vec3 vG=sign(fD)*(dH.x*R1+dH.y*R2);normal=normalize(abs(fD)*normal-vG);}`);
   };
   const m = new THREE.Mesh(g, rampMat);
   m.castShadow = m.receiveShadow = true; scene.add(m); rampMeshRef = m;
@@ -909,6 +910,7 @@ function setTheme(id) {
   activeDispose = null; ctx.reset();
   try { const d = th.apply(ctx); if (typeof d === 'function') activeDispose = d; } catch (e) { console.error('theme ' + id, e); }
   themeId = th.id; localStorage.setItem('skysurf_theme', themeId);
+  { const f = rampMat.userData.fx; f.uDetOn.value = 0; const fx = window.FloorTex && FloorTex[themeId]; if (fx) { try { const r = fx(); const t = r.detail; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; f.uDetTex.value = t; f.uDetScale.value = r.scale || 1; f.uDetStr.value = r.strength || .8; f.uDetTint.value.setRGB(r.tint[0], r.tint[1], r.tint[2]); f.uDetOn.value = 1; } catch (e) { console.error('floor detail ' + themeId, e); } } }
   if (window.ThemeMusic) ThemeMusic.set(themeId); if (window.Ambience) Ambience.set(themeId); if (window.Loco) Loco.set(themeId);
   const sel = $('themeSel'); if (sel) sel.value = themeId;
 }
@@ -932,5 +934,5 @@ restartRun();
 window.__render = renderFrame;
 requestAnimationFrame(frame);
 
-window.__g = { sideAt: i => MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G, W, ANG };
+window.__vm = vm; window.__g = { sideAt: i => MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G, W, ANG };
 })();
