@@ -1,0 +1,398 @@
+{
+ "app": "chord-synth",
+ "version": 2,
+ "name": "My song 17/12/2026",
+ "G": {
+  "root": 9,
+  "scale": "minor",
+  "tempo": 84,
+  "vol": 0.7,
+  "bars": 4,
+  "metro": false
+ },
+ "SEL": 0,
+ "tracks": [
+  {
+   "name": "Pads",
+   "mute": false,
+   "ctype": "9th",
+   "style": "pad",
+   "pattern": "random",
+   "oct": 0,
+   "wave": "sawtooth",
+   "cutoff": 1400,
+   "res": 1.5,
+   "attack": 0.5,
+   "release": 1.6,
+   "reverb": 0.5,
+   "delay": 0.2,
+   "vol": 0.7,
+   "events": [
+    {
+     "beat": 0.001,
+     "type": "down",
+     "deg": 0
+    },
+    {
+     "beat": 3.95,
+     "type": "up",
+     "deg": 0
+    },
+    {
+     "beat": 4,
+     "type": "down",
+     "deg": 2
+    },
+    {
+     "beat": 7.95,
+     "type": "up",
+     "deg": 2
+    },
+    {
+     "beat": 8,
+     "type": "down",
+     "deg": 5
+    },
+    {
+     "beat": 11.95,
+     "type": "up",
+     "deg": 5
+    },
+    {
+     "beat": 12,
+     "type": "down",
+     "deg": 6
+    },
+    {
+     "beat": 15.95,
+     "type": "up",
+     "deg": 6
+    }
+   ]
+  },
+  {
+   "name": "Arpeggio",
+   "mute": false,
+   "ctype": "7th",
+   "style": "arp",
+   "pattern": "random",
+   "oct": 1,
+   "wave": "sawtooth",
+   "cutoff": 3000,
+   "res": 4,
+   "attack": 0.44,
+   "release": 0.25,
+   "reverb": 0.2,
+   "delay": 0.3,
+   "vol": 0.34,
+   "events": [
+    {
+     "beat": 0.001,
+     "type": "down",
+     "deg": 0
+    },
+    {
+     "beat": 3.95,
+     "type": "up",
+     "deg": 0
+    },
+    {
+     "beat": 4,
+     "type": "down",
+     "deg": 2
+    },
+    {
+     "beat": 7,
+     "type": "up",
+     "deg": 2
+    },
+    {
+     "beat": 8,
+     "type": "down",
+     "deg": 5
+    },
+    {
+     "beat": 11.95,
+     "type": "up",
+     "deg": 5
+    },
+    {
+     "beat": 12,
+     "type": "down",
+     "deg": 6
+    },
+    {
+     "beat": 15,
+     "type": "up",
+     "deg": 6
+    }
+   ]
+  },
+  {
+   "name": "Bass",
+   "mute": false,
+   "ctype": "root",
+   "style": "pad",
+   "pattern": "up",
+   "oct": -1,
+   "wave": "sawtooth",
+   "cutoff": 900,
+   "res": 1.5,
+   "attack": 0.01,
+   "release": 0.35,
+   "reverb": 0.08,
+   "delay": 0,
+   "vol": 0.95,
+   "events": [
+    {
+     "beat": 0.001,
+     "type": "down",
+     "deg": 0
+    },
+    {
+     "beat": 1.4,
+     "type": "up",
+     "deg": 0
+    },
+    {
+     "beat": 1.5,
+     "type": "down",
+     "deg": 0
+    },
+    {
+     "beat": 2.4,
+     "type": "up",
+     "deg": 0
+    },
+    {
+     "beat": 2.5,
+     "type": "down",
+     "deg": 0
+    },
+    {
+     "beat": 3.95,
+     "type": "up",
+     "deg": 0
+    },
+    {
+     "beat": 4,
+     "type": "down",
+     "deg": 2
+    },
+    {
+     "beat": 4.8,
+     "type": "up",
+     "deg": 2
+    },
+    {
+     "beat": 5,
+     "type": "down",
+     "deg": 2
+    },
+    {
+     "beat": 5.8,
+     "type": "up",
+     "deg": 2
+    },
+    {
+     "beat": 6,
+     "type": "down",
+     "deg": 2
+    },
+    {
+     "beat": 6.8,
+     "type": "up",
+     "deg": 2
+    },
+    {
+     "beat": 7,
+     "type": "down",
+     "deg": 2
+    },
+    {
+     "beat": 7.8,
+     "type": "up",
+     "deg": 2
+    },
+    {
+     "beat": 8,
+     "type": "down",
+     "deg": 5
+    },
+    {
+     "beat": 9.4,
+     "type": "up",
+     "deg": 5
+    },
+    {
+     "beat": 9.5,
+     "type": "down",
+     "deg": 5
+    },
+    {
+     "beat": 10.4,
+     "type": "up",
+     "deg": 5
+    },
+    {
+     "beat": 10.5,
+     "type": "down",
+     "deg": 5
+    },
+    {
+     "beat": 11.95,
+     "type": "up",
+     "deg": 5
+    },
+    {
+     "beat": 12,
+     "type": "down",
+     "deg": 6
+    },
+    {
+     "beat": 12.8,
+     "type": "up",
+     "deg": 6
+    },
+    {
+     "beat": 13,
+     "type": "down",
+     "deg": 6
+    },
+    {
+     "beat": 13.8,
+     "type": "up",
+     "deg": 6
+    },
+    {
+     "beat": 14,
+     "type": "down",
+     "deg": 6
+    },
+    {
+     "beat": 14.8,
+     "type": "up",
+     "deg": 6
+    },
+    {
+     "beat": 15,
+     "type": "down",
+     "deg": 6
+    },
+    {
+     "beat": 15.8,
+     "type": "up",
+     "deg": 6
+    }
+   ]
+  },
+  {
+   "name": "Melody",
+   "mute": false,
+   "ctype": "root",
+   "style": "pad",
+   "pattern": "random",
+   "oct": 1,
+   "wave": "sine",
+   "cutoff": 9000,
+   "res": 0.5,
+   "attack": 0.02,
+   "release": 1.8,
+   "reverb": 0.6,
+   "delay": 0.3,
+   "vol": 0.6,
+   "events": [
+    {
+     "beat": 0.001,
+     "type": "down",
+     "deg": 2
+    },
+    {
+     "beat": 1.95,
+     "type": "up",
+     "deg": 2
+    },
+    {
+     "beat": 4,
+     "type": "down",
+     "deg": 3
+    },
+    {
+     "beat": 4.95,
+     "type": "up",
+     "deg": 3
+    },
+    {
+     "beat": 5,
+     "type": "down",
+     "deg": 4
+    },
+    {
+     "beat": 6.95,
+     "type": "up",
+     "deg": 4
+    },
+    {
+     "beat": 8,
+     "type": "down",
+     "deg": 5
+    },
+    {
+     "beat": 8.95,
+     "type": "up",
+     "deg": 5
+    },
+    {
+     "beat": 9,
+     "type": "down",
+     "deg": 0
+    },
+    {
+     "beat": 9.45,
+     "type": "up",
+     "deg": 0
+    },
+    {
+     "beat": 9.5,
+     "type": "down",
+     "deg": 1
+    },
+    {
+     "beat": 9.95,
+     "type": "up",
+     "deg": 1
+    },
+    {
+     "beat": 10,
+     "type": "down",
+     "deg": 5
+    },
+    {
+     "beat": 11.45,
+     "type": "up",
+     "deg": 5
+    },
+    {
+     "beat": 11.5,
+     "type": "down",
+     "deg": 6
+    },
+    {
+     "beat": 11.95,
+     "type": "up",
+     "deg": 6
+    },
+    {
+     "beat": 12,
+     "type": "down",
+     "deg": 5
+    },
+    {
+     "beat": 13.95,
+     "type": "up",
+     "deg": 5
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>SKYSURF</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#1a1030;font-family:var(--font,Impact,'Arial Black',system-ui,sans-serif);color:var(--text,#fff);user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 3px 0 rgba(40,10,80,.55)}
+#timer{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:44px;letter-spacing:2px;font-style:italic}
+#best{position:absolute;top:78px;left:50%;transform:translateX(-50%);font-size:16px;opacity:.8;letter-spacing:2px}
+#speed{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);text-align:center;font-style:italic}
+#speed b{font-size:84px;font-weight:400;display:block;line-height:.9}
+#speed span{font-size:16px;letter-spacing:4px;opacity:.85}
+#bar{position:absolute;left:50%;bottom:8px;width:360px;height:8px;transform:translateX(-50%);background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent,#2de2e6),var(--accent2,#ff3cac))}
+#state{position:absolute;bottom:128px;left:50%;transform:translateX(-50%);font-size:16px;letter-spacing:4px;opacity:.6;font-style:italic}#state.s{color:#7ff5ff;opacity:1}#state.g{color:#ffb347;opacity:1}
+#syncw{position:absolute;bottom:20px;left:50%;margin-left:-180px;width:360px;height:4px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden}#sync{height:100%;width:0;background:var(--accent2,#ffe45e)}#wname{position:absolute;right:22px;bottom:22px;font-size:18px;letter-spacing:3px;font-style:italic;opacity:.85}#opts{display:flex;gap:14px;font-family:system-ui,sans-serif;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center}#opts select{font:inherit;padding:4px 8px;border-radius:6px;border:0;background:#fff;color:#2b0b5a}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.8}
+#toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:34px;font-style:italic;opacity:0;transition:opacity .4s;color:#ffe45e}
+#help{position:absolute;left:20px;bottom:20px;font-size:13px;line-height:1.6;opacity:.75;font-family:system-ui,sans-serif;font-weight:700}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:radial-gradient(circle at 50% 40%,rgba(255,120,190,.55),rgba(30,10,70,.88));cursor:pointer;text-align:center}
+#overlay h1{font-size:110px;font-style:italic;letter-spacing:4px;background:linear-gradient(180deg,#fff,#7ff5ff 55%,#ff3cac);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 rgba(30,0,60,.6))}
+#overlay p{font-family:system-ui,sans-serif;font-weight:700;font-size:15px;line-height:1.7;max-width:520px;opacity:.92}
+#maps{display:flex;gap:12px}.map{padding:10px 18px;background:rgba(255,255,255,.15);font-style:italic;font-size:18px;transform:skewX(-8deg);border:2px solid transparent}.map small{display:block;font-family:system-ui,sans-serif;font-size:12px;opacity:.8}.map.sel{background:#ff3cac;border-color:#fff}.map:hover{background:rgba(255,255,255,.3)}
+#go{font-size:26px;padding:12px 44px;background:#ffe45e;color:#2b0b5a;font-style:italic;transform:skewX(-10deg);box-shadow:0 6px 0 #b8941a}
+#sens{font-family:system-ui,sans-serif;font-size:14px;font-weight:700}
+#fin{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(30,10,70,.6);font-style:italic;pointer-events:none}
+#fin h2{font-size:80px;color:#ffe45e}#fin div{font-size:44px}#fin p{font-family:system-ui,sans-serif;font-size:16px}
+#vols{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:8px 0}.vrow{font-size:13px;opacity:.9}.vrow input{width:90px;vertical-align:middle}
+#muteBtn{position:fixed;top:12px;right:12px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,15,40,.55);color:#fff;font-size:20px;cursor:pointer;pointer-events:auto;backdrop-filter:blur(6px)}#muteBtn:hover{background:rgba(60,45,110,.75)}#muteBtn.off{background:rgba(160,30,50,.65)}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="timer">0:00.000</div><div id="best"></div><div id="cross"></div><div id="toast"></div>
+  <div id="speed"><b id="spd">0</b><span>UNITS / SEC</span></div>
+  <div id="wname"></div>
+  <div id="state">AIRBORNE</div>
+  <div id="bar"><i id="prog"></i></div><div id="syncw" style="bottom:22px"><div id="sync"></div></div>
+  <div id="help">MOUSE aim &amp; steer · SPACE hop (hold) · M A/D strafing · 1-9/wheel knife · F inspect · V skin · click slash · G theme<br>R respawn · T restart run · ESC menu</div>
+</div>
+<div id="fin"><h2>FINISH!</h2><div id="ft"></div><p id="fb"></p><p>Press T to run again</p></div>
+<div id="overlay">
+  <h1>SKYSURF</h1>
+  <p><b>MOUSE + JUMP ONLY.</b> Aim the camera the way you want to go and move the mouse smoothly: turning left or right makes you strafe that way automatically, and on a ramp you are pressed into the slope for you. Hold <b>SPACE</b> to hop (auto-bhop). Wide, smooth curves keep speed; jerky flicks lose it. Press <b>M</b> for classic A/D strafing instead.</p>
+  <div id="maps"></div>
+  <div id="opts"><label id="themeBox">Graphics <select id="themeSel"></select></label><label id="knifeBox">Knife <select id="knifeSel"></select></label><label id="knifeBox2">Skin <select id="skinSel"></select></label><label id="qualBox">Quality <select id="qualSel"><option value="auto">Auto (smooth)</option><option value="high">High</option><option value="med">Medium</option><option value="low">Low</option></select></label><label id="handBox">Gloves <select id="handSel"></select></label></div>
+  <div id="vols"><div class="vrow">Master <input id="vol_master" type="range" min="0" max="1" step="0.01"></div>
+  <div class="vrow">Music <input id="vol_music" type="range" min="0" max="1" step="0.01"></div>
+  <div class="vrow">Effects <input id="vol_sfx" type="range" min="0" max="1" step="0.01"></div>
+  <div class="vrow">Wind <input id="vol_wind" type="range" min="0" max="1" step="0.01"></div>
+  <div class="vrow">Steps <input id="vol_steps" type="range" min="0" max="1" step="0.01"></div>
+  <div class="vrow">Voice <input id="vol_voice" type="range" min="0" max="1" step="0.01"></div>
+  <div class="vrow"><label><input id="opt_bob" type="checkbox" style="width:auto"> Head bob</label></div>
+  </div>
+  <div id="sens">Sensitivity <input id="sensr" type="range" min="0.3" max="8" step="0.1" value="2"> <span id="sensv">2.0</span></div>
+  <div id="go">CLICK TO PLAY</div>
+</div>
+<button id="muteBtn" title="Mute (N)">🔊</button>
+<script src="three.min.js"></script>
+<script src="weapons.js?v=3"></script>
+<script src="knives_a.js"></script>
+<script src="knives_b.js"></script>
+<script src="hands.js"></script>
+<script src="themes.js?v=1"></script>
+<script src="themes_a.js"></script>
+<script src="themes_b.js"></script>
+<script src="theme_skysurf.js"></script>
+<script src="theme_fortnite.js"></script>
+<script src="theme_valorant.js"></script>
+<script src="theme_rust.js"></script>
+<script src="theme_rocketleague.js"></script>
+<script src="theme_csgo.js?v=2"></script>
+<script src="theme_minecraft.js"></script>
+<script src="theme_synthwave.js?v=2"></script>
+<script src="theme_arcane.js?v=3"></script>
+<script src="theme_thunder.js?v=3"></script>
+<script src="theme_overgrowth.js?v=3"></script>
+<script src="theme_chrono.js?v=3"></script>
+<script src="theme_solar.js?v=3"></script>
+<script src="stepfx.js?v=5"></script>
+<script src="steps/samples.js?v=2"></script>
+<script src="steps/step_cloud.js?v=1"></script>
+<script src="steps/step_dust.js?v=1"></script>
+<script src="steps/step_glass.js?v=1"></script>
+<script src="steps/step_grass.js?v=1"></script>
+<script src="steps/step_metal.js?v=1"></script>
+<script src="steps/step_stone.js?v=1"></script>
+<script src="steps/step_wood.js?v=1"></script>
+<script src="steps/voice_breathy.js?v=1"></script>
+<script src="steps/voice_soft.js?v=1"></script>
+<script src="music.js?v=5"></script>
+<!--PROPS-->
+<script src="skysurf_propkit.js?v=1"></script>
+<script src="props/prop_airship.js?v=1"></script>
+<script src="props/prop_aqueduct.js?v=1"></script>
+<script src="props/prop_archipelago.js?v=1"></script>
+<script src="props/prop_banners.js?v=1"></script>
+<script src="props/prop_bells.js?v=1"></script>
+<script src="props/prop_biglantern.js?v=1"></script>
+<script src="props/prop_birds.js?v=1"></script>
+<script src="props/prop_blossom.js?v=1"></script>
+<script src="props/prop_bridge.js?v=1"></script>
+<script src="props/prop_butterflies.js?v=1"></script>
+<script src="props/prop_cascade.js?v=1"></script>
+<script src="props/prop_cathedral.js?v=1"></script>
+<script src="props/prop_clocktower.js?v=1"></script>
+<script src="props/prop_comets.js?v=1"></script>
+<script src="props/prop_crystals.js?v=1"></script>
+<script src="props/prop_dockballoon.js?v=1"></script>
+<script src="props/prop_greenhouse.js?v=1"></script>
+<script src="props/prop_kites.js?v=1"></script>
+<script src="props/prop_lanternstring.js?v=1"></script>
+<script src="props/prop_lighthouse.js?v=1"></script>
+<script src="props/prop_mesas.js?v=1"></script>
+<script src="props/prop_microplanets.js?v=1"></script>
+<script src="props/prop_mountains.js?v=1"></script>
+<script src="props/prop_observatory.js?v=1"></script>
+<script src="props/prop_rainbow.js?v=1"></script>
+<script src="props/prop_ringgate.js?v=1"></script>
+<script src="props/prop_ringplanet.js?v=1"></script>
+<script src="props/prop_rockarch.js?v=1"></script>
+<script src="props/prop_shrine.js?v=1"></script>
+<script src="props/prop_skysail.js?v=1"></script>
+<script src="props/prop_skywhale.js?v=1"></script>
+<script src="props/prop_spiralstairs.js?v=1"></script>
+<script src="props/prop_temple.js?v=1"></script>
+<script src="props/prop_terraces.js?v=1"></script>
+<script src="props/prop_village.js?v=1"></script>
+<script src="props/prop_voidfall.js?v=1"></script>
+<script src="props/prop_volcano.js?v=1"></script>
+<script src="props/prop_windmill.js?v=1"></script>
+<script src="props/prop_windribbons.js?v=1"></script>
+<script src="props/prop_worldtree.js?v=1"></script>
+<script src="skysurf_props_loader.js?v=3"></script>
+<script src="skysurf_polish.js?v=1"></script>
+<script src="skysurf_polish2.js?v=1"></script>
+<!--/PROPS-->
+<!--BAYOU-->
+<script>window.BayouProps=window.BayouProps||[];</script>
+<script src="props/bayou_barrels.js?v=1"></script>
+<script src="props/bayou_bats.js?v=1"></script>
+<script src="props/bayou_bottle_tree.js?v=1"></script>
+<script src="props/bayou_bridge_arch.js?v=1"></script>
+<script src="props/bayou_canoe.js?v=1"></script>
+<script src="props/bayou_charm_string.js?v=1"></script>
+<script src="props/bayou_crates_nets.js?v=1"></script>
+<script src="props/bayou_cypress.js?v=1"></script>
+<script src="props/bayou_cypress_moss.js?v=1"></script>
+<script src="props/bayou_deadtree.js?v=1"></script>
+<script src="props/bayou_dock.js?v=1"></script>
+<script src="props/bayou_far_cypress_line.js?v=1"></script>
+<script src="props/bayou_far_lights.js?v=1"></script>
+<script src="props/bayou_far_village.js?v=1"></script>
+<script src="props/bayou_firefly_swarm.js?v=1"></script>
+<script src="props/bayou_fishing_rack.js?v=1"></script>
+<script src="props/bayou_gator.js?v=1"></script>
+<script src="props/bayou_hanging_lantern.js?v=1"></script>
+<script src="props/bayou_heron.js?v=1"></script>
+<script src="props/bayou_lantern_post.js?v=1"></script>
+<script src="props/bayou_lantern_string.js?v=1"></script>
+<script src="props/bayou_lilypads.js?v=1"></script>
+<script src="props/bayou_moon.js?v=1"></script>
+<script src="props/bayou_moss_curtain.js?v=1"></script>
+<script src="props/bayou_pier_lamp.js?v=1"></script>
+<script src="props/bayou_reeds.js?v=1"></script>
+<script src="props/bayou_rowboat.js?v=1"></script>
+<script src="props/bayou_rowboat_lantern.js?v=1"></script>
+<script src="props/bayou_shack_a.js?v=1"></script>
+<script src="props/bayou_shack_b.js?v=1"></script>
+<script src="props/bayou_shack_big.js?v=1"></script>
+<script src="props/bayou_skull_pole.js?v=1"></script>
+<script src="props/bayou_stump_mushrooms.js?v=1"></script>
+<script src="props/bayou_tavern.js?v=1"></script>
+<script src="props/bayou_voodoo_totem.js?v=1"></script>
+<script src="props/bayou_walkway.js?v=1"></script>
+<script src="props/bayou_wreck.js?v=1"></script>
+<script src="bayou_audio.js?v=2"></script>
+<script src="theme_bayou.js?v=7"></script>
+<!--/BAYOU-->
+<script src="ambience_hub.js?v=2"></script>
+<script src="loco_hub.js?v=1"></script>
+<!--LOCO-->
+<script src="loco/loco_andes.js?v=1"></script>
+<script src="loco/loco_arcane.js?v=1"></script>
+<script src="loco/loco_chrono.js?v=1"></script>
+<script src="loco/loco_csgo.js?v=1"></script>
+<script src="loco/loco_fortnite.js?v=1"></script>
+<script src="loco/loco_minecraft.js?v=1"></script>
+<script src="loco/loco_overgrowth.js?v=1"></script>
+<script src="loco/loco_pantry.js?v=1"></script>
+<script src="loco/loco_rocketleague.js?v=1"></script>
+<script src="loco/loco_rust.js?v=1"></script>
+<script src="loco/loco_solar.js?v=1"></script>
+<script src="loco/loco_synthwave.js?v=1"></script>
+<script src="loco/loco_thunder.js?v=1"></script>
+<script src="loco/loco_valorant.js?v=1"></script>
+<script src="ambience/amb_arcane.js?v=1"></script>
+<script src="ambience/amb_chrono.js?v=1"></script>
+<script src="ambience/amb_csgo.js?v=1"></script>
+<script src="ambience/amb_fortnite.js?v=1"></script>
+<script src="ambience/amb_minecraft.js?v=1"></script>
+<script src="ambience/amb_overgrowth.js?v=1"></script>
+<script src="ambience/amb_pantry.js?v=1"></script>
+<script src="ambience/amb_rocketleague.js?v=1"></script>
+<script src="ambience/amb_rust.js?v=1"></script>
+<script src="ambience/amb_skysurf.js?v=1"></script>
+<script src="ambience/amb_solar.js?v=1"></script>
+<script src="ambience/amb_synthwave.js?v=1"></script>
+<script src="ambience/amb_thunder.js?v=1"></script>
+<script src="ambience/amb_valorant.js?v=1"></script>
+<!--ANDES-->
+<script>window.AndesProps=window.AndesProps||[];</script>
+<script src="props/andes_amaru.js?v=1"></script>
+<script src="props/andes_ceiba.js?v=1"></script>
+<script src="props/andes_condor.js?v=1"></script>
+<script src="props/andes_ferns.js?v=1"></script>
+<script src="props/andes_floating_ruin.js?v=1"></script>
+<script src="props/andes_inti_statue.js?v=1"></script>
+<script src="props/andes_intihuatana.js?v=1"></script>
+<script src="props/andes_peaks.js?v=1"></script>
+<script src="props/andes_puma.js?v=1"></script>
+<script src="props/andes_sundisc.js?v=1"></script>
+<script src="props/andes_temple.js?v=1"></script>
+<script src="props/andes_terraces.js?v=1"></script>
+<script src="props/andes_viracocha.js?v=1"></script>
+<script src="props/andes_wall.js?v=1"></script>
+<script src="andes_audio.js?v=1"></script>
+<script src="theme_andes.js?v=2"></script>
+<script src="theme_pantry.js?v=2"></script>
+<script src="game.js?v=41"></script>
+</body></html>

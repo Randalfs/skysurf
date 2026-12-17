@@ -1,0 +1,23 @@
+/* Locomotion sound engine: each theme can replace discrete footsteps with a speed-driven "way of moving" (skateboard, motorbike, minecart, ice skates...).
+   Modules (loco/loco_<theme>.js) register Loco.mods[id] = { start(ac,out,U), update(st), jump(st), land(st,impact), stop(), cam:{bob,roll,shake} }.
+   st (reused object, do not keep a reference across frames): { dt, sp (0..1 speed, 1 = ~2400 u/s), c (0..1 smoothed ground/ramp contact), air (seconds airborne, 0 when in contact), t (seconds since start), turn (-1..1 yaw rate, + = turning right) }. */
+(function () {
+  var L = window.Loco = window.Loco || {}; L.mods = L.mods || {};
+  var ac = null, bus = null, cur = null, curId = null, st = { dt: 0, sp: 0, c: 0, air: 0, t: 0, turn: 0 };
+  var DEF = { bob: 1, roll: 1, shake: 0 };
+  L.init = function (ctx, out) { ac = ctx; bus = out; if (curId) { var id = curId; curId = null; L.set(id); } };
+  L.has = function (id) { return !!L.mods[id]; };
+  L.active = function () { return !!cur; };
+  function kill() { var m = cur; cur = null; if (!m) return; try { m.mod.stop(); } catch (e) {} try { m.out.gain.setTargetAtTime(0, ac.currentTime, .15); } catch (e) {} setTimeout(function () { try { m.out.disconnect(); } catch (e) {} }, 900); }
+  L.set = function (id) {
+    if (id === curId && (cur || !ac)) return; curId = id; if (!ac) return; kill();
+    var mod = L.mods[id]; if (!mod) return;
+    try { var out = ac.createGain(); out.gain.value = 0; out.connect(bus); cur = { mod: mod, out: out }; st.t = 0; st.air = 0; mod.start(ac, out, (window.Ambience && Ambience.util) || {}); out.gain.setTargetAtTime(1, ac.currentTime, .25); }
+    catch (e) { console.error('loco ' + id, e); cur = null; }
+  };
+  L.update = function (dt, sp, c, air, turn) { if (!cur) return; st.dt = dt; st.sp = sp; st.c = c; st.air = air; st.turn = turn || 0; st.t += dt; try { cur.mod.update(st); } catch (e) { if (!L._e) { L._e = 1; console.error('loco update', e); } } };
+  L.jump = function () { if (cur && cur.mod.jump) try { cur.mod.jump(st); } catch (e) { console.error('loco jump', e); } };
+  L.land = function (impact) { if (cur && cur.mod.land) try { cur.mod.land(st, impact); } catch (e) { console.error('loco land', e); } };
+  L.cam = function () { return (cur && cur.mod.cam) || DEF; };
+  L.stop = function () { kill(); curId = null; };
+})();

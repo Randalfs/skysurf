@@ -1,0 +1,20 @@
+LOCOMOTION SOUND BRIEF. You write ONE file loco/loco_<id>.js: a fully synthesised (Web Audio only, no files, no libraries) speed-driven movement-sound module for one game theme. Read loco_hub.js (the API + the `st` state object) and ambience_hub.js (the U helpers: U.noise/U.loopNoise/U.reverb/U.env/U.every) first. Example of the style/quality bar: loco is NOT footsteps; it is the sound of HOW this character moves (skateboard, motorbike, ...), continuous and tied to speed, ramps and jumps, with lots of small believable detail.
+The player surfs down ramps at 500-3000 units/s (st.sp 0.2..1), is mostly in contact (st.c ~1) while surfing, and leaves the ground when jumping (st.c -> 0, st.air counts up). Camera is first person.
+FORMAT (classic script):
+(function(){ var nodes=[], stops=[];
+  Loco.mods['<id>'] = {
+    cam: { bob: 1, roll: 1, shake: 0 },   // multipliers for the camera head-bob/roll and a tiny random vibration in units (0 = none, vehicles ~0.6-2). You may update these fields every frame inside update().
+    start: function(ac, out, U){ /* build continuous layers, connect to `out` (a GainNode; do not touch its gain) */ },
+    update: function(st){ /* called every frame (~60/s). Drive AudioParams with setTargetAtTime(value, ac.currentTime, 0.05..0.15) from st.sp, st.c, st.air, st.turn. NO allocations per frame (no new nodes, arrays, closures here) EXCEPT occasionally when firing an event. */ },
+    jump: function(st){ /* take-off sound */ },
+    land: function(st, impact){ /* touchdown, impact 0..1 */ },
+    stop: function(){ /* stop/disconnect everything, clear timers */ } };
+})();
+REQUIREMENTS (the bar is HIGH, "nothing less"):
+1. 3-5 continuous layers whose pitch/filter/level follow st.sp smoothly (e.g. rolling noise, mechanical tone, wind), silent-ish when st.c<0.05 except airborne layers (wheel spin-down, wind, whir). Speed 0 => almost silent.
+2. Rhythmic detail that follows speed: e.g. periodic clicks/clacks/thumps whose RATE is proportional to st.sp (schedule them from update() by accumulating a phase, creating a short one-shot per beat; each beat randomised in level/pitch/pan, and free its nodes onended).
+3. jump() and land() sounds that fit the movement (land louder with impact).
+4. EASTER EGGS - at least 6 distinct rare/surprise events that make it feel alive, each with its own sound: some random (e.g. each roughly every 15-60 s of contact, via a countdown decremented by st.dt*st.c), some state/speed-triggered (e.g. gear change when sp crosses thresholds, a crack/gap when sp is high, a near-miss scrape, a stumble, a special flourish after a long airtime, a rare "wrong note" variant of the regular beat 1 time in ~12). Name each one in a comment.
+5. Turning feedback: st.turn (-1..1) should change the sound (carve scrape, tyre squeal, lean whine, panning).
+6. Loudness: combined peak well under 0.5 at sp=1; click-free (always ramp gains, never step to non-zero). Max ~45 live nodes at once. Add a tiny convolver reverb or two where it helps.
+VALIDATE: `node --check loco/loco_<id>.js` then run `node loco/test_loco.js loco/loco_<id>.js` (a mock-AudioContext harness that drives start/update/jump/land and prints PASS or the exception). Reply with ONE line: id, layers, and your list of easter eggs.

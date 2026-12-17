@@ -1,0 +1,10 @@
+AMBIENCE BRIEF. You write ONE file ambience/amb_<id>.js: a fully synthesised (Web Audio only, no files, no libraries) looping SOUNDSCAPE for one game theme, in the spirit of the "Moonlit Bayou" soundscape in bayou_audio.js (read it first: layered noise beds + sparse random one-shots + a faint musical element through reverb). The player surfs at 500-3000 units/s on sci-fi/natural ramps; the soundscape is the world's air, NOT a song and NOT a loop of beeps: it must feel like a place.
+FORMAT (classic script):
+(function(){ var stops=[], nodes=[];
+  Ambience.mods['<id>'] = {
+    start: function(ac, out, U){ /* build everything, connect final output to `out` (a GainNode, do not change its gain) */ },
+    stop: function(){ /* stop all sources/oscillators, clear timers, disconnect */ } };
+})();
+U helpers (see ambience_hub.js): U.noise(ac,'white'|'pink'|'brown',secs), U.loopNoise(ac,kind,secs) (already started, returns BufferSource), U.reverb(ac,secs,decay) (ConvolverNode), U.env(gainNode,t,attack,decay,peak), U.every(loSec,hiSec,fn) -> returns a stop function (push it into stops). Create your own convolver reverb send for one-shots.
+RULES: layer 3-5 continuous beds (filtered noise with slow LFO modulation of cutoff/gain, drones) + 4-8 kinds of random one-shots scheduled with U.every (distinct, characterful, randomised pitch/pan/level) + optionally a very sparse musical motif (2-6 notes every 10-25 s, long reverb). Every one-shot must free its nodes (stop sources, disconnect on ended). Stereo panning via StereoPanner. Click-free envelopes only (ramp, never step to non-zero). Keep total loudness modest (peak of everything combined well under 0.5; the hub compresses). No allocations in per-frame loops (there are none). Max ~40 live nodes at any time.
+VALIDATE: `node --check ambience/amb_<id>.js`. Reply with ONE line: id and what layers you made.

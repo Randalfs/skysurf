@@ -1,0 +1,17 @@
+STEP / VOICE SYNTH BRIEF (Web Audio, classic script, no libraries, no audio files).
+
+Footstep file steps/step_<surface>.js:
+  (window.StepSynth = window.StepSynth || {}).<surface> = function (ac, out, o) { ... };
+  ac = AudioContext, out = destination GainNode (already scaled by user volume; do NOT touch it),
+  o = { t: ac.currentTime to start at, foot: 0 (left) or 1 (right), speed: 0..1 (run speed), vol: 0..1 }.
+  Synthesize ONE footstep of that surface, 60-180 ms long, from oscillators + filtered noise.
+  Use the shared noise buffer:  var nb = window.StepSynth.noise(ac);  // 1 s mono white noise AudioBuffer; start a BufferSource at a random offset: src.start(o.t, Math.random()*0.8, dur)
+  Randomise pitch/filter +-10% each call so repeats never sound identical; alternate character slightly by o.foot; louder/crunchier with o.speed.
+  Pan slightly by foot (-0.12 / +0.12) using ac.createStereoPanner when available.
+  All nodes must be short-lived: stop sources, and never leave anything connected to `out` that keeps running (set env gains to ~0 at the end and call .stop()).
+  Peak level before o.vol scaling ~0.5. No allocations of big buffers per call.
+Jump voice file steps/voice_<name>.js:
+  (window.JumpVoice = window.JumpVoice || {}).<name> = function (ac, out, o) {...};  o = { t, vol 0..1, speed 0..1 }.
+  A soft, short, gentle breathy exhale / sigh as the character leaps (like a quiet "hah" / "hnn", 180-320 ms), non-explicit, not a scream. Build it from breath noise through 2-3 bandpass formant filters (~600-900 Hz, ~1100-1600 Hz, ~2500 Hz) with a soft attack and decay, plus a faint voiced component (sawtooth/triangle 150-230 Hz with a slight downward glide, low gain, through the same formants). Randomise pitch +-8%.
+Validate with `node --check <file>`; you cannot hear it, so keep gains conservative and the envelopes click-free (always ramp, never step gain to nonzero).
+Only create your own file(s). Report one line per file.
