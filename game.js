@@ -488,7 +488,7 @@ function tick(dt) {
   if (running && curIdx >= FINISH0 + 1 && grounded) {
     running = false; finished = true;
     const isBest = !best || runTime < best; if (isBest) { best = runTime; localStorage.setItem('skysurf_best_' + MAP.id, best); }
-    $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; beep(880);
+    $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
   if (pos.y < path[curIdx].p[1] - 700 && !finished) { respawn(); toast('RESPAWN'); }
 }
@@ -532,6 +532,7 @@ function beep(f) {
 
 // ---------- input ----------
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
   K[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
   if (!playing) return;
