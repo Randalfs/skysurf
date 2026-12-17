@@ -5,7 +5,7 @@
   var L = window.Loco = window.Loco || {}; L.mods = L.mods || {};
   var ac = null, bus = null, cur = null, curId = null, st = { dt: 0, sp: 0, c: 0, air: 0, t: 0, turn: 0 };
   /* themes that use the Pirates wood footstep instead of a movement sound */
-  var SKIP = { synthwave: 1, thunder: 1, andes: 1, pantry: 1 };
+  var SKIP = { csgo: 1, rust: 1, valorant: 1, rocketleague: 1, fortnite: 1, minecraft: 1, synthwave: 1, arcane: 1, thunder: 1, overgrowth: 1, chrono: 1, solar: 1, pantry: 1, andes: 1 };
   var DEF = { bob: 1, roll: 1, shake: 0 };
   /* per-theme loudness trim, measured live (target rms ~0.07 at the bus) */
   var GAIN = { csgo: 9.5, rust: 1.6, valorant: 11, rocketleague: 10, fortnite: 12, minecraft: 9.9, synthwave: 2, arcane: 6.5, thunder: 5, overgrowth: 12, chrono: 20, solar: 5.6, pantry: 8.5, andes: 5.8 };

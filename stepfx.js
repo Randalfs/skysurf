@@ -5,7 +5,7 @@
     if (nbuf && nbuf.sampleRate === ac.sampleRate) return nbuf;
     nbuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); var d = nbuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return nbuf;
   };
-  var SURF = { skysurf: 'cloud', fortnite: 'glass', valorant: 'metal', rust: 'metal', rocketleague: 'glass', csgo: 'stone', minecraft: 'grass', synthwave: 'wood', arcane: 'stone', thunder: 'wood', overgrowth: 'grass', chrono: 'metal', solar: 'dust', bayou: 'wood', andes: 'wood', pantry: 'wood' };
+  var SURF = { skysurf: 'cloud', fortnite: 'wood', valorant: 'wood', rust: 'wood', rocketleague: 'wood', csgo: 'wood', minecraft: 'grass', synthwave: 'wood', arcane: 'wood', thunder: 'wood', overgrowth: 'grass', chrono: 'wood', solar: 'dust', bayou: 'wood', andes: 'wood', pantry: 'wood' };
   function fallback(ac, out, o) { /* generic thud if a surface file is missing */
     var t = o.t, n = ac.createBufferSource(); n.buffer = SS.noise(ac); var f = ac.createBiquadFilter(), g = ac.createGain();
     f.type = 'lowpass'; f.frequency.value = 700; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3 * o.vol, t + .005); g.gain.exponentialRampToValueAtTime(.0005, t + .1);
