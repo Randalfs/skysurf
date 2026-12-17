@@ -1,6 +1,6 @@
 /* Arcade leaderboard. Worldwide via Supabase when SB_URL/SB_KEY are set (see supabase_setup.sql), otherwise a local top-10 in localStorage. */
 (function () {
-  var SB_URL = '', SB_KEY = '';           /* <-- paste your Supabase project URL and anon (public) key */
+  var SB_URL = 'https://lmfshkxknilusbnjstfz.supabase.co', SB_KEY = 'sb_publishable_Y2we6jkDgTuaLyLCXbM47g_n3QTKsdK';           /* <-- paste your Supabase project URL and anon (public) key */
   var cfg = window.SKYSURF_LB || {}; SB_URL = cfg.url || SB_URL; SB_KEY = cfg.key || SB_KEY;
   var online = !!(SB_URL && SB_KEY), TOP = 10;
   var BAD = /(fuck|shit|cunt|nigg|fagg|bitch|rape|nazi|hitler|whore|slut|dick|cock|pussy|retard)/;
@@ -8,7 +8,7 @@
   function bad(n) { return BAD.test(n.toLowerCase().replace(/[01345@$7]/g, function (c) { return { 0: 'o', 1: 'l', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', '$': 's' }[c]; })); }
   function fmt(ms) { var t = ms / 1000, m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function hdr() { return { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }; }
+  function hdr() { var h = { apikey: SB_KEY, 'Content-Type': 'application/json' }; if (SB_KEY.indexOf('sb_') !== 0) h.Authorization = 'Bearer ' + SB_KEY; return h; }
   function localGet(map) { try { return JSON.parse(localStorage.getItem('skysurf_lb_' + map) || '[]'); } catch (e) { return []; } }
   function getBoard(map) {
     if (!online) return Promise.resolve(localGet(map));
