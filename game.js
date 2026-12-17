@@ -793,11 +793,11 @@ function stepUpdate(dt, hs) {
   const foot = Math.sin(stp.ph * Math.PI);                 /* one cycle = two steps */
   const amp = bobOn ? stp.w * (.6 + .4 * sp) : 0;
   const dip = Math.abs(Math.sin(stp.ph * Math.PI)), kb = cam ? cam.bob : 1, kr = cam ? cam.roll : 1;
-  stp.bob = -dip * 7 * amp * kb;          /* head dips on each footfall (units; eye height is 48) */
-  stp.roll = foot * 0.014 * amp * kr;     /* sways side to side with the stride */
-  stp.pit = -dip * 0.012 * amp * kb;      /* nods down on each footfall */
-  stp.yaw = foot * 0.004 * amp * kr;
-  stp.shk = (bobOn && cam && cam.shake) ? cam.shake * stp.w * (.3 + .7 * sp) : 0;  /* vehicle vibration */
+  stp.bob = -dip * 9.5 * amp * kb;          /* head dips on each footfall (units; eye height is 48) */
+  stp.roll = foot * 0.019 * amp * kr;     /* sways side to side with the stride */
+  stp.pit = -dip * 0.016 * amp * kb;      /* nods down on each footfall */
+  stp.yaw = foot * 0.0055 * amp * kr;
+  stp.shk = (bobOn && cam && cam.shake) ? cam.shake * 1.35 * stp.w * (.3 + .7 * sp) : 0;  /* vehicle vibration */
   if (stp.shk) stp.bob += (Math.random() - .5) * 2 * stp.shk;
 }
 const vmS = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, vx: 0, vy: 0, vz: 0, vrx: 0, vry: 0, vrz: 0, land: 0, wasAir: false, air: 0, vyPrev: 0 };
