@@ -4,14 +4,18 @@
  *
  * Vertex masks (rig.js 'color' attribute):
  *   R = knuckle/crease redness, G = dorsal mask, B = glove region.
- * Skin material: map/normal/roughness are procedural 512px tileable canvases.
+ * Skin material: map/normal/roughness are procedural tileable canvases.
  * onBeforeCompile replaces #include <color_fragment> so vertex colour is NOT multiplied
  * into the albedo; instead it mixes bare-skin tone and glove colour by the masks.
+ *
+ * Performance: textures are baked at S=256. Every feature is defined per UV tile
+ * (lattice cell counts below), so on-screen feature size is unchanged; only the texels
+ * per cell drop. Noise lattices are built once and shared by all sets as flat Float32Arrays.
  */
 (function () {
   'use strict';
 
-  var S = 512;
+  var S = 256;
   var TAU = Math.PI * 2;
   var texCache = {};
 
@@ -23,31 +27,76 @@
     return (h >>> 0) / 4294967296;
   }
 
-  // Periodic value noise. u,v in [0,1); nx,ny = lattice cells per tile (tileable).
-  function vn(u, v, nx, ny, seed) {
-    var x = u * nx, y = v * ny;
-    var xi = Math.floor(x), yi = Math.floor(y);
-    var fx = x - xi, fy = y - yi;
+  // Periodic lattice of nx*ny hash values (row-major). Built once per (nx, ny, seed).
+  function lat(nx, ny, seed) {
+    var d = new Float32Array(nx * ny);
+    for (var j = 0; j < ny; j++) {
+      for (var i = 0; i < nx; i++) d[j * nx + i] = hash(i, j, seed);
+    }
+    return { nx: nx, ny: ny, d: d };
+  }
+
+  // Periodic value noise. u,v in [0,1); g = lattice from lat() (wraps, so tiles seamlessly).
+  function vn(u, v, g) {
+    var nx = g.nx, ny = g.ny;
+    var X = u * nx, Y = v * ny;
+    var xi = Math.floor(X), yi = Math.floor(Y);
+    var fx = X - xi, fy = Y - yi;
     fx = fx * fx * (3 - 2 * fx);
     fy = fy * fy * (3 - 2 * fy);
-    var x0 = ((xi % nx) + nx) % nx, y0 = ((yi % ny) + ny) % ny;
+    var x0 = xi % nx, y0 = yi % ny;
     var x1 = (x0 + 1) % nx, y1 = (y0 + 1) % ny;
-    var a = hash(x0, y0, seed), b = hash(x1, y0, seed);
-    var c = hash(x0, y1, seed), d = hash(x1, y1, seed);
-    var top = a + (b - a) * fx, bot = c + (d - c) * fx;
+    var d = g.d;
+    var a = d[y0 * nx + x0], b = d[y0 * nx + x1];
+    var c = d[y1 * nx + x0], e = d[y1 * nx + x1];
+    var top = a + (b - a) * fx, bot = c + (e - c) * fx;
     return top + (bot - top) * fy;
   }
 
-  // Octaves with base cell count n, doubling each octave (all tileable).
-  function fbm(u, v, n, oct, seed) {
-    var s = 0, t = 0, a = 0.5;
-    for (var o = 0; o < oct; o++) {
+  // Octave stack: base cell count n, doubling per octave, amplitude halving, normalised.
+  function fbmSet(n, oct, seed) {
+    var gs = [], w = [], a = 0.5, t = 0, o;
+    for (o = 0; o < oct; o++) {
       var c = n << o;
-      s += a * vn(u, v, c, c, seed + o * 17);
+      gs.push(lat(c, c, seed + o * 17));
+      w.push(a);
       t += a;
       a *= 0.5;
     }
-    return s / t;
+    for (o = 0; o < oct; o++) w[o] /= t;
+    return { g: gs, w: w };
+  }
+
+  function fbm(u, v, F) {
+    var s = 0;
+    for (var o = 0; o < F.g.length; o++) s += F.w[o] * vn(u, v, F.g[o]);
+    return s;
+  }
+
+  // Shared lattices for every generator, built lazily on first bake.
+  var NZ = null;
+  function noise() {
+    if (NZ) return NZ;
+    NZ = {
+      skinBig: fbmSet(4, 4, 1),
+      skinFine: lat(64, 64, 7),
+      skinPore: lat(128, 128, 5),
+      skinWr: lat(6, 24, 9),
+      skinRough: lat(16, 16, 11),
+      rubBig: fbmSet(8, 3, 20),
+      rubHi: lat(128, 128, 23),
+      rubLo: lat(32, 32, 25),
+      rubRough: lat(64, 64, 27),
+      leatherBig: fbmSet(4, 4, 40),
+      leatherGrainHi: lat(128, 128, 41),
+      leatherGrainLo: lat(32, 32, 43),
+      fabric: lat(64, 64, 31),
+      neonBig: fbmSet(4, 3, 60),
+      camoA: fbmSet(4, 4, 70),
+      camoB: fbmSet(4, 4, 80),
+      camoJ: lat(128, 128, 90)
+    };
+    return NZ;
   }
 
   function smooth(a, b, x) {
@@ -60,49 +109,61 @@
 
   // ------------------------------------------------------- height/albedo generators
   // Each pixel function fills o = {r,g,b,h,s}: albedo (0..1), height, roughness (0..1).
+  // Called with u = x/S, v = y/S.
   function bake(pix) {
-    var alb = new Float32Array(S * S * 3);
-    var h = new Float32Array(S * S);
-    var rg = new Float32Array(S * S);
+    var n = S * S;
+    var alb = new Uint8ClampedArray(n * 4);
+    var rough = new Uint8ClampedArray(n * 4);
+    var h = new Float32Array(n);
     var o = { r: 0, g: 0, b: 0, h: 0, s: 0 };
     for (var y = 0; y < S; y++) {
+      var v = y / S;
       for (var x = 0; x < S; x++) {
-        pix(x / S, y / S, x, y, o);
-        var i = y * S + x;
-        alb[i * 3] = o.r; alb[i * 3 + 1] = o.g; alb[i * 3 + 2] = o.b;
-        h[i] = o.h; rg[i] = o.s;
+        pix(x / S, v, x, y, o);
+        var p = y * S + x;
+        var j = p * 4;
+        alb[j] = o.r * 255;
+        alb[j + 1] = o.g * 255;
+        alb[j + 2] = o.b * 255;
+        alb[j + 3] = 255;
+        rough[j] = rough[j + 1] = rough[j + 2] = o.s * 255;
+        rough[j + 3] = 255;
+        h[p] = o.h;
       }
     }
-    return { alb: alb, h: h, rg: rg };
+    return { alb: alb, h: h, rough: rough };
   }
 
   // Bare skin: pores, fine skin texture, faint anisotropic wrinkles. Grey albedo (tinted in shader).
   function pxSkin(u, v, x, y, o) {
-    var big = fbm(u, v, 4, 4, 1);
-    var fine = vn(u, v, 64, 64, 7);
-    var pore = smooth(0.74, 0.9, vn(u, v, 128, 128, 5));
-    var wr = 1 - Math.abs(2 * vn(u, v, 6, 24, 9) - 1);
+    var N = noise();
+    var big = fbm(u, v, N.skinBig);
+    var fine = vn(u, v, N.skinFine);
+    var pore = smooth(0.74, 0.9, vn(u, v, N.skinPore));
+    var wr = 1 - Math.abs(2 * vn(u, v, N.skinWr) - 1);
     wr = wr * wr * wr;
     var l = 0.86 + 0.12 * (big - 0.5) + 0.05 * (fine - 0.5) - 0.16 * pore - 0.04 * wr;
     o.r = o.g = o.b = l;
     o.h = 0.45 * big + 0.25 * fine - 0.8 * pore + 0.35 * wr;
-    o.s = 0.8 + 0.2 * vn(u, v, 16, 16, 11);
+    o.s = 0.8 + 0.2 * vn(u, v, N.skinRough);
   }
 
   // Rubber: fine stipple, satin-ish. Grey albedo.
   function pxRubber(u, v, x, y, o) {
-    var n = fbm(u, v, 8, 3, 20);
+    var N = noise();
+    var n = fbm(u, v, N.rubBig);
     o.r = o.g = o.b = 0.9 + 0.07 * (n - 0.5);
-    o.h = 0.5 * vn(u, v, 128, 128, 23) + 0.3 * vn(u, v, 32, 32, 25);
-    o.s = 0.75 + 0.25 * vn(u, v, 64, 64, 27);
+    o.h = 0.5 * vn(u, v, N.rubHi) + 0.3 * vn(u, v, N.rubLo);
+    o.s = 0.75 + 0.25 * vn(u, v, N.rubRough);
   }
 
   // Leather: grain + four stitch dashes per row, two rows per tile (dark stitch holes).
   function pxLeather(u, v, x, y, o) {
-    var m = fbm(u, v, 4, 4, 40);
-    var grain = 0.5 * vn(u, v, 128, 128, 41) + 0.5 * vn(u, v, 32, 32, 43);
-    var fr = (y * 2 / S) % 1;
-    var fu = (x * 16 / S) % 1;
+    var N = noise();
+    var m = fbm(u, v, N.leatherBig);
+    var grain = 0.5 * vn(u, v, N.leatherGrainHi) + 0.5 * vn(u, v, N.leatherGrainLo);
+    var fr = (v * 2) % 1;
+    var fu = (u * 16) % 1;
     var row = Math.exp(-Math.pow((fr - 0.5) / 0.04, 2));
     var dash = fu < 0.55 ? 1 : 0;
     var st = row * dash;
@@ -113,8 +174,9 @@
 
   // Fabric / knit: over-under weave. Grey albedo.
   function pxFabric(u, v, x, y, o) {
+    var N = noise();
     var s1 = Math.sin(TAU * 12 * u), s2 = Math.sin(TAU * 12 * v);
-    var n = vn(u, v, 64, 64, 31);
+    var n = vn(u, v, N.fabric);
     o.r = o.g = o.b = 0.92 + 0.05 * (n - 0.5);
     o.h = 0.5 + 0.22 * s1 * s2 + 0.06 * (n - 0.5);
     o.s = 0.85 + 0.1 * (n - 0.5);
@@ -122,9 +184,10 @@
 
   // Sport neon: lime base with black mesh panels (panels get dark albedo).
   function pxNeon(u, v, x, y, o) {
+    var N = noise();
     var s1 = Math.sin(TAU * 12 * u), s2 = Math.sin(TAU * 12 * v);
-    var p = smooth(0.5, 0.6, fbm(u, v, 4, 3, 60));
-    var n = vn(u, v, 64, 64, 31);
+    var p = smooth(0.5, 0.6, fbm(u, v, N.neonBig));
+    var n = vn(u, v, N.fabric);
     o.r = o.g = o.b = (0.92 - 0.8 * p) * (0.96 + 0.08 * (n - 0.5));
     o.h = 0.5 + 0.2 * s1 * s2 + 0.1 * p + 0.04 * (n - 0.5);
     o.s = 0.6 + 0.2 * (n - 0.5);
@@ -136,11 +199,12 @@
     tan: [0xa0, 0x8a, 0x5c], black: [0x1f, 0x23, 0x17]
   };
   function pxCamo(u, v, x, y, o) {
-    var a = fbm(u, v, 4, 4, 70), b = fbm(u, v, 4, 4, 80);
+    var N = noise();
+    var a = fbm(u, v, N.camoA), b = fbm(u, v, N.camoB);
     var c;
     if (a > 0.6) c = b > 0.55 ? CAMO.black : CAMO.brown;
     else c = b > 0.56 ? CAMO.tan : CAMO.olive;
-    var j = 0.94 + 0.12 * vn(u, v, 128, 128, 90);
+    var j = 0.94 + 0.12 * vn(u, v, N.camoJ);
     o.r = clamp01(c[0] / 255 * j);
     o.g = clamp01(c[1] / 255 * j);
     o.b = clamp01(c[2] / 255 * j);
@@ -148,13 +212,14 @@
     o.s = 0.9;
   }
 
+  // k: normal strength. Height steps per texel double going from 512 to 256, so k is halved there.
   var GEN = {
-    skin:    { pix: pxSkin,    k: 3.0 },
-    rubber:  { pix: pxRubber,  k: 2.6 },
-    leather: { pix: pxLeather, k: 3.2 },
-    fabric:  { pix: pxFabric,  k: 2.2 },
-    neon:    { pix: pxNeon,    k: 2.2 },
-    camo:    { pix: pxCamo,    k: 2.2, srgb: true }
+    skin:    { pix: pxSkin,    k: 1.25 },
+    rubber:  { pix: pxRubber,  k: 1.3 },
+    leather: { pix: pxLeather, k: 1.6 },
+    fabric:  { pix: pxFabric,  k: 1.1 },
+    neon:    { pix: pxNeon,    k: 1.1 },
+    camo:    { pix: pxCamo,    k: 1.1, srgb: true }
   };
 
   // ---------------------------------------------------------------- canvases
@@ -165,28 +230,14 @@
     return c;
   }
 
-  // alb: Float32Array(S*S*3) values 0..1
-  function canvasFromRGB(alb) {
+  // rgba: Uint8ClampedArray(S*S*4), written with a single putImageData.
+  function canvasFromRGBA(rgba) {
     var c = newCanvas();
     var ctx = c.getContext('2d');
     var img = ctx.createImageData(S, S);
-    var d = img.data;
-    for (var i = 0; i < S * S; i++) {
-      d[i * 4] = Math.round(clamp01(alb[i * 3]) * 255);
-      d[i * 4 + 1] = Math.round(clamp01(alb[i * 3 + 1]) * 255);
-      d[i * 4 + 2] = Math.round(clamp01(alb[i * 3 + 2]) * 255);
-      d[i * 4 + 3] = 255;
-    }
+    img.data.set(rgba);
     ctx.putImageData(img, 0, 0);
     return c;
-  }
-
-  function greyToRGB(g) {
-    var out = new Float32Array(S * S * 3);
-    for (var i = 0; i < S * S; i++) {
-      out[i * 3] = out[i * 3 + 1] = out[i * 3 + 2] = g[i];
-    }
-    return out;
   }
 
   // Tangent-space normal map from a height field (wrapping, so tileable).
@@ -195,17 +246,18 @@
     var ctx = c.getContext('2d');
     var img = ctx.createImageData(S, S);
     var d = img.data;
+    var M = S - 1;
     for (var y = 0; y < S; y++) {
-      var yu = (y + S - 1) % S, yd = (y + 1) % S;
+      var ru = ((y - 1) & M) * S, rd = ((y + 1) & M) * S, row = y * S;
       for (var x = 0; x < S; x++) {
-        var xl = (x + S - 1) % S, xr = (x + 1) % S;
-        var nx = -(h[y * S + xr] - h[y * S + xl]) * k;
-        var ny = -(h[yd * S + x] - h[yu * S + x]) * k;
+        var xl = (x - 1) & M, xr = (x + 1) & M;
+        var nx = -(h[row + xr] - h[row + xl]) * k;
+        var ny = -(h[rd + x] - h[ru + x]) * k;
         var inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
-        var j = (y * S + x) * 4;
-        d[j] = Math.round((nx * inv * 0.5 + 0.5) * 255);
-        d[j + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
-        d[j + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+        var j = (row + x) * 4;
+        d[j] = (nx * inv * 0.5 + 0.5) * 255;
+        d[j + 1] = (ny * inv * 0.5 + 0.5) * 255;
+        d[j + 2] = (inv * 0.5 + 0.5) * 255;
         d[j + 3] = 255;
       }
     }
@@ -228,9 +280,9 @@
     var spec = GEN[key];
     var b = bake(spec.pix);
     var set = {
-      map: mkTex(canvasFromRGB(b.alb), spec.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace),
+      map: mkTex(canvasFromRGBA(b.alb), spec.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace),
       normal: mkTex(canvasNormal(b.h, spec.k), THREE.NoColorSpace),
-      rough: mkTex(canvasFromRGB(greyToRGB(b.rg)), THREE.NoColorSpace)
+      rough: mkTex(canvasFromRGBA(b.rough), THREE.NoColorSpace)
     };
     texCache[key] = set;
     return set;

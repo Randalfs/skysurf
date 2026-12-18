@@ -48,12 +48,14 @@ console.log('load: ok (no document access at load), skins =', ids.length);
 ctx.document = { createElement: (tag) => { assert.strictEqual(tag, 'canvas'); return fakeCanvas(); } };
 
 const THREE = ctx.THREE;
+const S = 256; // must match the bake size in skins.js
 let totalMs = 0;
 for (const id of ids) {
   const t0 = Date.now();
   const m = ctx.Hand2Skins.make(id);
   const dt = Date.now() - t0;
   totalMs += dt;
+  assert.ok(dt < 400, id + ": first make() too slow (" + dt + " ms)");
   assert.ok(m && m.skin && m.nail && m.sleeve, id + ': make() must return {skin,nail,sleeve}');
   assert.ok(m.skin.isMaterial && m.nail.isMaterial && m.sleeve.isMaterial, id + ': not THREE materials');
   assert.ok(m.skin.isMeshPhysicalMaterial, id + ': skin should be MeshPhysicalMaterial');
@@ -64,9 +66,9 @@ for (const id of ids) {
   for (const tex of [m.skin.map, m.skin.normalMap, m.skin.roughnessMap, m.sleeve.map]) {
     assert.strictEqual(tex.wrapS, THREE.RepeatWrapping, id + ': texture not RepeatWrapping');
     assert.strictEqual(tex.wrapT, THREE.RepeatWrapping, id + ': texture not RepeatWrapping');
-    assert.ok(tex.image && tex.image.width === 512 && tex.image.height === 512, id + ': texture not 512');
+    assert.ok(tex.image && tex.image.width === S && tex.image.height === S, id + ': texture not ' + S);
     assert.ok(tex.image._img || tex.image._img === null, id + ': canvas missing');
-    assert.ok(tex.image._img && tex.image._img.data.length === 512 * 512 * 4, id + ': canvas not painted');
+    assert.ok(tex.image._img && tex.image._img.data.length === S * S * 4, id + ': canvas not painted');
   }
   // canvas must actually contain varying data (not blank)
   const px = m.skin.map.image._img.data;
@@ -91,7 +93,7 @@ console.log('second make() calls: fast and cached');
 
 // Tileability: wrap-seam differences should be of the same order as neighbour differences.
 function seamStats(canvas) {
-  const d = canvas._img.data, S = 512;
+  const d = canvas._img.data;
   const lum = (x, y) => d[(y * S + x) * 4];
   let seam = 0, inner = 0;
   for (let y = 0; y < S; y++) {

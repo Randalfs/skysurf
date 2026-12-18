@@ -5,6 +5,7 @@
   var S2 = Hand2Skins.list, N2 = S2.length;
   var names = S2.map(function (s) { return s.name; }).concat(H.skins);
   window.Hand2Tune = { pos: [0, 0, 0], rot: [0, 0, 0], scale: 1 };   // live tweak hook
+  window.Hand2VM = window.Hand2VM || [0.03, 0.0, -0.16, 0.30, 0.1, 0.1];             // viewmodel offset (x,y,z,rx,ry,rz) when the new hand is active
   function build(i) {
     i = i | 0;
     if (i >= N2) return baseBuild(i - N2);
@@ -14,7 +15,7 @@
     rig.applyPose(pose);
     var g = new THREE.Group(); g.add(rig.root);
     g.userData.noMirror = true; g.userData.hand2 = { rig: rig, pose: pose, id: id };
-    g.traverse(function (o) { if (o.isMesh) { o.frustumCulled = false; } });
+    g.traverse(function (o) { if (o.isMesh) { o.frustumCulled = false; [].concat(o.material).forEach(function (m) { if (m) m.envMapIntensity = 0.3; }); } });
     return g;
   }
   function animate(g, t, grip, speed, st) {
@@ -25,4 +26,5 @@
   }
   H.skins.length = 0; names.forEach(function (n) { H.skins.push(n); });
   H.build = build; H.animate = animate; H.hand2Count = N2;
+  if (localStorage.getItem('skysurf_hand_v') !== '2') { localStorage.setItem('skysurf_hand', '0'); localStorage.setItem('skysurf_hand_v', '2'); }
 })();

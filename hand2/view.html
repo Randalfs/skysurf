@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>hand2 viewer</title>
+<style>html,body{margin:0;background:#556;overflow:hidden}canvas{display:block}#l{position:fixed;left:6px;top:4px;color:#fff;font:12px monospace}</style></head>
+<body><div id="l"></div>
+<script src="../three.min.js"></script>
+<script src="../knives_a.js"></script><script src="../knives_b.js"></script>
+<script src="rig.js"></script><script src="skins.js"></script>
+<script>
+const W = innerWidth, H = innerHeight;
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); R.setScissorTest(true); document.body.appendChild(R.domElement);
+R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping;
+const S = new THREE.Scene(); S.background = new THREE.Color(0x667088);
+S.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 1.1)); const dl = new THREE.DirectionalLight(0xffffff, 2.4); dl.position.set(1, 2, 1.5); S.add(dl);
+const K = new THREE.Group(); S.add(K);
+let knife = null, rig = null;
+window.setKnife = (id) => { if (knife) K.remove(knife); const w = (window.KnifePack || []).find(k => k.id === id) || KnifePack[0]; knife = w.build(0); K.add(knife); };
+window.setSkin = (id) => { if (rig) { K.remove(rig.root); rig.dispose(); } rig = Hand2Rig.create({ detail: 'high', materials: Hand2Skins.make(id) }); K.add(rig.root); window.rig = rig; };
+window.P = JSON.parse(JSON.stringify(Hand2Rig.POSE_HAMMER));
+window.pose = (p) => { if (p) window.P = p; rig.applyPose(window.P); };
+// views: game-like (viewmodel cam), +X side, -X side, top, bottom, front
+const VM = new THREE.Group(); VM.scale.setScalar(0.55); VM.position.set(0.17, -0.17, -0.80); VM.rotation.set(0.20, 0.40, -0.06);
+const camG = new THREE.PerspectiveCamera(60, 1, 0.01, 100);
+const views = [
+  ['game', null], ['+X (back of hand)', [1.2, 0.1, 0.2]], ['-X (finger side)', [-1.2, 0.1, 0.2]],
+  ['top', [0.0, 1.3, 0.25]], ['bottom', [0.05, -1.3, 0.25]], ['from pommel', [0.3, 0.2, 1.4]]];
+function frame() {
+  const cw = W / 3, ch = H / 2;
+  views.forEach((v, i) => {
+    const x = (i % 3) * cw, y = (1 - Math.floor(i / 3)) * ch;
+    R.setViewport(x, y, cw, ch); R.setScissor(x, y, cw, ch);
+    let cam;
+    if (!v[1]) { // place knife group like the game viewmodel and use an eye at origin
+      K.matrixAutoUpdate = false; VM.updateMatrix(); K.matrix.copy(VM.matrix); K.matrixWorldNeedsUpdate = true;
+      cam = camG; cam.aspect = cw / ch; cam.fov = 70; cam.position.set(0, 0, 0); cam.lookAt(0, 0, -1); cam.updateProjectionMatrix();
+    } else {
+      K.matrixAutoUpdate = true; K.position.set(0, 0, 0); K.rotation.set(0, 0, 0); K.scale.setScalar(1); K.updateMatrix();
+      cam = new THREE.PerspectiveCamera(35, cw / ch, 0.01, 100); cam.position.set(v[1][0], v[1][1], v[1][2]); cam.lookAt(0, 0, 0.25);
+    }
+    S.updateMatrixWorld(true); R.render(S, cam);
+  });
+  document.getElementById('l').textContent = views.map(v => v[0]).join(' | ');
+}
+window.frame = frame;
+setKnife('bayonet'); setSkin('bare_light'); pose(); frame();
+</script></body></html>
