@@ -878,7 +878,7 @@ function updateWeapon(dt, hs) {
   if (vmS.wasAir && !inAir) vmS.land = Math.min(1, Math.abs(vmS.vyPrev) / 900);
   vmS.wasAir = inAir; vmS.vyPrev = vel.y; vmS.land *= Math.pow(.02, dt); vmS.air += ((inAir ? 1 : 0) - vmS.air) * Math.min(1, dt * 6);
   let px = 0.17, py = -0.17, pz = -0.80, rx = 0.20, ry = 0.40, rz = -0.06;
-  { const hu = curModel.userData.hand; const O = hu && hu.userData.noMirror && window.Hand2VM; if (O) { px += O[0]; py += O[1]; pz += O[2]; rx += O[3]; ry += O[4]; rz += O[5]; } }
+  { const hu = curModel.userData.hand; const O = hu && hu.userData.noMirror && (hu.userData.vm || window.Hand2VM); if (O) { px += O[0]; py += O[1]; pz += O[2]; rx += O[3]; ry += O[4]; rz += O[5]; } }
   const bob = Math.min(1, hs / 1500);
   py += Math.sin(vmT * 1.6) * 0.004;
   px += Math.sin(vmT * 9) * 0.003 * bob; py += Math.abs(Math.cos(vmT * 9)) * 0.004 * bob;

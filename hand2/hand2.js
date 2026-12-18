@@ -18,6 +18,7 @@
     if (rig.seat) { var dz = (pose.wrist && pose.wrist.pos ? pose.wrist.pos[2] - 0.4677 : 0); rig.seat(pose, 0.19 + dz); } else rig.applyPose(pose);
     var g = new THREE.Group(); g.add(rig.root);
     g.userData.noMirror = true; g.userData.hand2 = { rig: rig, pose: pose, id: id };
+    if (rig.hand4) g.userData.vm = window.Hand4VM || (window.Hand4VM = [-0.061, 0.074, 0.205, 0.25, 0.75, 0.5]);   // live-tweakable framing for the Blender hand
     g.traverse(function (o) { if (o.isMesh) { o.frustumCulled = false; [].concat(o.material).forEach(function (m) { if (m) m.envMapIntensity = 0.3; }); } });
     return g;
   }

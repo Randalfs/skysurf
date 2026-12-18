@@ -5,7 +5,7 @@
    Hand frame: wrist at the origin, +Y toward the fingers, +X toward the thumb, +Z palm normal. */
 (function () {
   var T = window.THREE, D = window.Hand4Data; if (!T || !D) return;
-  var CFG = window.Hand4Cfg = window.Hand4Cfg || { len: 0.62, roll: null, rollAdd: -0.25, sleeveFrom: 0.16, sleeveTo: 1.5, sleeveFat: 1.12 };
+  var CFG = window.Hand4Cfg = window.Hand4Cfg || { len: 0.62, roll: 2.356, rollAdd: 0, sleeveFrom: 0.16, sleeveTo: 1.5, sleeveFat: 1.12 };
   var BASE = (document.currentScript && document.currentScript.src || '').replace(/hand4\.js.*$/, '');
   var cache = null, tex = null, ROLLS = {};
   function V3(a) { return new T.Vector3(a[0], a[1], a[2]); }
@@ -33,7 +33,7 @@
   function loadTex() {
     if (tex) return tex;
     var L = new T.TextureLoader();
-    function ld(f, srgb) { var t = L.load(BASE + f); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
+    function ld(f, srgb) { var t = L.load(BASE + f + '?v=2'); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
     tex = { map: ld('albedo.jpg', true), normal: ld('normal.jpg'), ao: ld('ao.jpg') };
     return tex;
   }
@@ -104,10 +104,10 @@
       var w = p && p.wrist; if (!w) return;
       root.position.set(w.pos[0], w.pos[1], w.pos[2]); root.rotation.set(w.rot[0], w.rot[1], w.rot[2], 'XYZ'); root.updateMatrix();
     }
-    /* seat(pose, zc): put the baked handle axis on the knife handle (+Z through x=y=0, centred at z = zc), index end
+    /* seat(pose, zc): put the baked handle axis on the knife handle (+Z through x=y=0, centred at z = zc), X
        toward -Z like Hand3. The roll about the handle copies Hand3's (wrist direction), unless Hand4Cfg.roll is set. */
     function seat(p, zc) {
-      var q1 = new T.Quaternion().setFromUnitVectors(c.A.clone().negate(), new T.Vector3(0, 0, 1));
+      var q1 = new T.Quaternion().setFromUnitVectors(c.A, new T.Vector3(0, 0, 1));   /* pinky end toward +Z (pommel), index end toward the blade (-Z) */
       var wv = c.C.clone().negate().applyQuaternion(q1); var cur = Math.atan2(wv.y, wv.x);
       var want = CFG.roll != null ? CFG.roll : (p.__roll != null ? p.__roll : rollFromHand3(p, zc));
       var q2 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), want + CFG.rollAdd - cur), q = q2.multiply(q1);

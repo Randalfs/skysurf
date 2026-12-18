@@ -87,6 +87,10 @@ print("FINGERS", {k: round(math.degrees(v[1])) for k, v in pose.items()})
 tgt = (H('finger2-2.R') + T('finger2-2.R')) / 2
 out_dir = tgt - C; out_dir = (out_dir - ax * out_dir.dot(ax)).normalized()
 tgt = tgt + out_dir * A.get('thumbOut', 0.14) + ax * A.get('thumbAlong', 0.0)
+if A.get('thumbFwd'):   # thumb lying forward along the side of the handle, toward the blade (first-person knife grip)
+    sd = H('finger1-1.R') - C; sd = (sd - ax * sd.dot(ax)).normalized()
+    sd = (sd * math.cos(math.radians(A.get('thumbSpin', 0))) + ax.cross(sd) * math.sin(math.radians(A.get('thumbSpin', 0)))).normalized()
+    tgt = C - ax * A['thumbFwd'] + sd * (R + A.get('thumbR', 0.075))
 tb = [rig.pose.bones['finger1-%d.R' % s] for s in (1, 2, 3)]
 thumb_v = verts_of(kids('finger1-1.R'), 0.5)
 def setT(rx, ry, rz, fl):
@@ -95,7 +99,7 @@ cands = []
 for rx in range(-60, 61, 10):
     for ry in range(-60, 61, 15):
         for rz in range(-60, 61, 10):
-            for fl in range(0, 61, 15):
+            for fl in range(0, A.get('thumbFlMax', 60) + 1, 5 if A.get('thumbFlMax', 60) < 40 else 15):
                 setT(rx, ry, rz, fl); d = (T('finger1-3.R') - tgt).length
                 # keep the pad (not the side) on the target: mid-thumb should also stay outside the handle
                 cands.append((d, rx, ry, rz, fl))
@@ -107,7 +111,7 @@ for d, rx, ry, rz, fl in cands[:25]:
 _, rx, ry, rz, fl, p = best
 for it in range(3):
     for dv in [(3,0,0,0),(-3,0,0,0),(0,3,0,0),(0,-3,0,0),(0,0,3,0),(0,0,-3,0),(0,0,0,3),(0,0,0,-3)]:
-        c2 = (rx+dv[0], ry+dv[1], rz+dv[2], max(0, fl+dv[3])); setT(*c2)
+        c2 = (rx+dv[0], ry+dv[1], rz+dv[2], min(A.get('thumbFlMax', 60), max(0, fl+dv[3]))); setT(*c2)
         d = (T('finger1-3.R') - tgt).length; pp = sum(1 for q in world_verts(thumb_v) if dax(q, C) < R - 0.03)
         if d + pp * 0.01 < best[0]: best = (d + pp * 0.01, *c2, pp); rx, ry, rz, fl = c2
 setT(rx, ry, rz, fl)
