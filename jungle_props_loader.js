@@ -4,6 +4,7 @@
 (function () {
   var pack = window.ThemePack || [], th = null, i;
   for (i = 0; i < pack.length; i++) if (pack[i].id === 'andes') th = pack[i];
+  if (window.ANDES_CLEAN !== false) return; /* replaced by real nature models */
   if (!th || !window.JungleProps || !window.SkyPropKit || !window.JungleKit) return;
   var origApply = th.apply;
   var CFG = { /* count, lateral distance from course centre, height vs path (the andes floor sits at path - 1500), target size */

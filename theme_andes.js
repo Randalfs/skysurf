@@ -59,6 +59,8 @@
   var LEAF_FS = 'varying float vA; varying vec3 vC; void main(){ vec2 q=gl_PointCoord-.5; q.x*=1.6; float r=length(q)*2.0; float a=smoothstep(1.0,.6,r)*vA; gl_FragColor=vec4(vC*(.55+.45*vA),a); }';
   var MOTE_FS = 'varying float vA; varying vec3 vC; void main(){ float r=length(gl_PointCoord-.5)*2.0; float a=pow(max(1.0-r,0.0),2.0)*vA; gl_FragColor=vec4(vec3(.35,1.7,1.5)*a, a); }';
 
+  /* CLEAN: drop the old procedural clutter (floating islands, clouds, glow motes, runes, braziers, statue props, striped backdrop, loader props) */
+  var CLEAN = window.ANDES_CLEAN !== false;
   function themeAndes(ctx) {
     var made = [], alive = true;
     function keep(o) { made.push(o); return o; }
@@ -80,6 +82,7 @@
     call(ctx, 'recolorRamps', [0x6c7266, 0x5f6657, 0x787c6e, 0x566450, 0x686b60], 0.9, 0.9);
     call(ctx, 'rimColor', 0xf0c24a);
     try { if (ctx.rimMat && ctx.rimMat.color) ctx.rimMat.color.setRGB(2.2, 1.6, .45); if (ctx.rampMat && ctx.rampMat.emissive) { ctx.rampMat.emissive.setRGB(.02, .05, .02); ctx.rampMat.emissiveIntensity = .5; } } catch (e) {}
+    if (CLEAN) { if (ctx.islands) ctx.islands.visible = false; if (ctx.clouds) ctx.clouds.visible = false; }
     call(ctx, 'setRampFx', { macro: 0.55, wear: 0.8, detail: 0.9, scale: 1.0, wet: 0.35, wetColor: [0.1, 0.22, 0.1], dust: 0.15, clearcoat: 0.05, clearcoatRoughness: 0.7 });
 
     /* sky islands -> mossy earth chunks with stone underbelly */
@@ -96,11 +99,13 @@
     call(ctx, 'replaceIslands', function (THREE_, r, size) { var g = new THREE_.Group(), m = new THREE_.Mesh(islGeo, islMat); m.scale.set(size * .6, size * .38, size * .6); m.rotation.y = r() * 6; g.add(m); return g; });
     var cloudGeo = keep(new T.IcosahedronGeometry(1, 1)), cloudMat = keep(new T.MeshBasicMaterial({ color: new T.Color(1.0, .98, .85), transparent: true, opacity: .32, depthWrite: false, fog: false }));
     call(ctx, 'replaceClouds', function (THREE_, r) { var g = new THREE_.Group(), m = new THREE_.Mesh(cloudGeo, cloudMat), s = 300 + r() * 420; m.scale.set(s, s * .2, s * .9); g.add(m); return g; });
+    if (CLEAN) { if (ctx.islands) ctx.islands.visible = false; if (ctx.clouds) ctx.clouds.visible = false; }
 
     /* ---------- jungle floor ---------- */
     var gMat = keep(new T.ShaderMaterial({ vertexShader: GR_VS, fragmentShader: GR_FS, fog: false, uniforms: {
       uT: { value: 0 }, uSun: { value: new T.Vector3(.3, .8, .4) }, uFog: { value: new T.Color(.5, .62, .46) }, uFogR: { value: new T.Vector2(2600, 18000) } } }));
     /* static terrain: grid over the path bbox + padding, y = nearest path point - DROP, box-blurred; sloped skirt beyond the edge */
+    var groundY = function () { return PL ? path[0].p[1] - DROP : -DROP; };
     function buildTerrain() {
       var N = 200, W = N + 1, PAD = 12000, CS = 2000, RMAX = 8, k, ix, iz, pass, s, c, ax, az, minX = 1e30, maxX = -1e30, minZ = 1e30, maxZ = -1e30, bucket = {}, q, key;
       for (k = 0; k < PL; k++) { q = path[k].p; if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; if (q[2] < minZ) minZ = q[2]; if (q[2] > maxZ) maxZ = q[2]; }
@@ -137,6 +142,8 @@
         }
         H = tmp;
       }
+      var HF = H; groundY = function (x, z) { var fx = Math.min(N - 1e-3, Math.max(0, (x - mnX) / spX)), fz = Math.min(N - 1e-3, Math.max(0, (z - mnZ) / spZ)), x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0, i0 = z0 * W + x0;
+        return (HF[i0] * (1 - tx) + HF[i0 + 1] * tx) * (1 - tz) + (HF[i0 + W] * (1 - tx) + HF[i0 + W + 1] * tx) * tz; };
       for (iz = 0; iz < W; iz++) for (ix = 0; ix < W; ix++) { var hy = H[iz * W + ix]; if (hy < minH) minH = hy; pos.push(mnX + ix * spX, hy, mnZ + iz * spZ); }
       function idxOf(x, z) { return z * W + x; }
       /* perimeter loop of the grid, then the outer skirt ring pushed far out and slightly below the lowest terrain */
@@ -169,7 +176,24 @@
       var pt = path[Math.min(PL - 1, idx)], side = rnd() < .5 ? -1 : 1, lat = (latMin + rnd() * (latMax - latMin)) * side;
       return [pt.p[0] + pt.r[0] * lat, pt.p[1] - DROP, pt.p[2] + pt.r[2] * lat, pt];
     }
-    var NC = 760, canG = keep(window.JungleKit && JungleKit.canopy ? JungleKit.canopy(prng(31)) : window.JungleKit ? window.JungleKit.leafClump(56, prng(31)) : new T.IcosahedronGeometry(1, 1)), canM = keep(new T.MeshLambertMaterial(window.JungleKit ? { vertexColors: true } : { flatShading: true })), cans = new T.InstancedMesh(canG, canM, NC), dm = new T.Object3D(), col = new T.Color();
+    /* ---------- real CC0 nature (Kenney Nature Kit + Poly Haven plants) via NatureKit ---------- */
+    var NAT = window.NatureKit && window.NaturePacks && NaturePacks.kenney_nature, nat = null;
+    if (NAT) {
+      var JP = { leafsGreen: 0x52a032, leafsDark: 0x2f7424, grass: 0x5fa636, woodBark: 0x5e4129, woodBarkDark: 0x4a3322, wood: 0x6e4d31, dirt: 0x4d3623, dirtDark: 0x3c2a1c, stone: 0x77776c, stoneDark: 0x55554d, colorRed: 0xc8323a, colorYellow: 0xf2b43a, colorPurple: 0x9a5bd6, colorTan: 0xd9a066, colorWhite: 0xe8e8e0 };
+      var KP = 'kenney_nature', PH = 'ph_plants';
+      nat = NatureKit.scatter(ctx, { path: path, groundY: groundY, seed: 4242, chunks: 10, far: 17000, items: [
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['tree_palmDetailedTall', 'tree_palmTall', 'tree_palmBend', 'tree_palmDetailedShort'], n: 420, h: [1500, 3200], lat: [1500, 9000], bias: 1.4, sway: .012, jitter: .35 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['tree_fat', 'tree_detailed', 'tree_oak', 'tree_default'], n: 300, h: [1800, 3600], lat: [2600, 11000], sway: .006, jitter: .4 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['plant_bushLarge', 'plant_bushDetailed', 'plant_bush', 'plant_bushLargeTriangle'], n: 700, h: [200, 520], lat: [1300, 8000], sway: .04, jitter: .35 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['plant_flatTall', 'plant_flatShort', 'grass_large', 'grass_leafsLarge', 'crops_bambooStageB'], n: 900, h: [120, 420], lat: [1200, 7000], sway: .08, jitter: .3 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['log_large', 'stump_oldTall', 'rock_largeA', 'rock_largeB', 'rock_tallA', 'mushroom_redGroup', 'mushroom_tanGroup'], n: 260, h: [90, 500], lat: [1300, 8000], sink: .08, tilt: .2, sway: 0, jitter: .3 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['flower_redA', 'flower_yellowA', 'flower_purpleA'], n: 400, h: [50, 120], lat: [1200, 5000], sway: .1 },
+        { pack: PH, ids: ['fern_a', 'fern_d', 'fern_a', 'fern_b'], n: 420, h: [180, 420], lat: [1200, 6000], sway: .05, jitter: .25 },
+        { pack: PH, ids: ['calathea_d', 'calathea_d', 'calathea_b'], n: 160, h: [160, 380], lat: [1200, 4500], sway: .05, jitter: .2 },
+        { pack: PH, ids: ['shrub_b', 'shrub_d'], n: 70, h: [300, 700], lat: [1400, 6000], sway: .03, jitter: .25 }
+      ] });
+    }
+    var NC = NAT ? 0 : 760, canG = keep(window.JungleKit && JungleKit.canopy ? JungleKit.canopy(prng(31)) : window.JungleKit ? window.JungleKit.leafClump(56, prng(31)) : new T.IcosahedronGeometry(1, 1)), canM = keep(new T.MeshLambertMaterial(window.JungleKit ? { vertexColors: true } : { flatShading: true })), cans = new T.InstancedMesh(canG, canM, NC), dm = new T.Object3D(), col = new T.Color();
     var greens = [[.07, .22, .07], [.12, .32, .08], [.2, .42, .1], [.05, .17, .08], [.3, .5, .12], [.1, .28, .16]];
     var JT = window.JungleKit && JungleKit.treeTrunk, NT = JT ? NC : Math.floor(NC / 2), trG = keep(JT ? JungleKit.treeTrunk(prng(57)) : new T.CylinderGeometry(.55, 1, 1, 6)), trM = keep(new T.MeshLambertMaterial(JT ? { vertexColors: true } : { color: 0x4a3524, flatShading: true })), trs = new T.InstancedMesh(trG, trM, NT);
     var ti = 0;
@@ -210,11 +234,11 @@
         uniforms: { uT: { value: 0 }, uCam: { value: new T.Vector3() }, uPx: { value: px }, uFall: { value: fall }, uBox: { value: box } } }));
       var p = new T.Points(g, m); p.frustumCulled = false; ctx.add(p); return m;
     }
-    var leafM = pts(220, LEAF_FS, 15, -1, 6000, 5), moteM = pts(180, MOTE_FS, 14, .6, 7000, 9);
+    var leafM = pts(220, LEAF_FS, 15, -1, 6000, 5), moteM = pts(CLEAN ? 0 : 180, MOTE_FS, 14, .6, 7000, 9);
 
     /* ---------- sacred runes + stone braziers on the ramp rims ---------- */
     var RIMW = 836 + 30, RIMH = 999, rd = [], rc = [], rph = [], lq = prng(404), STEP = 2;
-    for (i = 1; i < PL - 1; i += STEP) {
+    for (i = 1; i < (CLEAN ? 1 : PL - 1); i += STEP) {
       var q = path[i], s2;
       for (s2 = -1; s2 <= 1; s2 += 2) { rd.push(q.p[0] + q.r[0] * RIMW * s2, q.p[1] + RIMH + 6, q.p[2] + q.r[2] * RIMW * s2); if (lq() < .5) rc.push(1.0, .8, .3); else rc.push(.3, 1.0, .9); rph.push(lq() * 40); }
     }
@@ -237,7 +261,7 @@
     var CFG = { island: { n: 44, lat: [1900, 5600], dy: [-1500, -350], tg: [650, 1300], earth: 1 }, far: { n: 7, lat: [9000, 14000], dy: [-1500, -1500], tg: [4500, 7000] },
       hero: { n: 12, lat: [3300, 6800], dy: [-1500, -700], tg: [1900, 3400], earth: 1 }, sky: { n: 20, lat: [1700, 5200], dy: [250, 1500], tg: [500, 1100] } };
     var props = [], updaters = [], pq = [], grow = [], pqi = 0;
-    if (pk && PL > 4) Object.keys(CFG).forEach(function (cat) {
+    if (!CLEAN && pk && PL > 4) Object.keys(CFG).forEach(function (cat) {
       var list = by[cat]; if (!list || !list.length) return; var c = CFG[cat], bag = [], k;
       for (k = 0; k < c.n; k++) {
         if (!bag.length) bag = list.slice().sort(function () { return rnd() - .5; });
@@ -259,10 +283,10 @@
     }; }
 
     var bd = null;
-    if (window.JungleBackdrop && PL) { var mnY = 1e9, sx = 0, sz = 0; for (i = 0; i < PL; i++) { mnY = Math.min(mnY, path[i].p[1]); sx += path[i].p[0]; sz += path[i].p[2]; }
+    if (!CLEAN && window.JungleBackdrop && PL) { var mnY = 1e9, sx = 0, sz = 0; for (i = 0; i < PL; i++) { mnY = Math.min(mnY, path[i].p[1]); sx += path[i].p[0]; sz += path[i].p[2]; }
       bd = JungleBackdrop.build({ center: new T.Vector3(sx / PL, 0, sz / PL), radius: 22000, baseY: mnY - DROP - 200, seed: 7, fogColor: (ctx.fog && ctx.fog.color) ? ctx.fog.color.clone() : new T.Color(.5, .62, .46) }); ctx.add(bd.group); }
     ctx.addAnimated(function (t, dt) {
-      if (!alive) return; frame++; if (bd) bd.update(cam.position, t);
+      if (!alive) return; frame++; if (nat) nat.update(cam, t); if (bd) bd.update(cam.position, t);
       if (pqi < pq.length) { var t0 = performance.now(); while (pqi < pq.length && performance.now() - t0 < 3) pq[pqi++](); }
       for (var gi = grow.length - 1; gi >= 0; gi--) { var go = grow[gi]; if (go.userData.__b < 0) go.userData.__b = t; var gk = Math.min(1, (t - go.userData.__b) / .7), ge = 1 - Math.pow(1 - gk, 3); go.scale.copy(go.userData.__fs).multiplyScalar(.001 + .999 * ge); if (gk >= 1) grow.splice(gi, 1); }
       gMat.uniforms.uT.value = t; leafM.uniforms.uT.value = t; moteM.uniforms.uT.value = t; rMat.uniforms.uT.value = t;
@@ -273,7 +297,7 @@
 
     if (window.AndesAudio) window.AndesAudio.start();
     return function () {
-      alive = false; if (window.AndesAudio) window.AndesAudio.stop(); if (bd) bd.dispose();
+      alive = false; if (window.AndesAudio) window.AndesAudio.stop(); if (nat) nat.dispose(); if (bd) bd.dispose();
       made.forEach(function (g) { try { g.dispose(); } catch (e) {} });
       props.forEach(function (o) { o.traverse(function (m) { if (m.geometry && m.geometry !== islGeo) m.geometry.dispose(); }); });
     };
