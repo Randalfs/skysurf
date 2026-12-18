@@ -20,7 +20,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #help{position:absolute;left:20px;bottom:20px;font-size:13px;line-height:1.6;opacity:.75;font-family:system-ui,sans-serif;font-weight:700}
 #fin{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(30,10,70,.6);font-style:italic;pointer-events:none}
 #fin h2{font-size:80px;color:#ffe45e}#fin div{font-size:44px}#fin p{font-family:system-ui,sans-serif;font-size:16px}
-#muteBtn{position:fixed;top:12px;right:12px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,15,40,.55);color:#fff;font-size:20px;cursor:pointer;pointer-events:auto;backdrop-filter:blur(6px)}#muteBtn:hover{background:rgba(60,45,110,.75)}#muteBtn.off{background:rgba(160,30,50,.65)}
+#muteBtn{position:fixed;top:12px;right:12px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,15,40,.55);color:#fff;font-size:20px;cursor:pointer;pointer-events:auto;backdrop-filter:blur(6px)}#muteBtn:hover{background:rgba(60,45,110,.75)}#muteBtn.off{background:rgba(160,30,50,.65)}#fsBtn{position:fixed;top:12px;right:62px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,15,40,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;pointer-events:auto;backdrop-filter:blur(6px)}#fsBtn:hover{background:rgba(60,45,110,.75)}
 /* ---------- main menu ---------- */
 #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;background:radial-gradient(120% 90% at 75% 50%,rgba(8,6,20,.5),rgba(8,6,20,.85) 70%),linear-gradient(100deg,rgba(8,6,20,.9),rgba(8,6,20,.35));animation:mnFade .35s ease-out both;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#eef0f6;--mA:#ffe45e;--mB:#2de2e6;--line:rgba(255,255,255,.1)}
 body:has(#overlay:not([style*="none"])) #hud{opacity:0}
@@ -164,7 +164,7 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
         <div class="mn-keys">
           <div><kbd>Mouse</kbd>aim &amp; steer</div><div><kbd>Space</kbd>hop (hold)</div><div><kbd>M</kbd>A/D strafing mode</div><div><kbd>1-9</kbd><kbd>Wheel</kbd>switch knife</div>
           <div><kbd>F</kbd>inspect</div><div><kbd>V</kbd>next finish</div><div><kbd>Click</kbd>slash / stab</div><div><kbd>G</kbd>next theme</div>
-          <div><kbd>R</kbd>respawn</div><div><kbd>T</kbd>restart run</div><div><kbd>N</kbd>/<kbd>End</kbd> mute all</div><div><kbd>Esc</kbd>menu</div>
+          <div><kbd>R</kbd>respawn</div><div><kbd>T</kbd>restart run (<kbd>Space</kbd> after finishing)</div><div><kbd>N</kbd>/<kbd>End</kbd> mute all</div><div><kbd>H</kbd>ghosts</div><div><kbd>Esc</kbd>menu</div>
         </div>
       </div>
       <div id="howTo" class="mn-pane" data-pane="how">
@@ -175,6 +175,15 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
   </div>
 </div>
 <button id="muteBtn" title="Mute (N)">🔊</button>
+<button id="fsBtn" title="Fullscreen">⛶</button>
+<script>(function(){var b=document.getElementById('fsBtn'),d=document,el=d.documentElement;
+var req=el.requestFullscreen||el.webkitRequestFullscreen,ex=d.exitFullscreen||d.webkitExitFullscreen;
+if(!req){b.style.display='none';return;}
+function on(){return d.fullscreenElement||d.webkitFullscreenElement;}
+function upd(){b.textContent=on()?'🗗':'⛶';b.title=on()?'Exit fullscreen':'Fullscreen';}
+b.addEventListener('pointerdown',function(e){e.stopPropagation();});
+b.addEventListener('click',function(e){e.stopPropagation();try{on()?ex.call(d):req.call(el);}catch(_){}b.blur();});
+d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenchange',upd);upd();})();</script>
 <script src="three.min.js"></script>
 <script src="nature.js?v=2"></script>
 <script src="batcher.js?v=3"></script>
@@ -402,13 +411,17 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <script src="theme_galaxy.js?v=1"></script>
 <script src="jungle_props_loader.js?v=6"></script>
 <script src="theme_pantry.js?v=6"></script>
-<script src="leaderboard.js?v=3"></script>
+<script src="leaderboard.js?v=4"></script>
 <script src="floors/floor_a.js?v=1"></script>
 <script src="floors/floor_b.js?v=1"></script>
 <script src="floors/floor_c.js?v=1"></script>
 <script src="floors/floor_d.js?v=1"></script>
+<script src="maps/circuit.js?v=1"></script>
+<script src="maps/parkour.js?v=1"></script>
+<script src="maps/gauntlet.js?v=1"></script>
 <script src="sfx.js?v=1"></script>
-<script src="game.js?v=59"></script>
+<script src="game.js?v=61"></script>
+<script src="ghost.js?v=1"></script>
 <script>(function(){let hov=null;document.addEventListener("pointerover",e=>{const el=e.target.closest&&e.target.closest("button,.card,select");if(el&&el!==hov){hov=el;window.SkySfx&&SkySfx.play("ui_hover",.25);}else if(!el)hov=null;},true);document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("button,.card,select,input[type=checkbox]"))window.SkySfx&&SkySfx.play("ui_click",.5);},true);})();</script>
 <script src="menu.js?v=5"></script>
 </body></html>

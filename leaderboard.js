@@ -20,6 +20,19 @@
     return fetch(SB_URL + '/rest/v1/rpc/submit_score', { method: 'POST', headers: hdr(), body: JSON.stringify({ p_map: map, p_name: name, p_time_ms: ms, p_theme: theme }) })
       .then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error((j && j.message) || 'rejected'); }); });
   }
+  /* ghosts (see ghost.js / supabase_ghosts.sql): all failures are silent so nothing breaks before the SQL is run */
+  function fetchGhost(map) {
+    if (!online) return Promise.resolve(null);
+    return fetch(SB_URL + '/rest/v1/ghosts?map=eq.' + encodeURIComponent(map) + '&select=name,time_ms,data&limit=1', { headers: hdr() })
+      .then(function (r) { return r.ok ? r.json() : []; }).then(function (a) { return a && a[0] || null; }).catch(function () { return null; });
+  }
+  function maybeUploadGhost(map, name, ms, rows) {
+    try {
+      if (!online || !window.Ghost || !rows || !rows[0] || rows[0].name !== name || rows[0].time_ms !== ms) return;
+      var lr = Ghost.lastRun(); if (!lr || lr.map !== map || lr.ms !== ms || !lr.data) return;
+      fetch(SB_URL + '/rest/v1/rpc/submit_ghost', { method: 'POST', headers: hdr(), body: JSON.stringify({ p_map: map, p_name: name, p_time_ms: ms, p_data: lr.data }) }).catch(function () {});
+    } catch (e) {}
+  }
   var el = null;
   function panel() {
     if (el) return el; el = document.createElement('div'); el.id = 'lb';
@@ -55,11 +68,11 @@
         if (done) return; var n = clean(inp.value);
         if (!n) { msg.textContent = 'TYPE A NAME'; return; } if (bad(n)) { msg.textContent = 'NAME NOT ALLOWED'; return; }
         done = true; ok.disabled = true; localStorage.setItem('skysurf_name', n); msg.textContent = 'SAVING…';
-        submit(map, n, ms, theme).then(function () { ent.style.display = 'none'; return getBoard(map).then(function (r2) { var k = r2.findIndex(function (r) { return r.name === n && r.time_ms === ms; }); render(map, mapName, r2, k); p.querySelector('#lbS').textContent = 'SCORE SAVED'; }); })
+        submit(map, n, ms, theme).then(function () { ent.style.display = 'none'; return getBoard(map).then(function (r2) { var k = r2.findIndex(function (r) { return r.name === n && r.time_ms === ms; }); render(map, mapName, r2, k); maybeUploadGhost(map, n, ms, r2); p.querySelector('#lbS').textContent = 'SCORE SAVED'; }); })
           .catch(function (e) { done = false; ok.disabled = false; msg.textContent = (e && e.message || 'COULD NOT SAVE').toUpperCase().slice(0, 40); });
       }
       ok.onclick = go; inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
     });
   }
-  window.Leaderboard = { show: show, online: online, close: close };
+  window.Leaderboard = { show: show, online: online, close: close, fetchGhost: fetchGhost };
 })();

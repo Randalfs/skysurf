@@ -115,7 +115,7 @@ const MAPS = [
     pal: [0xff8fd0, 0x8ff0ff, 0xfff08a, 0xb9a0ff, 0x9dffb5], sky: { top: [.4, .7, 1], mid: [1, .85, .95], bot: [.8, .7, 1] } },
   { id: 'neon', name: 'NEON NIGHT', diff: 'Hard', mode: 'alt', N: 760, slope: .2, turn: [1.0, .55], ang: 57, W: 950, G: 0, L: 10, overlap: 4, seed: 99, hemi: .55, sun: .9,
     pal: [0x00fff0, 0xff2bd6, 0xb6ff00, 0x7a5cff, 0xff6a00], sky: { top: [.02, 0, .14], mid: [.4, .06, .5], bot: [.06, 0, .2] } }
-];
+].concat(window.SkyMaps || []);  /* extra maps: maps/*.js push { id, name, diff, N, W, G, ang, L, pal, sky, hemi, sun, makePath(api), build(api), start:{i,s}, rings:[i...] } */
 const MAP = MAPS.find(m => m.id === localStorage.getItem('skysurf_map')) || MAPS[0];
 { const c = new THREE.Color(); c.setRGB(...MAP.sky.mid, THREE.SRGBColorSpace); scene.fog = new THREE.Fog(c, 6000, 26000); }
 const rings = [];
@@ -124,7 +124,8 @@ const rings = [];
 const N = MAP.N, DS = 170, G = MAP.G, W = MAP.W, ANG = MAP.ang * Math.PI / 180, L = MAP.L;
 const FINISH0 = N - 10;
 const path = [];
-{
+if (MAP.makePath) { const pp = MAP.makePath({ N, DS, FINISH0 }); for (const q of pp) path.push(q); }
+else {
   let x = 0, y = 0, z = 0;
   for (let i = 0; i <= N; i++) {
     const t = Math.max(0, Math.min(i, N - 10) - 4);
@@ -143,8 +144,9 @@ function addTri(a, b, c) {
   for (const v of [a, b, c]) r = Math.max(r, Math.hypot(v[0] - cx, v[1] - cy, v[2] - cz));
   tris.push({ a, b, c, cx, cy, cz, r });
 }
-const rampPt = (i, s, t) => {
-  const q = path[i], lat = s * (G + W * Math.cos(ANG) * t), h = W * Math.sin(ANG) * t;
+const rampPt = (i, s, t, o) => {  /* o (optional, custom maps): { w, ang (deg), g, y, lat } */
+  const q = path[i], w = o && o.w || W, an = o && o.ang != null ? o.ang * Math.PI / 180 : ANG, g0 = o && o.g != null ? o.g : G;
+  const lat = (o && o.lat || 0) + s * (g0 + w * Math.cos(an) * t), h = (o && o.y || 0) + w * Math.sin(an) * t;
   return [q.p[0] + q.r[0] * lat, q.p[1] + h, q.p[2] + q.r[2] * lat];
 };
 const rampPos = [], rampCol = [], rampUV = [], rimPos = [], rimCol = [], rampK = [], rampT = [], rimK = [];
@@ -154,27 +156,27 @@ function pushQuad(arrP, arrC, arrUV, a, b, c, d, ca, cb, cc, cd, uvs) {
     if (arrUV) arrUV.push(...uvs[u]);
   }
 }
-function addRamp(k, s, i0, i1) {
+function addRamp(k, s, i0, i1, o) {
   const base = palette[k % palette.length];
   const cin = base.clone().multiplyScalar(0.7), cout = base.clone().multiplyScalar(1.15);
   const rc = base.clone().lerp(new THREE.Color(1, 1, 1), 0.55);
   for (let i = i0; i < i1; i++) {
-    const a = rampPt(i, s, 0), b = rampPt(i, s, 1), c = rampPt(i + 1, s, 1), d = rampPt(i + 1, s, 0);
+    const a = rampPt(i, s, 0, o), b = rampPt(i, s, 1, o), c = rampPt(i + 1, s, 1, o), d = rampPt(i + 1, s, 0, o);
     pushQuad(rampPos, rampCol, rampUV, a, b, c, d, cin, cout, cout, cin, [[0, i * 0.3], [1, i * 0.3], [1, i * 0.3 + 0.3], [0, i * 0.3 + 0.3]]);
     rampK.push(k, k, k, k, k, k); rampT.push(0, 1, 1, 0, 1, 0);
-    { const r0 = slabRow(i, s), r1 = slabRow(i + 1, s); slabQuad(r0.bi, r0.bo, r1.bo, r1.bi); slabQuad(r0.o, r1.o, r1.bo, r0.bo); slabQuad(r0.i, r0.bi, r1.bi, r1.i); }
-    if (i === i0 || i === i1 - 1) { const rr = slabRow(i === i0 ? i0 : i1, s); slabQuad(rr.i, rr.o, rr.bo, rr.bi); } /* close the thin end caps of the slab so the tile isn't see-through */
+    { const r0 = slabRow(i, s, o), r1 = slabRow(i + 1, s, o); slabQuad(r0.bi, r0.bo, r1.bo, r1.bi); slabQuad(r0.o, r1.o, r1.bo, r0.bo); slabQuad(r0.i, r0.bi, r1.bi, r1.i); }
+    if (i === i0 || i === i1 - 1) { const rr = slabRow(i === i0 ? i0 : i1, s, o); slabQuad(rr.i, rr.o, rr.bo, rr.bi); } /* close the thin end caps of the slab so the tile isn't see-through */
     addTri(a, b, c); addTri(a, c, d);
     const e = 0.02;
     for (const [t0, t1] of [[0, e], [1 - e, 1]]) {
-      const p = (ii, t) => { const v = rampPt(ii, s, t); return [v[0], v[1] + 3, v[2]]; };
+      const p = (ii, t) => { const v = rampPt(ii, s, t, o); return [v[0], v[1] + 3, v[2]]; };
       pushQuad(rimPos, rimCol, null, p(i, t0), p(i, t1), p(i + 1, t1), p(i + 1, t0), rc, rc, rc, rc); rimK.push(k, k, k, k, k, k);
     }
   }
 }
 const SLAB_T = 90;
-function slabRow(i, s) {
-  const inn = rampPt(i, s, 0), out = rampPt(i, s, 1), f = path[i].f;
+function slabRow(i, s, o) {
+  const inn = rampPt(i, s, 0, o), out = rampPt(i, s, 1, o), f = path[i].f;
   let cx = out[0] - inn[0], cy = out[1] - inn[1], cz = out[2] - inn[2]; const cl = Math.hypot(cx, cy, cz); cx /= cl; cy /= cl; cz /= cl;
   let nx = f[1] * cz - f[2] * cy, ny = f[2] * cx - f[0] * cz, nz = f[0] * cy - f[1] * cx; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
   const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
@@ -182,7 +184,8 @@ function slabRow(i, s) {
 }
 function slabQuad(a, b, c, d) { for (const v of [a, b, c, a, c, d]) slabPos.push(v[0], v[1], v[2]); }
 const checkpoints = [];
-if (MAP.mode === 'pipe') {
+if (MAP.build) MAP.build({ path, N, FINISH0, DS, W, G, ANG, L, addRamp, rampPt, addTri, platform: (pts, color) => platformMesh(pts, color), checkpoints, palette, THREE, scene });
+else if (MAP.mode === 'pipe') {
   for (let k = 0; k * L < FINISH0; k++) { const i0 = k * L, i1 = Math.min(i0 + L, FINISH0); addRamp(k, -1, i0, i1); addRamp(k, 1, i0, i1); }
   for (let i = 50, n = 0; i < FINISH0 - 8; i += 50, n++) checkpoints.push({ i, s: n % 2 ? 1 : -1 });
 } else {
@@ -326,7 +329,7 @@ if(uDetail>0.){float hh=rampH(vWP)*(1.-puddle)+(dl-.5)*uDetOn*dnear*2.2;vec2 dH=
 }
 { // boost rings
   const gm = c => { const mt = new THREE.MeshBasicMaterial({ color: c }); ringMats.push(mt); return mt; };
-  for (let i = 12; i < FINISH0; i += 12) {
+  for (const i of (MAP.rings || Array.from({ length: Math.ceil(FINISH0 / 12) - 1 }, (_, k) => (k + 1) * 12).filter(i => i < FINISH0))) {
     const q = path[i];
     const ring = new THREE.Mesh(new THREE.TorusGeometry(520, 11, 8, 40), gm(MAP.pal[(i / 12) % MAP.pal.length | 0]));
     ring.position.set(q.p[0], q.p[1] + 420, q.p[2]); ring.rotation.y = -q.th; scene.add(ring);
@@ -415,7 +418,7 @@ function spawnAt(i, s) { // on the ramp surface, already moving down-course (lik
   vel.set(q.f[0] * 500, 0, q.f[2] * 500);
   yaw = -q.th; pitch = 0; curIdx = i; grounded = false; sync = 0; ppos.copy(pos);
 }
-const spawnStart = () => spawnAt(3, -1);
+const spawnStart = () => spawnAt(MAP.start ? MAP.start.i : 3, MAP.start ? MAP.start.s : -1);
 function restartRun() { cpIdx = -1; running = true; finished = false; runTime = 0; spawnStart(); $('fin').style.display = 'none'; }
 function respawn() { if (cpIdx >= 0) spawnAt(checkpoints[cpIdx].i, checkpoints[cpIdx].s); else spawnStart(); }
 
@@ -605,7 +608,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') e.preventDefault();
   if (!playing) return;
   if (e.code === 'KeyR') respawn();
-  if (e.code === 'KeyT') restartRun();
+  if (e.code === 'KeyT' || (e.code === 'Space' && finished && !e.repeat)) restartRun();
   if (e.code === 'KeyF') startAnim('inspect');
   if (e.code === 'KeyV') { wSkin++; buildKnife(); }
   if (e.code === 'KeyB' && HL.length) { hSkin++; buildKnife(); }
@@ -1030,5 +1033,5 @@ restartRun();
 window.__render = renderFrame;
 requestAnimationFrame(frame);
 
-window.__vm = vm; window.__g = { sideAt: i => MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G, W, ANG };
+window.__vm = vm; window.__g = { sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G, W, ANG };
 })();
