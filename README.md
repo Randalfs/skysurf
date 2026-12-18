@@ -8,3 +8,6 @@ Controls: mouse to aim and steer, Space to hop, `M` toggles classic A/D, `N` mut
 
 ## Credits
 Footstep samples: CC0 packs from OpenGameArt (Fantozzi, [kdd]) and Kenney Impact Sounds. Everything else is generated procedurally.
+
+## Credits
+- Hand mesh: MakeHuman base mesh (CC0), via the MPFB Blender add-on.

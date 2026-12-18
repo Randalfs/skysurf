@@ -10,9 +10,10 @@
     i = i | 0;
     if (i >= N2) return baseBuild(i - N2);
     var id = window.__knifeId || 'bayonet';
-    var rig = Hand2Rig.create({ detail: window.__handDetail || 'high', materials: Hand2Skins.make(S2[i].id) });
+    var H3 = window.Hand3 && window.__hand3 !== false;
+    var rig = (H3 ? Hand3 : Hand2Rig).create({ detail: window.__handDetail || 'high', materials: Hand2Skins.make(S2[i].id) });
     var pose = (window.Hand2Poses && Hand2Poses.forKnife) ? Hand2Poses.forKnife(id) : Hand2Rig.POSE_HAMMER;
-    rig.applyPose(pose);
+    if (rig.seat) { var dz = (pose.wrist && pose.wrist.pos ? pose.wrist.pos[2] - 0.4677 : 0); rig.seat(pose, 0.19 + dz); } else rig.applyPose(pose);
     var g = new THREE.Group(); g.add(rig.root);
     g.userData.noMirror = true; g.userData.hand2 = { rig: rig, pose: pose, id: id };
     g.traverse(function (o) { if (o.isMesh) { o.frustumCulled = false; [].concat(o.material).forEach(function (m) { if (m) m.envMapIntensity = 0.3; }); } });

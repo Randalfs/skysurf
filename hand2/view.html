@@ -4,7 +4,7 @@
 <body><div id="l"></div>
 <script src="../three.min.js"></script>
 <script src="../knives_a.js"></script><script src="../knives_b.js"></script>
-<script src="rig.js"></script><script src="skins.js"></script>
+<script src="rig.js"></script><script src="skins.js"></script><script src="poses.js"></script><script src="../hand3/hand_mh_data.js"></script><script src="../hand3/hand3.js?v=1"></script>
 <script>
 const W = innerWidth, H = innerHeight;
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); R.setScissorTest(true); document.body.appendChild(R.domElement);
@@ -14,7 +14,7 @@ S.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 1.1)); const dl = new THREE.
 const K = new THREE.Group(); S.add(K);
 let knife = null, rig = null;
 window.setKnife = (id) => { if (knife) K.remove(knife); const w = (window.KnifePack || []).find(k => k.id === id) || KnifePack[0]; knife = w.build(0); K.add(knife); };
-window.setSkin = (id) => { if (rig) { K.remove(rig.root); rig.dispose(); } rig = Hand2Rig.create({ detail: 'high', materials: Hand2Skins.make(id) }); K.add(rig.root); window.rig = rig; };
+window.setSkin = (id) => { if (rig) { K.remove(rig.root); rig.dispose(); } rig = (location.search.indexOf('h3') >= 0 && window.Hand3 ? Hand3 : Hand2Rig).create({ detail: 'high', materials: Hand2Skins.make(id) }); K.add(rig.root); window.rig = rig; };
 window.P = JSON.parse(JSON.stringify(Hand2Rig.POSE_HAMMER));
 window.pose = (p) => { if (p) window.P = p; rig.applyPose(window.P); };
 // views: game-like (viewmodel cam), +X side, -X side, top, bottom, front
