@@ -11,7 +11,9 @@
     if (i >= N2) return baseBuild(i - N2);
     var id = window.__knifeId || 'bayonet';
     var H3 = window.Hand3 && window.__hand3 !== false;
-    var rig = (H3 ? Hand3 : Hand2Rig).create({ detail: window.__handDetail || 'high', materials: Hand2Skins.make(S2[i].id) });
+    var mats = Hand2Skins.make(S2[i].id), hu = mats.skin && mats.skin.userData && mats.skin.userData.h2U;
+    var H4 = window.Hand4 && window.__hand4 !== false && !(hu && hu.uGloveOn.value > 0);   // bare skins: Blender-posed hand
+    var rig = (H4 ? Hand4 : H3 ? Hand3 : Hand2Rig).create({ detail: window.__handDetail || 'high', materials: mats });
     var pose = (window.Hand2Poses && Hand2Poses.forKnife) ? Hand2Poses.forKnife(id) : Hand2Rig.POSE_HAMMER;
     if (rig.seat) { var dz = (pose.wrist && pose.wrist.pos ? pose.wrist.pos[2] - 0.4677 : 0); rig.seat(pose, 0.19 + dz); } else rig.applyPose(pose);
     var g = new THREE.Group(); g.add(rig.root);
