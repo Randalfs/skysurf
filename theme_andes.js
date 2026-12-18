@@ -1,4 +1,4 @@
-/* Theme: Andes snowpeaks - cold blue-white alpine valley: snow-dusted rock, frosted pine groves on floating crags, dead birches, falling snow. (Apu Spirit Ruins signature effects kept.) */
+/* Theme: Apu Spirit Ruins - Andean cloud-forest at golden hour: mossy Inca stone, jungle canopy, grass, falling leaves, glowing sacred runes. */
 (function () {
   'use strict';
   var T = THREE, PI = Math.PI;
@@ -23,20 +23,20 @@
     '  vec3 V = cameraPosition - vW; float d = length(V);',
     '  vec2 p = vW.xz;',
     '  float big = fbm(p*.0006), mid = fbm(p*.004+3.0), fine = fbm(p*.03), tiny = n(p*.12);',
-    '  vec3 moss = mix(vec3(.42,.5,.6), vec3(.82,.88,.95), mid);',
-    '  vec3 dark = vec3(.2,.26,.36);',
+    '  vec3 moss = mix(vec3(.05,.17,.05), vec3(.18,.38,.08), mid);',
+    '  vec3 dark = vec3(.03,.1,.04);',
     '  vec3 col = mix(dark, moss, smoothstep(.25,.7,big+fine*.4));',
     '  /* flat flagstones: voronoi-ish grid with mortar lines */',
     '  vec2 g = p*.0028; vec2 gi = floor(g), gf = fract(g); float rr = h(gi);',
     '  float edge = min(min(gf.x,1.0-gf.x), min(gf.y,1.0-gf.y)); float slab = smoothstep(.02,.07,edge) * step(.62, h(gi+7.0));',
-    '  vec3 stone = mix(vec3(.36,.39,.44), vec3(.5,.54,.6), fine) * (.7+.3*rr);',
+    '  vec3 stone = mix(vec3(.28,.27,.24), vec3(.4,.38,.32), fine) * (.7+.3*rr);',
     '  col = mix(col, mix(stone, moss*.8, smoothstep(.35,.8,mid)), slab*.85);',
     '  /* leaf litter / flowers */',
-    '  float lit = step(.84, tiny) * .6; col = mix(col, vec3(.46,.54,.66), lit*.5);',
-    '  float fl = step(.985, h(floor(p*.02))) ; col = mix(col, vec3(.7,.9,1.0), fl*.6);',
+    '  float lit = step(.84, tiny) * .6; col = mix(col, vec3(.45,.3,.08), lit*.5);',
+    '  float fl = step(.985, h(floor(p*.02))) ; col = mix(col, vec3(.8,.15,.4), fl*.6);',
     '  col *= .65 + .5*fine;',
     '  /* dapple: sunlit patches under canopy */',
-    '  float dap = smoothstep(.45,.75, fbm(p*.0011+vec2(uT*.01,0.0))); col *= .55 + .9*dap; col += vec3(.12,.16,.22)*dap*.6;',
+    '  float dap = smoothstep(.45,.75, fbm(p*.0011+vec2(uT*.01,0.0))); col *= .55 + .9*dap; col += vec3(.18,.13,.03)*dap*.6;',
     '  float f = clamp((d - uFogR.x)/(uFogR.y-uFogR.x), 0.0, 1.0); f = f*f*(3.0-2.0*f);',
     '  gl_FragColor = vec4(mix(col, uFog, f), 1.0);',
     '}'
@@ -53,7 +53,7 @@
     '  vec3 wp = uCam + rel;',
     '  vec4 mv = viewMatrix*vec4(wp,1.0); gl_Position = projectionMatrix*mv;',
     '  vA = smoothstep(uBox*.5, uBox*.3, length(rel)) * (.55+.45*sin(uT*(1.5+w*2.0)+w*50.0));',
-    '  vC = mix(vec3(.92,.97,1.0), vec3(.7,.86,1.0), step(.35,fract(w*3.0)));',
+    '  vC = mix(vec3(.45,.8,.2), mix(vec3(1.0,.7,.15), vec3(.9,.35,.1), fract(w*7.0)), step(.35,fract(w*3.0)));',
     '  gl_PointSize = uPx*(.6+w)*(420.0/-mv.z); }'
   ].join('\n');
   var LEAF_FS = 'varying float vA; varying vec3 vC; void main(){ vec2 q=gl_PointCoord-.5; q.x*=1.6; float r=length(q)*2.0; float a=smoothstep(1.0,.6,r)*vA; gl_FragColor=vec4(vC*(.55+.45*vA),a); }';
@@ -66,24 +66,24 @@
     function keep(o) { made.push(o); return o; }
     var rnd = prng(0xA4DE5), path = ctx.path || [], PL = path.length, i, cam = ctx.camera, sunRef = ctx.sun;
 
-    call(ctx, 'setSky', [0.1, 0.22, 0.42], [0.66, 0.78, 0.9], [1.0, 0.92, 0.8], 0.7);
-    call(ctx, 'setLights', { hemi: 1.1, sun: 1.5, sunColor: 0xfff2dc, hemiSky: 0xcfe6ff, hemiGround: 0x2b3d58 });
+    call(ctx, 'setSky', [0.12, 0.32, 0.36], [0.62, 0.74, 0.5], [0.98, 0.78, 0.38], 0.7);
+    call(ctx, 'setLights', { hemi: 1.05, sun: 1.55, sunColor: 0xffd596, hemiSky: 0xbfe0b0, hemiGround: 0x1d3a16 });
     call(ctx, 'setEnv', 0.7);
     call(ctx, 'setTone', 1.02, 'aces');
-    call(ctx, 'streakColor', 0xeaf6ff);
-    call(ctx, 'setHud', { font: 'Georgia,"Palatino Linotype",serif', accent: '#9fe3ff', accent2: '#e8f6ff', text: '#eef6ff' });
-    call(ctx, 'setPost', { bloom: 0.75, bloomThreshold: 0.78, saturation: 1.12, contrast: 1.08, exposure: 1.02, tint: [0.97, 1.0, 1.06], lift: [0.0, 0.01, 0.02],
+    call(ctx, 'streakColor', 0xffd36a);
+    call(ctx, 'setHud', { font: 'Georgia,"Palatino Linotype",serif', accent: '#f3c14b', accent2: '#4fe0c8', text: '#f4ecd0' });
+    call(ctx, 'setPost', { bloom: 0.75, bloomThreshold: 0.78, saturation: 1.12, contrast: 1.08, exposure: 1.02, tint: [1.04, 1.0, 0.9], lift: [0.012, 0.012, 0.0],
       vignette: 0.45, grain: 0.035, aberration: 0.0016, speedBlur: 0.22, rays: 0.9, distortion: 0.1, haze: 0.8 });
-    call(ctx, 'setGodRays', 0.85, [0.85, 0.93, 1.0]);
+    call(ctx, 'setGodRays', 0.85, [1.0, 0.82, 0.45]);
     call(ctx, 'setPixelation', 1);
-    (ctx.ringMats || []).forEach(function (m, k) { try { m.color.setRGB.apply(m.color, [[1.4, 1.8, 2.2], [.9, 1.8, 2.0], [1.6, 1.8, 2.2]][k % 3]); } catch (e) {} });
+    (ctx.ringMats || []).forEach(function (m, k) { try { m.color.setRGB.apply(m.color, [[2.0, 1.5, .3], [.3, 1.8, 1.5], [1.7, 1.2, .3]][k % 3]); } catch (e) {} });
     (ctx.finishMats || []).forEach(function (m) { try { if (m.color) m.color.multiplyScalar(.7); } catch (e) {} });
-    if (ctx.fog) { ctx.fog.near = 2600; ctx.fog.far = 18000; if (ctx.fog.color) ctx.fog.color.setRGB(0.62, 0.72, 0.84); }
-    call(ctx, 'recolorRamps', [0x8c96a6, 0x7a8497, 0x9aa2b0, 0x6b7689, 0x858c9c], 0.9, 0.9);
-    call(ctx, 'rimColor', 0xbfe6ff);
-    try { if (ctx.rimMat && ctx.rimMat.color) ctx.rimMat.color.setRGB(1.4, 1.9, 2.4); if (ctx.rampMat && ctx.rampMat.emissive) { ctx.rampMat.emissive.setRGB(.02, .05, .02); ctx.rampMat.emissiveIntensity = .5; } } catch (e) {}
+    if (ctx.fog) { ctx.fog.near = 2600; ctx.fog.far = 18000; if (ctx.fog.color) ctx.fog.color.setRGB(0.5, 0.62, 0.46); }
+    call(ctx, 'recolorRamps', [0x6c7266, 0x5f6657, 0x787c6e, 0x566450, 0x686b60], 0.9, 0.9);
+    call(ctx, 'rimColor', 0xf0c24a);
+    try { if (ctx.rimMat && ctx.rimMat.color) ctx.rimMat.color.setRGB(2.2, 1.6, .45); if (ctx.rampMat && ctx.rampMat.emissive) { ctx.rampMat.emissive.setRGB(.02, .05, .02); ctx.rampMat.emissiveIntensity = .5; } } catch (e) {}
     if (CLEAN) { if (ctx.islands) ctx.islands.visible = false; if (ctx.clouds) ctx.clouds.visible = false; }
-    call(ctx, 'setRampFx', { macro: 0.55, wear: 0.8, detail: 0.9, scale: 1.0, wet: 0.35, wetColor: [0.16, 0.24, 0.36], dust: 0.15, clearcoat: 0.05, clearcoatRoughness: 0.7 });
+    call(ctx, 'setRampFx', { macro: 0.55, wear: 0.8, detail: 0.9, scale: 1.0, wet: 0.35, wetColor: [0.1, 0.22, 0.1], dust: 0.15, clearcoat: 0.05, clearcoatRoughness: 0.7 });
 
     /* sky islands -> mossy earth chunks with stone underbelly */
     var islGeo = (function () {
@@ -103,7 +103,7 @@
 
     /* ---------- jungle floor ---------- */
     var gMat = keep(new T.ShaderMaterial({ vertexShader: GR_VS, fragmentShader: GR_FS, fog: false, uniforms: {
-      uT: { value: 0 }, uSun: { value: new T.Vector3(.3, .8, .4) }, uFog: { value: new T.Color(.62, .72, .84) }, uFogR: { value: new T.Vector2(2600, 18000) } } }));
+      uT: { value: 0 }, uSun: { value: new T.Vector3(.3, .8, .4) }, uFog: { value: new T.Color(.5, .62, .46) }, uFogR: { value: new T.Vector2(2600, 18000) } } }));
     /* static terrain: grid over the path bbox + padding, y = nearest path point - DROP, box-blurred; sloped skirt beyond the edge */
     var groundY = function () { return PL ? path[0].p[1] - DROP : -DROP; };
     function buildTerrain() {
@@ -176,20 +176,21 @@
       var pt = path[Math.min(PL - 1, idx)], side = rnd() < .5 ? -1 : 1, lat = (latMin + rnd() * (latMax - latMin)) * side;
       return [pt.p[0] + pt.r[0] * lat, pt.p[1] - DROP, pt.p[2] + pt.r[2] * lat, pt];
     }
-    /* ---------- real CC0 nature (Quaternius Ultimate Nature Pack, snowy alpine set) via NatureKit ---------- */
-    var NAT = window.NatureKit && window.NaturePacks && NaturePacks.andes2, nat = null;
+    /* ---------- real CC0 nature (Kenney Nature Kit + Poly Haven plants) via NatureKit ---------- */
+    var NAT = window.NatureKit && window.NaturePacks && NaturePacks.kenney_nature, nat = null;
     if (NAT) {
-      /* cold palette by material name: spruce, slate, snow, frosted birch bark */
-      var AP = { Snow: 0xf2f8ff, Rock: 0x6c7b90, Green: 0x2f5a52, Wood: 0x3e3a46, White: 0xe2ebf4, Black: 0x2a2f3a };
-      /* crags float between the valley floor and the run: base height varies by a deterministic wave of x/z */
-      var cragY = function (x, z, pt) { var f = Math.sin(x * .0013 + z * .0009) * .5 + .5; return pt.p[1] - 1300 + f * 900; };
+      var JP = { leafsGreen: 0x52a032, leafsDark: 0x2f7424, grass: 0x5fa636, woodBark: 0x5e4129, woodBarkDark: 0x4a3322, wood: 0x6e4d31, dirt: 0x4d3623, dirtDark: 0x3c2a1c, stone: 0x77776c, stoneDark: 0x55554d, colorRed: 0xc8323a, colorYellow: 0xf2b43a, colorPurple: 0x9a5bd6, colorTan: 0xd9a066, colorWhite: 0xe8e8e0 };
+      var KP = 'kenney_nature', PH = 'ph_plants';
       nat = NatureKit.scatter(ctx, { path: path, groundY: groundY, seed: 4242, chunks: 10, far: 17000, items: [
-        { pack: 'andes2', palette: AP, palKey: 'alpine', ids: ['pine_snow_a'], n: 28, h: [1500, 2600], lat: [3500, 9000], bias: 1.2, spread: 900, sway: .01, jitter: .15 },
-        { pack: 'andes2', palette: AP, palKey: 'alpine', ids: ['pine_snow_c'], n: 36, h: [1300, 2300], lat: [3500, 10000], bias: 1.2, spread: 900, sway: .01, jitter: .15 },
-        { pack: 'andes2', palette: AP, palKey: 'alpine', ids: ['birch_dead_snow'], n: 10, h: [900, 1500], lat: [3500, 8000], sway: .008, jitter: .1 },
-        { pack: 'andes2', palette: AP, palKey: 'alpine', ids: ['crag_pines_a', 'crag_pines_b'], n: 24, h: [1100, 1700], lat: [3800, 10000], bias: 1.2, y: cragY, sway: .01, jitter: .1 },
-        { pack: 'andes2', palette: AP, palKey: 'alpine', ids: ['rock_snow_a', 'rock_snow_b'], n: 80, h: [160, 420], lat: [1400, 6000], sink: .1, tilt: .15, sway: 0, jitter: .12 },
-        { pack: 'andes2', palette: AP, palKey: 'alpine', ids: ['bush_snow'], n: 50, h: [160, 320], lat: [1300, 5000], sway: .03, jitter: .1 }
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['tree_palmDetailedTall', 'tree_palmTall', 'tree_palmBend', 'tree_palmDetailedShort'], n: 420, h: [1500, 3200], lat: [1500, 9000], bias: 1.4, sway: .012, jitter: .35 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['tree_fat', 'tree_detailed', 'tree_oak', 'tree_default'], n: 300, h: [1800, 3600], lat: [2600, 11000], sway: .006, jitter: .4 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['plant_bushLarge', 'plant_bushDetailed', 'plant_bush', 'plant_bushLargeTriangle'], n: 700, h: [200, 520], lat: [1300, 8000], sway: .04, jitter: .35 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['plant_flatTall', 'plant_flatShort', 'grass_large', 'grass_leafsLarge', 'crops_bambooStageB'], n: 900, h: [120, 420], lat: [1200, 7000], sway: .08, jitter: .3 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['log_large', 'stump_oldTall', 'rock_largeA', 'rock_largeB', 'rock_tallA', 'mushroom_redGroup', 'mushroom_tanGroup'], n: 260, h: [90, 500], lat: [1300, 8000], sink: .08, tilt: .2, sway: 0, jitter: .3 },
+        { pack: KP, palette: JP, palKey: 'jungle', ids: ['flower_redA', 'flower_yellowA', 'flower_purpleA'], n: 400, h: [50, 120], lat: [1200, 5000], sway: .1 },
+        { pack: PH, ids: ['fern_a', 'fern_d', 'fern_a', 'fern_b'], n: 420, h: [180, 420], lat: [1200, 6000], sway: .05, jitter: .25 },
+        { pack: PH, ids: ['calathea_d', 'calathea_d', 'calathea_b'], n: 160, h: [160, 380], lat: [1200, 4500], sway: .05, jitter: .2 },
+        { pack: PH, ids: ['shrub_b', 'shrub_d'], n: 70, h: [300, 700], lat: [1400, 6000], sway: .03, jitter: .25 }
       ] });
     }
     var NC = NAT ? 0 : 760, canG = keep(window.JungleKit && JungleKit.canopy ? JungleKit.canopy(prng(31)) : window.JungleKit ? window.JungleKit.leafClump(56, prng(31)) : new T.IcosahedronGeometry(1, 1)), canM = keep(new T.MeshLambertMaterial(window.JungleKit ? { vertexColors: true } : { flatShading: true })), cans = new T.InstancedMesh(canG, canM, NC), dm = new T.Object3D(), col = new T.Color();
@@ -211,7 +212,7 @@
       var pos = [], cl = [], k, a;
       for (k = 0; k < 3; k++) {
         a = k * PI / 3; var cx = Math.cos(a), sz = Math.sin(a);
-        [[-1, 0, 0], [1, 0, 0], [0, 1, 0]].forEach(function (v) { var x = v[0] * .5, y = v[1]; pos.push(x * cx, y, x * sz); cl.push(v[1] ? .85 : .5, v[1] ? .95 : .6, v[1] ? 1 : .7); });
+        [[-1, 0, 0], [1, 0, 0], [0, 1, 0]].forEach(function (v) { var x = v[0] * .5, y = v[1]; pos.push(x * cx, y, x * sz); cl.push(v[1] ? .7 : .25, v[1] ? 1 : .55, v[1] ? .3 : .15); });
         [[-1, 0, 0], [0, 1, 0], [-.18, 1, 0]].forEach(function (v) { });
       }
       var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return keep(g);
@@ -220,7 +221,7 @@
     for (i = 0; i < NG && PL > 4; i++) {
       var gp = floorPos(Math.floor(rnd() * PL), 300, 8000), gs = 110 + rnd() * 240;
       dm.position.set(gp[0], gp[1], gp[2]); dm.scale.set(gs * (.8 + rnd() * .8), gs * (.9 + rnd() * .9), gs * .3); dm.rotation.set(0, rnd() * 6, 0); dm.updateMatrix(); grass.setMatrixAt(i, dm.matrix);
-      col.setRGB(.7 + rnd() * .3, .8 + rnd() * .2, .9 + rnd() * .1); grass.setColorAt(i, col);
+      col.setRGB(.5 + rnd() * .6, .7 + rnd() * .5, .35 + rnd() * .3); grass.setColorAt(i, col);
     }
     grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true; grass.frustumCulled = false; ctx.add(grass);
 
@@ -283,7 +284,7 @@
 
     var bd = null;
     if (!CLEAN && window.JungleBackdrop && PL) { var mnY = 1e9, sx = 0, sz = 0; for (i = 0; i < PL; i++) { mnY = Math.min(mnY, path[i].p[1]); sx += path[i].p[0]; sz += path[i].p[2]; }
-      bd = JungleBackdrop.build({ center: new T.Vector3(sx / PL, 0, sz / PL), radius: 22000, baseY: mnY - DROP - 200, seed: 7, fogColor: (ctx.fog && ctx.fog.color) ? ctx.fog.color.clone() : new T.Color(.62, .72, .84) }); ctx.add(bd.group); }
+      bd = JungleBackdrop.build({ center: new T.Vector3(sx / PL, 0, sz / PL), radius: 22000, baseY: mnY - DROP - 200, seed: 7, fogColor: (ctx.fog && ctx.fog.color) ? ctx.fog.color.clone() : new T.Color(.5, .62, .46) }); ctx.add(bd.group); }
     ctx.addAnimated(function (t, dt) {
       if (!alive) return; frame++; if (nat) nat.update(cam, t); if (bd) bd.update(cam.position, t);
       if (pqi < pq.length) { var t0 = performance.now(); while (pqi < pq.length && performance.now() - t0 < 3) pq[pqi++](); }
