@@ -818,12 +818,27 @@ var wIdx = Math.max(0, Math.min(parseInt(localStorage.getItem('skysurf_knife') |
 var wSkin = parseInt(localStorage.getItem('skysurf_skin') || '0') || 0;
 const vm = new THREE.Group(); vm.scale.setScalar(0.55); weaponScene.add(vm);
 var curModel = null, anim = { type: 'draw', t: 0 }, vmT = 0, sway = 0, lean = 0;
+/* hand model: 'real' = artist-made rigged arms (hand5), 'h4' = Blender-posed grip (hand4), 'classic' = procedural rig */
+var handModel = localStorage.getItem('skysurf_handModel') || 'real';
+function applyHandModel() { window.__hand4 = handModel !== 'classic'; }
+applyHandModel();
 function buildKnife() {
-  if (curModel) { vm.remove(curModel); curModel.traverse(o => { if (o.geometry) o.geometry.dispose(); }); curModel = null; }
+  if (curModel) { const h5o = curModel.userData.h5; if (h5o) { weaponScene.remove(h5o.group); Hand5.dispose(h5o); } else vm.remove(curModel); curModel.traverse(o => { if (o.geometry) o.geometry.dispose(); }); curModel = null; }
+  if (handModel === 'real' && window.Hand5 && !Hand5.ready()) { Hand5.load().then(buildKnife, e => { console.error(e); handModel = 'h4'; applyHandModel(); buildKnife(); }); }
   const w = WL[wIdx]; if (!w) { $('wname').textContent = ''; return; }
   const skins = w.skins || ['Default']; wSkin = ((wSkin % skins.length) + skins.length) % skins.length;
   try {
-    const kn = w.build(wSkin); curModel = new THREE.Group(); curModel.add(kn);
+    const kn = w.build(wSkin); curModel = new THREE.Group();
+    if (handModel === 'real' && !w.spell && window.Hand5 && Hand5.ready()) {
+      const h5 = Hand5.create(); curModel.add(Hand5.fitKnife(kn)); h5.socket.add(curModel); weaponScene.add(h5.group); curModel.userData.h5 = h5;
+      window.__knifeId = w.id; anim = { type: 'draw', t: 0 };
+      $('wname').textContent = (w.name + ' · ' + skins[wSkin]).toUpperCase();
+      localStorage.setItem('skysurf_knife', wIdx); localStorage.setItem('skysurf_skin', wSkin);
+      const ks5 = $('knifeSel'), ss5 = $('skinSel'); if (ks5) ks5.value = wIdx;
+      if (ss5) { ss5.innerHTML = ''; skins.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; ss5.appendChild(o); }); ss5.value = wSkin; }
+      return;
+    }
+    curModel.add(kn);
     if (w.spell) { const sp = getSpell(w); if (sp && sp.held) { sp.held.position.set(0, 0.1, 0.1); curModel.add(sp.held); } curModel.userData.isSpell = true; }
     if (window.Hands && HL.length) { hSkin = ((hSkin % HL.length) + HL.length) % HL.length; window.__knifeId = w.id; const hd = Hands.build(hSkin); if (!hd.userData.noMirror) hd.scale.x = -1; curModel.add(hd); curModel.userData.hand = hd; const hs2 = $('handSel'); if (hs2) hs2.value = hSkin; localStorage.setItem('skysurf_hand', hSkin); }
   } catch (e) { console.error(e); curModel = null; return; }
@@ -887,10 +902,12 @@ function updateWeapon(dt, hs) {
   ry += sway * HH; rz += sway * 0.6 * HH; px += sway * 0.15 * HH;
   lean += ((surfing ? 1 : 0) - lean) * 0.1; rz += lean * 0.12 * HH; py -= lean * 0.012;
   anim.t += dt;
-  const D = { draw: .45, slash: .4, stab: .35, inspect: 2.4 }[anim.type];
+  const H5 = curModel.userData.h5;
+  const D = (H5 ? Hand5.DUR : { draw: .45, slash: .4, stab: .35, inspect: 2.4 })[anim.type];
   if (D) {
     const k = Math.min(1, anim.t / D), pk = Math.sin(k * Math.PI);
-    if (anim.type === 'draw') { const e = 1 - Math.pow(1 - k, 3); py -= (1 - e) * 0.5; rx += (1 - e) * 0.9; }
+    if (H5) { /* the arm's own baked clips play this action */ }
+    else if (anim.type === 'draw') { const e = 1 - Math.pow(1 - k, 3); py -= (1 - e) * 0.5; rx += (1 - e) * 0.9; }
     else if (anim.type === 'slash') { rz -= pk * 1.1 * HH; ry -= pk * 0.9 * HH; px -= pk * 0.25 * HH; rx += pk * 0.3 * HH; }
     else if (anim.type === 'stab') { pz -= pk * 0.35; py += pk * 0.05; rx -= pk * 0.15; }
     else if (anim.type === 'inspect') { const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; if (HH < 1) { ry += Math.sin(k * Math.PI * 2) * .5; rz += Math.sin(k * Math.PI) * .35; } else { ry += e * Math.PI * 2; rz += Math.sin(k * Math.PI * 2) * .6; } pz += pk * 0.12; px -= pk * 0.12; rx += pk * 0.3 * HH; }
@@ -908,6 +925,11 @@ function updateWeapon(dt, hs) {
     px = S.x; py = S.y; pz = S.z; rx = S.rx; ry = S.ry; rz = S.rz; }
   if (curModel.userData.hand) Hands.animate(curModel.userData.hand, vmT, curModel.userData.isSpell ? 0.18 : (anim.type === 'slash' || anim.type === 'stab') ? 1 : 0.62 + lean * 0.12, hs, { grip: (anim.type === 'slash' || anim.type === 'stab') ? 1 : 0.62 + lean * 0.12, speed: hs, action: anim.type, k: D ? Math.min(1, anim.t / D) : 0 });
   vm.position.set(px, py, pz); vm.rotation.set(rx, ry, rz);
+  if (H5) {   /* real arm: baked clip + the same spring bob/sway, as small offsets from the rest pose */
+    Hand5.update(H5, dt, anim.type, D ? Math.min(1, anim.t / D) : 0, vmT);
+    const O5 = Hand5Cfg.pos || [0, 0, 0]; H5.group.position.set((px - 0.17) * 0.5 + O5[0], (py + 0.17) * 0.5 + O5[1], (pz + 0.80) * 0.5 + O5[2]);
+    H5.group.rotation.set((rx - 0.20) * 0.5, (ry - 0.40) * 0.5, (rz + 0.06) * 0.5);
+  }
 }
 addEventListener('mousedown', e => { if (!playing) return; if (e.button === 0) { if (!castSpell()) { startAnim('slash'); swish(2600, 700, .22, .5); } } else if (e.button === 2) { if (!castSpell()) { startAnim('stab'); swish(1800, 500, .16, .45); } } });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -995,6 +1017,7 @@ window.__ctx = ctx;
   ss.addEventListener('change', () => { wSkin = +ss.value; buildKnife(); });
   const qs = $('qualSel'); qs.value = qMode; qs.addEventListener('click', e => e.stopPropagation()); qs.addEventListener('change', () => { qMode = qs.value; localStorage.setItem('skysurf_q', qMode); qHold = 0; });
   const hs = $('handSel'); HL.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; hs.appendChild(o); }); if (!HL.length) $('handBox').style.display = 'none'; hs.addEventListener('change', () => { hSkin = +hs.value; buildKnife(); });
+  const hm = $('hmSel'); if (hm) { hm.value = handModel; hm.addEventListener('change', () => { handModel = hm.value; localStorage.setItem('skysurf_handModel', handModel); applyHandModel(); buildKnife(); }); }
   updateEnv();
   spawnDrones(); buildKnife(); setTheme(themeId);
 }
