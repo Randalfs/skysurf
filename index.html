@@ -49,6 +49,22 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 .mn-field{display:grid;grid-template-columns:120px 1fr auto;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px}
 .mn-field>span{color:rgba(238,240,246,.75);font-weight:600}
 .mn-field select{grid-column:2/4;appearance:none;-webkit-appearance:none;width:100%;padding:10px 36px 10px 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23ffffff99' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;color:#fff;font:500 14px system-ui,sans-serif;cursor:pointer}
+/* world picker: scrollable cards with a preview of each map */
+.mw-box{padding:12px 0 14px;border-bottom:1px solid rgba(255,255,255,.05)}
+.mw-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:14px}
+.mw-head>span{color:rgba(238,240,246,.75);font-weight:600;width:120px}
+.mw-head>b{flex:1;font:700 15px system-ui,sans-serif;color:#fff;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mw-nav{display:flex;gap:6px}
+.mw-nav button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:600 20px/1 system-ui;cursor:pointer;transition:background .2s,border-color .2s}
+.mw-nav button:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3)}
+.mw-strip{position:relative;display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent;outline:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
+.mw-strip::-webkit-scrollbar{height:6px}.mw-strip::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
+.mw-card{flex:0 0 172px;border-radius:10px;overflow:hidden;border:2px solid transparent;background:rgba(255,255,255,.04);cursor:pointer;padding:0;color:inherit;text-align:left;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .25s,opacity .2s;opacity:.72}
+.mw-card:hover{opacity:1;transform:translateY(-2px)}
+.mw-card.on{opacity:1;border-color:var(--mB);box-shadow:0 0 0 3px rgba(45,226,230,.18),0 10px 24px rgba(0,0,0,.4)}
+.mw-card .mw-img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#14122a}
+.mw-card i{display:block;padding:7px 9px 8px;font:600 12px system-ui,sans-serif;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.88)}
+.mw-hidden{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .mn-field select:hover{border-color:rgba(255,255,255,.3)}.mn-field select:focus{outline:none;border-color:var(--mB)}
 .mn-field select option{background:#1a1830;color:#fff}
 .mn-field input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--mB) var(--p,50%),rgba(255,255,255,.15) var(--p,50%));cursor:pointer}
@@ -119,7 +135,11 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
         <button data-tab="loadout" class="on">Loadout</button><button data-tab="video">Video</button><button data-tab="audio">Audio</button><button data-tab="controls">Controls</button>
       </nav>
       <div class="mn-pane on" data-pane="loadout">
-        <div class="mn-field" id="themeBox"><span>World theme</span><select id="themeSel"></select></div>
+        <div id="themeBox" class="mw-box">
+          <div class="mw-head"><span>World</span><b id="mwName"></b><div class="mw-nav"><button type="button" id="mwPrev" aria-label="Previous world">&#8249;</button><button type="button" id="mwNext" aria-label="Next world">&#8250;</button></div></div>
+          <div class="mw-strip" id="mwStrip" role="listbox" aria-label="World theme" tabindex="0"></div>
+          <select id="themeSel" class="mw-hidden" aria-hidden="true" tabindex="-1"></select>
+        </div>
         <div class="mn-field" id="knifeBox"><span>Knife</span><select id="knifeSel"></select></div>
         <div class="mn-field" id="knifeBox2"><span>Finish</span><select id="skinSel"></select></div>
         <div class="mn-field" id="hmBox"><span>Hands</span><select id="hmSel"><option value="real">Realistic arms</option><option value="h4">Blender grip</option><option value="classic">Classic rig</option></select></div>
@@ -355,5 +375,5 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <script src="floors/floor_c.js?v=1"></script>
 <script src="floors/floor_d.js?v=1"></script>
 <script src="game.js?v=57"></script>
-<script src="menu.js?v=2"></script>
+<script src="menu.js?v=5"></script>
 </body></html>
