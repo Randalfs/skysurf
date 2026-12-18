@@ -47,7 +47,7 @@
       if (ms == null) return;
       var rank = rows.filter(function (r) { return r.time_ms <= ms; }).length;
       if (rank >= TOP) { p.querySelector('#lbS').textContent = 'YOUR TIME ' + fmt(ms) + ' — NOT IN THE TOP 10'; return; }
-      var ent = p.querySelector('#lbE'), inp = p.querySelector('#lbN'), msg = p.querySelector('#lbM'), ok = p.querySelector('#lbOk'); ent.style.display = 'block'; msg.textContent = '';
+      var ent = p.querySelector('#lbE'), inp = p.querySelector('#lbN'), msg = p.querySelector('#lbM'), ok = p.querySelector('#lbOk'); ent.style.display = 'block'; msg.textContent = ''; ok.disabled = false;
       p.querySelector('#lbS').textContent = 'YOUR TIME ' + fmt(ms) + ' · RANK #' + (rank + 1);
       inp.value = localStorage.getItem('skysurf_name') || ''; setTimeout(function () { inp.focus(); inp.select(); }, 50);
       var done = false;
