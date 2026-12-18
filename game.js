@@ -567,7 +567,7 @@ const VOL = Object.assign({ master: .8, music: .35, sfx: .8, wind: .7, steps: .8
 if (localStorage.getItem('skysurf_vol_v') !== '2') { VOL.music = Math.min(VOL.music, .35); VOL.steps = Math.max(VOL.steps, .85); localStorage.setItem('skysurf_vol_v', '2'); localStorage.setItem('skysurf_vol', JSON.stringify(VOL)); }
 let muted = localStorage.getItem('skysurf_mute') === '1';
 function MV() { return muted ? 0 : VOL.master; }
-function setMuted(m) { muted = m; localStorage.setItem('skysurf_mute', m ? '1' : '0'); const b = document.getElementById('muteBtn'); if (b) { b.textContent = m ? '\u{1F507}' : '\u{1F50A}'; b.title = m ? 'Unmute (N)' : 'Mute (N)'; b.classList.toggle('off', m); } try { applyVol(); } catch (e) {} if (actx && actx.state === 'running' && m) { /* graph gains are 0 */ } }
+function setMuted(m) { muted = m; localStorage.setItem('skysurf_mute', m ? '1' : '0'); const b = document.getElementById('muteBtn'); if (b) { b.textContent = m ? '\u{1F507}' : '\u{1F50A}'; b.title = m ? 'Unmute (N / End)' : 'Mute (N / End)'; b.classList.toggle('off', m); } try { applyVol(); } catch (e) {} if (actx && actx.state === 'running' && m) { /* graph gains are 0 */ } }
 let stepBus = null, voiceBus = null, bobOn = localStorage.getItem('skysurf_bob') !== '0';
 function applyVol() { localStorage.setItem('skysurf_vol', JSON.stringify(VOL)); if (sfxBus) sfxBus.gain.value = MV() * VOL.sfx; if (stepBus) stepBus.gain.value = MV() * VOL.steps; if (voiceBus) voiceBus.gain.value = MV() * VOL.voice; if (window.ThemeMusic) ThemeMusic.setVol(MV() * VOL.music); if (window.BayouAudio) BayouAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.AndesAudio) AndesAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.Ambience) Ambience.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.SkySfx) SkySfx.setVolume(VOL, muted); }
 function swish(f0, f1, len, vol) {
@@ -608,7 +608,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT') restartRun();
   if (e.code === 'KeyF') startAnim('inspect');
   if (e.code === 'KeyV') { wSkin++; buildKnife(); }
-  if (e.code === 'KeyN' && window.ThemeMusic) { const on = ThemeMusic.toggle(); toast && toast(on ? 'MUSIC ON' : 'MUSIC OFF'); }
   if (e.code === 'KeyB' && HL.length) { hSkin++; buildKnife(); }
   if (e.code === 'KeyG' && TL().length) { const L = TL(), i = L.findIndex(t => t.id === themeId); setTheme(L[(i + 1) % L.length].id); toast('THEME: ' + L[(i + 1) % L.length].name.toUpperCase()); }
   if (/^Digit[1-9]$/.test(e.code)) { const n = +e.code.slice(5) - 1; if (n < WL.length) { wIdx = n; wSkin = 0; buildKnife(); } }
@@ -632,7 +631,7 @@ $('sensr').addEventListener('input', e => { sens = +e.target.value; $('sensv').t
 $('sensr').addEventListener('click', e => e.stopPropagation());
 ['master', 'music', 'sfx', 'wind', 'steps', 'voice'].forEach(k => { const r = $('vol_' + k); r.value = VOL[k]; r.addEventListener('input', e => { VOL[k] = +e.target.value; applyVol(); }); r.addEventListener('click', e => e.stopPropagation()); });
 applyVol();
-{ const mb = document.getElementById('muteBtn'); if (mb) { mb.addEventListener('click', e => { e.stopPropagation(); setMuted(!muted); mb.blur(); }); mb.addEventListener('pointerdown', e => e.stopPropagation()); } setMuted(muted); addEventListener('keydown', e => { if (e.code === 'KeyN' && !e.repeat) setMuted(!muted); }); }
+{ const mb = document.getElementById('muteBtn'); if (mb) { mb.addEventListener('click', e => { e.stopPropagation(); setMuted(!muted); mb.blur(); }); mb.addEventListener('pointerdown', e => e.stopPropagation()); } setMuted(muted); addEventListener('keydown', e => { if ((e.code === 'KeyN' || e.code === 'End') && !e.repeat) { setMuted(!muted); if (typeof toast === 'function') toast(muted ? 'SOUND OFF' : 'SOUND ON'); } }); }
 { const b = $('opt_bob'); if (b) { b.checked = bobOn; b.addEventListener('change', e => { bobOn = b.checked; localStorage.setItem('skysurf_bob', bobOn ? '1' : '0'); }); b.addEventListener('click', e => e.stopPropagation()); } }
 window.__mapInfo = () => ({ id: MAP.id, name: MAP.name });
 $('go').addEventListener('click', () => {
