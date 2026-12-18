@@ -670,7 +670,9 @@ function updateStreaks() {
   streakGeo.attributes.position.needsUpdate = true;
   streakMat.opacity = Math.max(0, Math.min(.5, (sp - 900) / 1800));
 }
-function frame(now) { requestAnimationFrame(frame); renderFrame(now); }
+let menuSkip = 0; const ovEl = $('overlay');
+/* menu open: draw the world every other frame (it sits behind a dark overlay) so the menu's animations stay buttery */
+function frame(now) { requestAnimationFrame(frame); if (!playing && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); }
 let qEma = 16, qCnt = 0, qHold = 0, lastFrameT = performance.now();
 function adaptQuality(dtMs) {
   qEma += (dtMs - qEma) * .06;
