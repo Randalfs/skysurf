@@ -337,7 +337,8 @@ const pos = new THREE.Vector3(), ppos = new THREE.Vector3(), vel = new THREE.Vec
 let yaw = 0, pitch = 0, grounded = false, surfing = false, playing = false, curIdx = 0, cpIdx = -1;
 let mouseMode = true, yawAcc = 0, yawVel = 0, surfN = null, surfT = 0, runTime = 0, running = false, finished = false, sync = 0, airTicks = 0;
 let best = parseFloat(localStorage.getItem('skysurf_best_' + MAP.id) || '0') || 0;
-let sens = parseFloat(localStorage.getItem('skysurf_sens') || '2');
+if (localStorage.getItem('skysurf_sens_v') !== '2') { localStorage.setItem('skysurf_sens', '6.1'); localStorage.setItem('skysurf_sens_v', '2'); }
+let sens = parseFloat(localStorage.getItem('skysurf_sens') || '6.1');
 const K = {};
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.opacity = 0, 1400); }
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); };
