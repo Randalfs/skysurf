@@ -672,7 +672,7 @@ function updateStreaks() {
 }
 let menuSkip = 0; const ovEl = $('overlay');
 /* menu open: draw the world every other frame (it sits behind a dark overlay) so the menu's animations stay buttery */
-function frame(now) { requestAnimationFrame(frame); if (!playing && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); }
+function frame(now) { requestAnimationFrame(frame); if (window.StaticBatch) StaticBatch.tick(); if (!playing && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); }
 let qEma = 16, qCnt = 0, qHold = 0, lastFrameT = performance.now();
 function adaptQuality(dtMs) {
   qEma += (dtMs - qEma) * .06;
@@ -999,6 +999,7 @@ const ctx = {
 function setTheme(id) {
   if (!TL().length) return;
   const th = TL().find(t => t.id === id) || TL()[0]; if (!th) return;
+  if (window.StaticBatch) StaticBatch.undo();
   try { if (activeDispose) activeDispose(); } catch (e) { console.error(e); }
   activeDispose = null; ctx.reset();
   try { const d = th.apply(ctx); if (typeof d === 'function') activeDispose = d; } catch (e) { console.error('theme ' + id, e); }
@@ -1006,6 +1007,8 @@ function setTheme(id) {
   { const f = rampMat.userData.fx; f.uDetOn.value = 0; const fx = window.FloorTex && FloorTex[themeId]; if (fx) { try { const r = fx(); const t = r.detail; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; f.uDetTex.value = t; f.uDetScale.value = r.scale || 1; f.uDetStr.value = r.strength || .8; f.uDetTint.value.setRGB(r.tint[0], r.tint[1], r.tint[2]); f.uDetOn.value = 1; } catch (e) { console.error('floor detail ' + themeId, e); } } }
   if (window.ThemeMusic) ThemeMusic.set(themeId); if (window.Ambience) Ambience.set(themeId); if (window.Loco) Loco.set(themeId);
   const sel = $('themeSel'); if (sel) sel.value = themeId;
+  /* merge scenery that stays still into a few big meshes (fewer draw calls) once the theme has settled */
+  if (window.StaticBatch && localStorage.getItem('skysurf_batch') !== '0') StaticBatch.watch(scene, 2200, o => o === rampMeshRef, r => { window.__batchInfo = r; });
 }
 window.__ctx = ctx;
 // settings UI
