@@ -26,5 +26,5 @@
   }
   H.skins.length = 0; names.forEach(function (n) { H.skins.push(n); });
   H.build = build; H.animate = animate; H.hand2Count = N2;
-  if (localStorage.getItem('skysurf_hand_v') !== '2') { localStorage.setItem('skysurf_hand', '0'); localStorage.setItem('skysurf_hand_v', '2'); }
+  if (localStorage.getItem('skysurf_hand_v') !== '3') { localStorage.setItem('skysurf_hand', '1'); localStorage.setItem('skysurf_hand_v', '3'); }
 })();

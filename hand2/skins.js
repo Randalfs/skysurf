@@ -295,6 +295,7 @@
     'uniform vec3 uBareRed;',
     'uniform float uRedAmt;',
     'uniform float uHairAmt;',
+    'uniform float uSSS;',
     'uniform float uPalmDesat;',
     'uniform float uGloveOn;',
     'uniform vec3 uGloveTint;',
@@ -333,14 +334,16 @@
   // ---------------------------------------------------------------- skin definitions
   // tone: bare skin colour (sRGB hex). glove skins use tint/dark for the glove colour.
   var DEFS = {
-    bare_light: { name: 'Bare - light', set: 'skin', tone: '#f0c4a0', nail: '#f2cbc3',
-                  rough: 0.55, glove: false, hair: 0.3, sleeve: '#2b3138', nscale: 0.7 },
+    bare_light: { name: 'Bare - light', set: 'skin', tone: '#eab08c', nail: '#f6d6cf',
+                  rough: 0.5, glove: false, hair: 0.1, sleeve: '#2b3138', nscale: 0.3, sss: 1 },
+    shirt_cuff: { name: 'Bare - shirt sleeve', set: 'skin', tone: '#eab08c', nail: '#f6d6cf',
+                  rough: 0.5, glove: false, hair: 0.1, sleeve: '#cfdbe8', nscale: 0.3, sss: 1 },
     bare_tan:   { name: 'Bare - tan', set: 'skin', tone: '#c98e62', nail: '#e6ae9c',
-                  rough: 0.55, glove: false, hair: 0.35, sleeve: '#2b3138', nscale: 0.7 },
+                  rough: 0.5, glove: false, hair: 0.12, sleeve: '#2b3138', nscale: 0.3, sss: 1 },
     bare_dark:  { name: 'Bare - dark', set: 'skin', tone: '#6e4329', nail: '#8d5a4e',
-                  rough: 0.55, glove: false, hair: 0.3, sleeve: '#262a30', nscale: 0.7 },
+                  rough: 0.5, glove: false, hair: 0.1, sleeve: '#262a30', nscale: 0.3, sss: .8 },
     camo_sleeve:{ name: 'Bare hand, woodland camo sleeve', set: 'skin', tone: '#c48c60',
-                  nail: '#e2aa98', rough: 0.55, glove: false, hair: 0.3, sleeve: 'camo', nscale: 0.7 },
+                  nail: '#e2aa98', rough: 0.5, glove: false, hair: 0.12, sleeve: 'camo', nscale: 0.3, sss: 1 },
     tactical_black: { name: 'Tactical black glove', set: 'rubber', glove: true, tone: '#d2a07a',
                   tint: '#17191c', dark: '#060707', rough: 0.5, knuckleRough: 0.6, cc: 0.22, ccr: 0.3,
                   sleeve: '#15171a', nscale: 1.0 },
@@ -357,7 +360,7 @@
                   sleeve: '#141414', nscale: 1.0 }
   };
 
-  var ORDER = ['bare_light', 'bare_tan', 'bare_dark', 'tactical_black', 'leather_brown',
+  var ORDER = ['bare_light', 'shirt_cuff', 'bare_tan', 'bare_dark', 'tactical_black', 'leather_brown',
                'sport_neon', 'camo_sleeve', 'arctic_white', 'hazard_orange'];
 
   function makeSkin(id) {
@@ -374,7 +377,8 @@
       uGloveOn: { value: d.glove ? 1 : 0 },
       uGloveTint: { value: new T.Color(d.tint || '#ffffff') },
       uGloveDark: { value: new T.Color(d.dark || '#000000') },
-      uKnuckleRough: { value: d.knuckleRough || 1 }
+      uKnuckleRough: { value: d.knuckleRough || 1 },
+      uSSS: { value: d.sss || 0 }
     };
 
     var skin = new T.MeshPhysicalMaterial({
@@ -393,23 +397,29 @@
       clearcoat: d.cc || 0,
       clearcoatRoughness: d.ccr || 0.4
     });
-    skin.customProgramCacheKey = function () { return 'hand2_skin_v1'; };
+    skin.customProgramCacheKey = function () { return 'hand2_skin_v2'; };
     skin.onBeforeCompile = function (shader) {
       Object.assign(shader.uniforms, U);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + FRAG_DECL)
         .replace('#include <color_fragment>', FRAG_COLOR)
-        .replace('#include <roughnessmap_fragment>', FRAG_ROUGH);
+        .replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' +
+          /* fake subsurface scattering: warm light bleeding into shadows + red-orange translucent rim */
+          '{ vec3 vd = normalize(vViewPosition); float rim = pow(1.0 - clamp(abs(dot(normal, vd)), 0.0, 1.0), 2.2);\n' +
+          '  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.42, 0.14, 0.09) * uSSS;\n' +
+          '  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 0.32, 0.22) * rim * 0.55 * uSSS; }');
     };
 
     var nail = new T.MeshPhysicalMaterial({
       name: 'hand2_nail_' + id,
       color: d.glove ? d.tint : d.nail,
-      roughness: d.glove ? d.rough : 0.3,
-      clearcoat: d.glove ? 0 : 0.6,
-      clearcoatRoughness: 0.15,
+      roughness: d.glove ? d.rough : 0.25,
+      clearcoat: d.glove ? 0 : 1,
+      clearcoatRoughness: 0.08,
+      sheen: d.glove ? 0 : 0.4, sheenColor: new T.Color('#ffffff'), sheenRoughness: 0.3,
       emissive: d.glove ? 0x000000 : d.nail,
-      emissiveIntensity: d.glove ? 0 : 0.06
+      emissiveIntensity: d.glove ? 0 : 0.14
     });
 
     var sleeve;
