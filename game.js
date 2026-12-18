@@ -211,6 +211,71 @@ function platformMesh(pts, color) {
   const len = Math.hypot(q1.p[0] - q0.p[0], q1.p[2] - q0.p[2]);
   const slab = new THREE.Mesh(new THREE.BoxGeometry(half * 2, 120, len), new THREE.MeshToonMaterial({ color: 0x4a2c8a }));
   slab.position.set((q0.p[0] + q1.p[0]) / 2, q0.p[1] - 62, (q0.p[2] + q1.p[2]) / 2); slab.rotation.y = -q0.th; scene.add(slab); finishMats.push(slab.material);
+  // --- dressed finish: the flat collision quads stay (invisible), visuals below ---
+  const nM = finishMats.length; finishMats[nM - 3].visible = false; finishMats[nM - 2].visible = false;
+  const G = new THREE.Group(); G.position.set(q0.p[0], q0.p[1], q0.p[2]); G.rotation.y = -q0.th; scene.add(G);
+  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const checker = (n) => cv(256, 256, (g, w) => { const s = w / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = (x + y) % 2 ? '#111317' : '#f2f2f2'; g.fillRect(x * s, y * s, s, s); } });
+  const dz = (q1.p[0] - q0.p[0]) * -Math.sin(-q0.th) + (q1.p[2] - q0.p[2]) * Math.cos(-q0.th) >= 0 ? 1 : -1; // local +z or -z toward the wall
+  // checkered floor with a glossy coat + glowing edge strips
+  const ft = checker(8); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(6, Math.max(1, len / 330));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, len), new THREE.MeshPhysicalMaterial({ map: ft, roughness: .35, clearcoat: .8, clearcoatRoughness: .15, metalness: .05 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 1.5, dz * len / 2); floor.receiveShadow = true; G.add(floor); finishMats.push(floor.material);
+  const glow = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+  [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.BoxGeometry(28, 8, len), glow(0x38f5ff)); e.position.set(s * (half - 14), 4, dz * len / 2); G.add(e); });
+  // FINISH arch at the entry
+  const archMat = new THREE.MeshPhysicalMaterial({ color: 0x23262e, metalness: .85, roughness: .28, clearcoat: .5 });
+  const H = 1250, PX = half - 90;
+  [-1, 1].forEach(s => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(55, 75, H, 24), archMat); p.position.set(s * PX, H / 2, 0); p.castShadow = true; G.add(p);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(110, 130, 70, 24), archMat); base.position.set(s * PX, 35, 0); G.add(base);
+    for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(62, 7, 8, 32), glow(k % 2 ? 0xff3df0 : 0x38f5ff)); r.rotation.x = Math.PI / 2; r.position.set(s * PX, 180 + k * 220, 0); G.add(r); }
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(80, 24, 16), glow(0xfff1a8)); cap.position.set(s * PX, H + 60, 0); G.add(cap);
+  });
+  const banTex = cv(1024, 160, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#ff3df0'); gr.addColorStop(.5, '#7a5cff'); gr.addColorStop(1, '#38f5ff'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const s = 20; for (let x = 0; x < w; x += s) for (let y = 0; y < 2; y++) { g.fillStyle = ((x / s) + y) % 2 ? '#111' : '#fff'; g.fillRect(x, y * s, s, s); g.fillRect(x, h - (2 - y) * s, s, s); }
+    g.font = '900 92px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#1a0b33'; g.strokeText('F I N I S H', w / 2, h / 2 + 4); g.fillStyle = '#fff'; g.fillText('F I N I S H', w / 2, h / 2 + 4);
+  });
+  const ban = new THREE.Mesh(new THREE.BoxGeometry(PX * 2 + 60, 230, 40), [archMat, archMat, archMat, archMat, new THREE.MeshBasicMaterial({ map: banTex, toneMapped: false }), new THREE.MeshBasicMaterial({ map: banTex, toneMapped: false })]);
+  ban.position.set(0, H - 80, 0); G.add(ban);
+  // light curtain under the arch
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(PX * 2, H - 200), new THREE.MeshBasicMaterial({ color: 0x7ae8ff, transparent: true, opacity: .07, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  curtain.position.set(0, (H - 200) / 2, 0); G.add(curtain);
+  // back wall: big screen with a trophy + checkered border, flanked by waving flags
+  const wallTex = cv(1024, 460, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * .6); gr.addColorStop(0, '#3b2b8f'); gr.addColorStop(1, '#0b0820'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const s = 24; for (let x = 0; x < w; x += s) { g.fillStyle = (x / s) % 2 ? '#111' : '#eee'; g.fillRect(x, 0, s, s); g.fillRect(x + s, h - s, s, s); }
+    g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(w / 2 - 70, 90); g.lineTo(w / 2 + 70, 90); g.quadraticCurveTo(w / 2 + 70, 220, w / 2, 240); g.quadraticCurveTo(w / 2 - 70, 220, w / 2 - 70, 90); g.fill();
+    g.lineWidth = 16; g.strokeStyle = '#ffd24a'; g.beginPath(); g.arc(w / 2 - 78, 140, 34, Math.PI * .5, Math.PI * 1.5); g.stroke(); g.beginPath(); g.arc(w / 2 + 78, 140, 34, -Math.PI * .5, Math.PI * .5); g.stroke();
+    g.fillRect(w / 2 - 14, 238, 28, 50); g.fillRect(w / 2 - 60, 285, 120, 24);
+    g.font = '900 64px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('RUN COMPLETE', w / 2, 380);
+  });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 900), new THREE.MeshBasicMaterial({ map: wallTex, toneMapped: false })); wall.position.set(0, 450, dz * (len - 2)); if (dz > 0) wall.rotation.y = Math.PI; G.add(wall);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 80, 940, 30), archMat); frame.position.set(0, 450, dz * (len + 18)); G.add(frame);
+  const flags = [];
+  const flagTex = checker(6);
+  [-1, 1].forEach(s => [0.3, 0.7].forEach(f => {
+    const z = dz * len * f, x = s * (half - 60);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(9, 12, 700, 12), archMat); pole.position.set(x, 350, z); G.add(pole);
+    const fg = new THREE.PlaneGeometry(260, 170, 16, 6); fg.translate(-s * 130, 0, 0);
+    const fl = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide, roughness: .8 })); fl.position.set(x, 610, z); fl.rotation.y = Math.PI / 2; G.add(fl);
+    fl.userData.base = Float32Array.from(fg.attributes.position.array); fl.userData.s = s; flags.push(fl);
+  }));
+  // confetti
+  const CN = 700, cp = new Float32Array(CN * 3), cc = new Float32Array(CN * 3), cs = new Float32Array(CN), pal = [0xff3df0, 0x38f5ff, 0xffd24a, 0x7cff6b, 0xffffff].map(c => new THREE.Color(c));
+  for (let i = 0; i < CN; i++) { cp[i * 3] = (Math.random() * 2 - 1) * half; cp[i * 3 + 1] = Math.random() * 1400; cp[i * 3 + 2] = dz * Math.random() * len; const c = pal[i % pal.length]; cc[i * 3] = c.r; cc[i * 3 + 1] = c.g; cc[i * 3 + 2] = c.b; cs[i] = 60 + Math.random() * 80; }
+  const cgeo = new THREE.BufferGeometry(); cgeo.setAttribute('position', new THREE.BufferAttribute(cp, 3)); cgeo.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+  const conf = new THREE.Points(cgeo, new THREE.PointsMaterial({ size: 14, vertexColors: true, toneMapped: false })); G.add(conf);
+  let lastT = performance.now();
+  conf.onBeforeRender = () => {
+    const now = performance.now(), d = Math.min(.05, (now - lastT) / 1000), t = now / 1000; lastT = now;
+    for (let i = 0; i < CN; i++) { cp[i * 3 + 1] -= cs[i] * d; cp[i * 3] += Math.sin(t * 2 + i) * 20 * d; if (cp[i * 3 + 1] < 0) cp[i * 3 + 1] = 1400; }
+    cgeo.attributes.position.needsUpdate = true;
+    for (const fl of flags) { const a = fl.geometry.attributes.position, b = fl.userData.base; for (let j = 0; j < a.count; j++) { const x = b[j * 3], u = Math.abs(x) / 260; a.array[j * 3 + 2] = Math.sin(t * 5 + u * 6 + fl.userData.s) * 22 * u; } a.needsUpdate = true; fl.geometry.computeVertexNormals(); }
+    curtain.material.opacity = .05 + .03 * Math.sin(t * 3);
+  };
+  conf.frustumCulled = false;
 }
 function texture() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 128;
