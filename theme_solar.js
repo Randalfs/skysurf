@@ -160,12 +160,6 @@
     for (var i = 0; i < 26; i++) { var x = rnd() * 256, w = 24 + rnd() * 60, rg = g.createRadialGradient(x, 34, 2, x, 34, w); rg.addColorStop(0, 'rgba(255,255,255,0.3)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(x - w, 0, w * 2, 64); }
     return o;
   }
-  function glowTex() {
-    var o = cv(128, 128); if (!o) return null;
-    var g = o.g.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,170,60,0.7)'); g.addColorStop(1, 'rgba(255,90,10,0)');
-    o.g.fillStyle = g; o.g.fillRect(0, 0, 128, 128); return o;
-  }
-
   /* ------------------------------------------------------------ geometry */
   function rockVariant(seed) {
     var r = prng(seed * 77 + 5), SEG = 40, RS = 5, g = new T.CylinderGeometry(1, 0.05, 1, SEG, RS, false);
@@ -209,33 +203,6 @@
     }
     return { rock: mergeGeos(rockParts), lava: mergeGeos(lavaParts) };
   }
-  function spireGeo(seed) {
-    var g = new T.CylinderGeometry(0.06, 1, 1, 10, 10, true), r = prng(seed * 13 + 1), pa = g.attributes.position, v;
-    g.translate(0, 0.5, 0);
-    var ph = r() * 9, lean = (r() - 0.5) * 0.5;
-    for (v = 0; v < pa.count; v++) {
-      var x = pa.getX(v), y = pa.getY(v), z = pa.getZ(v), a = Math.atan2(z, x);
-      var k = 1 + (noise1(a * 2.5 + y * 6, seed * 5) - 0.5) * 0.55 * (1 - y * 0.5);
-      pa.setX(v, x * k + Math.sin(y * 3 + ph) * 0.12 * y + lean * y * y);
-      pa.setZ(v, z * k + Math.cos(y * 2.6 + ph) * 0.1 * y);
-    }
-    g.computeVertexNormals();
-    return mergeGeos([{ g: g, m: new T.Matrix4(), k: 2 }]);
-  }
-  function volcanoGeo(seed) {
-    var g = new T.CylinderGeometry(0.16, 1, 1, 30, 9, true), pa = g.attributes.position, r = prng(seed + 40), v, ph = r() * 9;
-    g.translate(0, 0.5, 0);
-    for (v = 0; v < pa.count; v++) {
-      var x = pa.getX(v), y = pa.getY(v), z = pa.getZ(v), a = Math.atan2(z, x);
-      var k = 1 + (noise1(a * 3 + y * 4, seed) - 0.5) * 0.45 + 0.08 * Math.sin(a * 5 + ph);
-      var rim = y > 0.97 ? 0.82 : 1; // crater lip
-      pa.setX(v, x * k * rim); pa.setZ(v, z * k * rim);
-      if (y > 0.97) pa.setY(v, y - 0.03 * (0.5 + 0.5 * Math.sin(a * 4 + ph)));
-    }
-    g.computeVertexNormals();
-    return mergeGeos([{ g: g, m: new T.Matrix4(), k: 2 }]);
-  }
-
   /* ============================================================ SOLAR ANNIHILATION */
   function themeSolar(ctx) {
     var tx = rampTextures(), rnd = ctx.rnd || Math.random, undo = null, disposables = [];
@@ -386,42 +353,25 @@
       for (var i = 0; i < flares.length; i++) flares[i].scale.y = flares[i].userData.h * (0.82 + 0.18 * Math.sin(t * 0.6 + i * 1.7));
     });
 
-    /* ---------- hero scenery: obsidian spires with lava veins, volcanoes */
-    var spGeos = [spireGeo(1), spireGeo(2), spireGeo(3), spireGeo(4)], volGeos = [volcanoGeo(1), volcanoGeo(2)];
-    spGeos.forEach(keep); volGeos.forEach(keep);
-    pick(ctx, 16, function (i, kk) {
-      var side = kk % 2 ? 1 : -1, H = 1500 + rnd() * 4500, w = 260 + rnd() * 420 + H * 0.05, off = side * (2300 + rnd() * 3200), p = pAt(ctx, i, off, -700 - rnd() * 600);
-      var m = new T.Mesh(spGeos[kk % 4], lavaMat); m.scale.set(w, H, w); m.position.set(p[0], p[1], p[2]); m.rotation.y = rnd() * 6.28; m.frustumCulled = false; addMesh(ctx, m);
-    });
-    var glow = glowTex(), glowMat = glow ? keep(new T.MeshBasicMaterial({ map: keep(tex(glow)), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, color: new T.Color(1.2, 0.8, 0.5) })) : null;
-    var glowGeo = keep(new T.PlaneGeometry(1, 1)), glowSprites = [];
-    pick(ctx, 5, function (i, kk) {
-      var side = kk % 2 ? 1 : -1, off = side * (7000 + rnd() * 3000), p = pAt(ctx, i, off, -3200), W = 3600 + rnd() * 1800, H = 3600 + rnd() * 2000;
-      var m = new T.Mesh(volGeos[kk % 2], lavaMat); m.scale.set(W, H, W); m.position.set(p[0], p[1], p[2]); m.frustumCulled = false; addMesh(ctx, m);
-      if (glowMat) { var s = new T.Mesh(glowGeo, glowMat); s.scale.set(W * 1.3, W * 1.0, 1); s.position.set(p[0], p[1] + H * 0.98, p[2]); s.renderOrder = -3; s.frustumCulled = false; addMesh(ctx, s); glowSprites.push(s); }
-    });
-    call(ctx, 'addAnimated', function () {
-      if (!ctx.camera) return;
-      for (var i = 0; i < glowSprites.length; i++) glowSprites[i].lookAt(ctx.camera.position);
-    });
-
-    /* ---------- real CC0 rocks (Kenney Nature Kit, volcanic palette) via NatureKit: floating basalt debris, magma boulders, charred stumps ---------- */
+    /* ---------- orbital scenery via NatureKit (CC0 Ultimate Space Kit + Kenney Space Station Kit, pack solar2):
+       huge planets in the far background, an asteroid belt, floating alien trees, a station hub and ships */
     var natS = null;
     try {
-      if (window.NatureKit && window.NaturePacks && NaturePacks.solar_rocks) {
-        var SP = 'solar_rocks', SPATH = ctx.path || [];
-        var BAS = { stone: 0x1c1512, dirt: 0x2a1610, grass: 0x2a1610, woodBark: 0x1a1210, _defaultMat: 0x1c1512 };
-        var BAS2 = { stone: 0x302320, dirt: 0x3a1a0e, grass: 0x3a1a0e, woodBark: 0x241814, _defaultMat: 0x302320 };
-        var MAG = { stone: [2.6, 0.55, 0.06], dirt: [1.8, 0.35, 0.04], grass: [1.8, 0.35, 0.04], woodBark: [2.2, 0.5, 0.05], _defaultMat: [2.6, 0.55, 0.06] };
-        var CHAR = { stone: 0x14100e, dirt: 0x1a0f0a, grass: 0x1a0f0a, woodBark: 0x0e0a09, _defaultMat: 0x14100e };
-        var yHi = function (x, z, pt) { return pt.p[1] + Math.sin(x * .0013 + z * .0021) * 1200 - 300; };
-        var yLo = function (x, z, pt) { return pt.p[1] - 2600 + Math.sin(x * .0009 - z * .0016) * 900; };
-        natS = NatureKit.scatter(ctx, { path: SPATH, groundY: yLo, seed: 9091, chunks: 5, far: 16000, items: [
-          { pack: SP, palette: BAS, palKey: 'bas', ids: ['rock_tallA', 'rock_tallH', 'stone_tallB'], n: 110, h: [700, 2000], lat: [2600, 9000], bias: 1.3, spread: 700, y: yHi, tilt: .9, sway: 0, jitter: .35 },
-          { pack: SP, palette: BAS2, palKey: 'bas2', ids: ['rock_largeA', 'rock_largeC'], n: 150, h: [200, 700], lat: [2200, 8000], spread: 800, y: yHi, tilt: 1.2, sway: 0, jitter: .4 },
-          { pack: SP, palette: MAG, palKey: 'mag', ids: ['rock_largeE', 'rock_tallC'], n: 90, h: [250, 800], lat: [2200, 7500], spread: 900, y: yHi, tilt: 1.4, sway: 0, jitter: .25 },
-          { pack: SP, palette: CHAR, palKey: 'char', ids: ['stump_oldTall'], n: 40, h: [400, 1000], lat: [2400, 7000], spread: 900, y: yHi, tilt: .6, sway: 0, jitter: .3 },
-          { pack: SP, palette: BAS, palKey: 'bas', ids: ['rock_tallF', 'rock_tallJ'], n: 70, h: [2000, 5000], lat: [7000, 15000], spread: 1400, y: yLo, tilt: .25, sink: .15, sway: 0, jitter: .3 }
+      if (window.NatureKit && window.NaturePacks && NaturePacks.solar2) {
+        var SP2 = 'solar2', SPATH2 = ctx.path || [];
+        var yOrb = function (x, z, pt) { return pt.p[1] + 2200 + Math.sin(x * .00031 + z * .00023) * 500; };
+        var yBelt = function (x, z, pt) { return pt.p[1] + 500 + Math.sin(x * .0011 + z * .0007) * 420 + Math.cos(z * .0019) * 180; };
+        var yFloat = function (x, z, pt) { return pt.p[1] + 900 + Math.sin(x * .0009 - z * .0013) * 380; };
+        var yShip = function (x, z, pt) { return pt.p[1] + 1500 + Math.sin(x * .0006 + z * .0008) * 500; };
+        natS = NatureKit.scatter(ctx, { path: SPATH2, groundY: yBelt, seed: 4417, chunks: 5, far: 22000, items: [
+          { pack: SP2, ids: ['planet_a'], n: 4, h: [5200, 7600], lat: [11000, 17000], spread: 1800, y: yOrb, sink: .5, tilt: .15, sway: 0, tint: 0xffb27a, jitter: .12 },
+          { pack: SP2, ids: ['planet_b'], n: 3, h: [3200, 4600], lat: [9000, 14000], spread: 1800, y: yOrb, sink: .5, tilt: .2, sway: 0, tint: 0xff9a5c, jitter: .12 },
+          { pack: SP2, ids: ['rock_belt'], n: 130, h: [240, 720], lat: [3600, 9000], spread: 900, y: yBelt, sink: .25, tilt: 1.4, sway: 0, tint: 0xd09a7a, jitter: .35 },
+          { pack: SP2, ids: ['rock_hero'], n: 36, h: [1100, 2400], lat: [4800, 11000], spread: 1200, y: yFloat, sink: .2, tilt: .8, sway: 0, tint: 0xc08862, jitter: .3 },
+          { pack: SP2, ids: ['isle_tree'], n: 16, h: [900, 1500], lat: [4200, 8500], spread: 900, y: yFloat, sink: 0, tilt: .25, sway: .03, tint: 0xffc89a, jitter: .2 },
+          { pack: SP2, ids: ['float_tree'], n: 20, h: [800, 1300], lat: [3800, 8000], spread: 900, y: yFloat, sink: 0, tilt: .3, sway: .025, tint: 0xffb878, jitter: .2 },
+          { pack: SP2, ids: ['station'], n: 8, h: [1000, 1500], lat: [5200, 9000], spread: 800, y: yShip, sink: 0, tilt: .05, sway: 0, tint: 0xffe2c4, jitter: .1 },
+          { pack: SP2, ids: ['ship_finn', 'ship_rae'], n: 12, h: [700, 1300], lat: [4500, 10000], spread: 1200, y: yShip, sink: 0, tilt: .35, sway: 0, tint: 0xffd6a8, jitter: .15 }
         ] });
       }
     } catch (e) { natS = null; }

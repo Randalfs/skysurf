@@ -200,6 +200,13 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <script src="nature/pack_arena2.js?v=1"></script>
 <script src="nature/pack_bayou2.js?v=1"></script>
 <script src="nature/pack_town.js?v=1"></script>
+<script src="nature/pack_andes2.js?v=1"></script>
+<script src="nature/pack_thunder2.js?v=1"></script>
+<script src="nature/pack_rust2.js?v=1"></script>
+<script src="nature/pack_solar2.js?v=1"></script>
+<script src="nature/pack_abyss2.js?v=1"></script>
+<script src="nature/pack_neon.js?v=1"></script>
+<script src="nature/pack_moon.js?v=1"></script>
 <script src="weapons.js?v=3"></script>
 <script src="knives_a.js"></script>
 <script src="knives_b.js"></script>
@@ -220,16 +227,16 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <script src="theme_skysurf.js?v=11"></script>
 <script src="theme_fortnite.js?v=13"></script>
 <script src="theme_valorant.js?v=4"></script>
-<script src="theme_rust.js?v=11"></script>
+<script src="theme_rust.js?v=12"></script>
 <script src="theme_rocketleague.js?v=4"></script>
 <script src="theme_csgo.js?v=3"></script>
 <script src="theme_minecraft.js?v=4"></script>
-<script src="theme_synthwave.js?v=6"></script>
+<script src="theme_synthwave.js?v=7"></script>
 <script src="theme_arcane.js?v=5"></script>
-<script src="theme_thunder.js?v=14"></script>
-<script src="theme_overgrowth.js?v=13"></script>
+<script src="theme_thunder.js?v=15"></script>
+<script src="theme_overgrowth.js?v=14"></script>
 <script src="theme_chrono.js?v=5"></script>
-<script src="theme_solar.js?v=14"></script>
+<script src="theme_solar.js?v=15"></script>
 <script src="stepfx.js?v=7"></script>
 <script src="steps/samples.js?v=2"></script>
 <script src="steps/step_cloud.js?v=1"></script>
@@ -381,7 +388,8 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <script src="props/andes_wall.js?v=1"></script>
 <script src="andes_audio.js?v=1"></script>
 <script src="jungle_backdrop.js?v=1"></script>
-<script src="theme_andes.js?v=8"></script>
+<script src="theme_andes.js?v=9"></script>
+<script src="theme_mushroommoon.js?v=1"></script>
 <script src="jungle_props_loader.js?v=6"></script>
 <script src="theme_pantry.js?v=6"></script>
 <script src="leaderboard.js?v=2"></script>
@@ -389,6 +397,8 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <script src="floors/floor_b.js?v=1"></script>
 <script src="floors/floor_c.js?v=1"></script>
 <script src="floors/floor_d.js?v=1"></script>
-<script src="game.js?v=57"></script>
+<script src="sfx.js?v=1"></script>
+<script src="game.js?v=58"></script>
+<script>(function(){let hov=null;document.addEventListener("pointerover",e=>{const el=e.target.closest&&e.target.closest("button,.card,select");if(el&&el!==hov){hov=el;window.SkySfx&&SkySfx.play("ui_hover",.25);}else if(!el)hov=null;},true);document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("button,.card,select,input[type=checkbox]"))window.SkySfx&&SkySfx.play("ui_click",.5);},true);})();</script>
 <script src="menu.js?v=5"></script>
 </body></html>

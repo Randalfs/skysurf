@@ -483,7 +483,18 @@
       });
     }
 
-    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); if (nat2) nat2.update(ctx.camera, t); });
+    // real CC0 neon signs (Kenney Neon Signs Pack, nature/pack_neon.js) floating over the city towers in magenta/cyan/yellow.
+    // NatureKit has no emissive path, so the colours are bright vertex-colour palette values; placed at lat >= 3600 like the towers.
+    var nat3 = null;
+    if (window.NatureKit && window.NaturePacks && NaturePacks.neon) {
+      var NEON = { Open: 0xff2fb0, Club: 0x20f0ff, Exit: 0xffe61a, Shop: 0xff2fb0 };
+      var neonY = function (x, z, pt) { return pt.p[1] - 2200 + 700 + Math.abs(Math.sin(x * 0.0113 + z * 0.0071)) * 1400; };
+      nat3 = NatureKit.scatter(ctx, { path: ctx.path, seed: 2024, chunks: 6, far: 20000, items: [
+        { pack: 'neon', palette: NEON, palKey: 'neon', y: neonY, side2: true, ids: ['neon_open', 'neon_club', 'neon_exit', 'neon_shop'], n: 36, h: [170, 240], lat: [3600, 6200], bias: 1.4, spread: 700, sway: 0 }
+      ] });
+    }
+
+    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); if (nat2) nat2.update(ctx.camera, t); if (nat3) nat3.update(ctx.camera, t); });
 
     // neon skyline blocks: a few far dark violet towers with a lit pink/cyan window grid (emissive look kept as backdrop)
     (function () {
@@ -510,6 +521,7 @@
       if (undo) undo();
       if (nat) nat.dispose();
       if (nat2) nat2.dispose();
+      if (nat3) nat3.dispose();
       for (var i = 0; i < disposables.length; i++) { try { disposables[i].dispose(); } catch (e) {} }
       disposables.length = 0;
     };

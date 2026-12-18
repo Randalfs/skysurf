@@ -416,12 +416,12 @@
         if (rm) { rm.roughness = 1.0; rm.metalness = 0.6; rm.envMapIntensity = 1.0; }
         if (ctx.slabMat) { try { ctx.slabMat.color.setHex(0x4a2a1a); ctx.slabMat.roughness = 0.85; ctx.slabMat.metalness = 0.6; } catch (e) {} }
         call(ctx, 'rimColor', 0xd8622a);
-        var NAT = !!(window.NatureKit && window.NaturePacks && NaturePacks.rust_kenney && ctx.path && ctx.path.length > 4);
+        var NAT = !!(window.NatureKit && window.NaturePacks && NaturePacks.rust2 && ctx.path && ctx.path.length > 4);
         call(ctx, 'replaceIslands', NAT ? function () { return new T.Group(); } : makeIsland(c));
         call(ctx, 'replaceClouds', function () { return new T.Group(); });
 
 
-        /* ---------- survival-game wilderness: low-poly terrain + real CC0 Kenney pines/rocks/stumps via NatureKit ---------- */
+        /* ---------- scrapyard: rusted low-poly ground + real CC0 Kenney City/Survival scrap (factories, tanks, containers, shacks, floating junk islands) via NatureKit ---------- */
         var nat = null, DROP = 1800, groundY = function () { return -DROP; };
         if (NAT) {
           var PL = P.length, mnx = 1e30, mxx = -1e30, mnz = 1e30, mxz = -1e30, kk, q0;
@@ -462,7 +462,7 @@
             var fx = Math.min(TN - 1e-3, Math.max(0, (x - tx0) / spX)), fz = Math.min(TN - 1e-3, Math.max(0, (z - tz0) / spZ)), x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0, i0 = z0 * TW + x0;
             return (HF[i0] * (1 - tx) + HF[i0 + 1] * tx) * (1 - tz) + (HF[i0 + TW] * (1 - tx) + HF[i0 + TW + 1] * tx) * tz;
           };
-          var tpos = [], tcol = [], tind = [], minH = 1e30, hv, nz1, tcl = [[.36, .33, .2], [.3, .29, .17], [.42, .36, .24], [.27, .25, .16], [.34, .27, .19]];
+          var tpos = [], tcol = [], tind = [], minH = 1e30, hv, nz1, tcl = [[.4, .3, .2], [.33, .27, .21], [.45, .33, .2], [.3, .27, .23], [.38, .29, .21]];
           for (iz = 0; iz < TW; iz++) for (ix = 0; ix < TW; ix++) {
             hv = H[iz * TW + ix]; if (hv < minH) minH = hv; var wx2 = tx0 + ix * spX, wz2 = tz0 + iz * spZ;
             tpos.push(wx2, hv, wz2); nz1 = .5 + .5 * Math.sin(wx2 * .0011 + Math.sin(wz2 * .0009) * 2.2) * Math.sin(wz2 * .0013 - wx2 * .0004); var ci2 = tcl[Math.floor(clamp(nz1 * 5, 0, 4.99))], hs = .9 + .2 * hash1(ix * 131 + iz * 17);
@@ -483,21 +483,19 @@
           for (m = 0; m < PN; m++) { var m2 = (m + 1) % PN; tri(perim[m], perim[m2], OB + m2); tri(perim[m], OB + m2, OB + m); }
           var tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(tpos, 3)); tg.setAttribute('color', new T.Float32BufferAttribute(tcol, 3)); tg.setIndex(tind); tg.computeVertexNormals();
           var tmesh = new T.Mesh(tg, new T.MeshLambertMaterial({ vertexColors: true })); tmesh.frustumCulled = false; tmesh.renderOrder = -1; created.push(tmesh); call(ctx, 'add', tmesh);
-          var KR = 'rust_kenney', KN = 'kenney_nature', hasKN = !!NaturePacks.kenney_nature;
-          var RP = { leafsDark: 0x2e4a2a, leafsGreen: 0x3e5a30, woodBarkDark: 0x40301f, woodBark: 0x4e3a26, woodInner: 0x8a6c47, wood: 0x6a5035, woodDark: 0x4a3724, stone: 0x6b6a64, stoneDark: 0x4f4e49, dirt: 0x5a4630, grass: 0x6b6a3a, colorRed: 0x8a3b2c, colorRedDark: 0x6a2b20, _defaultMat: 0x8a8070, grassDark: 0x4a4a2a };
+          var KR = 'rust2', TC = 0xd9a57e, TS = 0xc8906a, hashU = function (x, z) { var s2 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s2 - Math.floor(s2); };
           var items = [
-            { pack: KR, palette: RP, palKey: 'rust', ids: ['tree_pineTallA', 'tree_pineTallC', 'tree_pineTallA_detailed'], n: 1100, h: [1900, 3800], lat: [1400, 11000], bias: 1.3, sway: .004, jitter: .35 },
-            { pack: KR, palette: RP, palKey: 'rust', ids: ['tree_pineRoundA', 'tree_pineSmallC'], n: 450, h: [1100, 2300], lat: [1400, 9000], bias: 1.2, sway: .005, jitter: .35 },
-            { pack: KR, palette: RP, palKey: 'rust', ids: ['stone_largeA', 'stone_tallH'], n: 380, h: [220, 1100], lat: [1300, 9000], sink: .12, tilt: .25, sway: 0, jitter: .3 },
-            { pack: KR, palette: RP, palKey: 'rust', ids: ['stump_roundDetailed', 'log_stack'], n: 150, h: [120, 320], lat: [1300, 6000], sink: .05, tilt: .1, sway: 0, jitter: .3 },
-            { pack: KR, palette: RP, palKey: 'rust', ids: ['tree_pineGroundA'], n: 350, h: [160, 420], lat: [1300, 7000], sway: .03, jitter: .35 },
-            { pack: KR, palette: RP, palKey: 'rust', ids: ['tent_smallClosed'], n: 14, h: [260, 360], lat: [1500, 4500], sway: 0, jitter: .15 }
+            /* floating scrap islands high above the run: deterministic height from position, lat >= 3600 */
+            { pack: KR, ids: ['isle_a', 'isle_b'], n: 46, h: [900, 1500], lat: [3600, 9500], bias: 1.2, tint: TS, sway: 0, jitter: .25, y: function (x, z, pt) { return pt.p[1] + 1300 + hashU(x, z) * 1500; } },
+            /* rusty factory blocks and industrial units on the scrapyard floor */
+            { pack: KR, ids: ['building_a', 'building_k'], n: 45, h: [300, 650], lat: [1400, 6000], bias: 1.3, tint: TC, sink: .02, tilt: .03, sway: 0, jitter: .3 },
+            { pack: KR, ids: ['container_a', 'tank_large'], n: 90, h: [260, 480], lat: [1400, 6500], bias: 1.3, tint: TC, sink: .02, tilt: .05, sway: 0, jitter: .3 },
+            { pack: KR, ids: ['shack'], n: 90, h: [220, 480], lat: [1350, 6000], bias: 1.3, tint: TS, sink: .02, tilt: .04, sway: 0, jitter: .3 },
+            /* chimneys and water towers: tall, far out so they never block the track */
+            { pack: KR, ids: ['chimney_large', 'chimney_medium'], n: 40, h: [1100, 1800], lat: [3500, 9000], bias: 1.2, tint: TC, sway: 0, jitter: .25 },
+            { pack: KR, ids: ['water_tower'], n: 14, h: [800, 1200], lat: [3000, 8000], bias: 1.2, tint: TC, sway: 0, jitter: .2 }
           ];
-          if (hasKN) {
-            items.push({ pack: KN, palette: RP, palKey: 'rust', ids: ['log_large', 'stump_old'], n: 130, h: [140, 420], lat: [1300, 7000], sink: .06, tilt: .15, sway: 0, jitter: .3 });
-            items.push({ pack: KN, palette: { grass: 0x8a7d44, leafsGreen: 0x8a7d44, leafsDark: 0x6e6434 }, palKey: 'rustdry', ids: ['grass_leafsLarge'], n: 400, h: [90, 260], lat: [1200, 5000], sway: .08, jitter: .35 });
-          }
-          nat = NatureKit.scatter(ctx, { path: P, groundY: groundY, seed: 9137, chunks: 10, far: 16000, items: items });
+          nat = NatureKit.scatter(ctx, { path: P, groundY: groundY, seed: 9137, chunks: 6, far: 16000, items: items });
         }
 
         /* hero scenery */

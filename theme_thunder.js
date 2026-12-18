@@ -490,38 +490,20 @@
       return g;
     });
 
-    /* ---------- real CC0 stormy-mountain scenery (Kenney Nature Kit) via NatureKit ---------- */
+    /* ---------- storm-wrecked sky temple ruins (Kenney Retro Fantasy Kit, CC0) via NatureKit ---------- */
     var nat = [];
-    if (window.NatureKit && window.NaturePacks && NaturePacks.thunder_nature && NP > 4) {
-      var TP = 'thunder_nature', sea0 = 1e9;
-      for (k = 0; k < NP; k += 3) sea0 = Math.min(sea0, p[k].p[1]);
-      sea0 -= 2800;
-      var SP = { stone: 0x5a6882, stoneDark: 0x33405a, _defaultMat: 0x46536c },
-          PP = { leafsDark: 0x1a3b2c, leafsGreen: 0x244d38, woodBarkDark: 0x2b2219, woodBark: 0x3a2d22 },
-          DP = { woodBark: 0x4a4a52, woodBarkDark: 0x33353e };
-      var spireY = function (x, z, pt) { return Math.max(sea0 - 300, pt.p[1] - 6500); };
-      var mesaY = function (x, z, pt) { return pt.p[1] - 4200; };
-      var topY = function (x, z, pt) { return pt.p[1] - 1200; };
-      /* jagged rock spires rising out of the storm sea */
-      nat.push(NatureKit.scatter(ctx, { path: p, groundY: spireY, seed: 7711, chunks: 12, far: 18000, items: [
-        { pack: TP, palette: SP, palKey: 'storm', ids: ['stone_tallA', 'stone_tallB', 'stone_tallH', 'stone_tallG'], n: 120, h: [3000, 6500], lat: [4500, 10000], bias: 1.2, y: spireY, sink: .08, tilt: .1, sway: 0, jitter: .35 },
-        { pack: TP, palette: SP, palKey: 'storm', ids: ['stone_tallC', 'stone_tallD', 'stone_tallI', 'stone_tallG'], n: 160, h: [1800, 4500], lat: [4000, 12000], y: spireY, sink: .1, tilt: .12, sway: 0, jitter: .35 },
-        { pack: TP, palette: SP, palKey: 'storm', ids: ['stone_tallA', 'stone_tallB', 'stone_tallC', 'stone_tallH'], n: 50, h: [8000, 14000], lat: [9000, 15000], y: spireY, sink: .1, tilt: .06, sway: 0, jitter: .3 }
+    if (window.NatureKit && window.NaturePacks && NaturePacks.thunder2 && NP > 4) {
+      var TP2 = 'thunder2', sea2 = 1e9;
+      for (k = 0; k < NP; k += 3) sea2 = Math.min(sea2, p[k].p[1]);
+      sea2 -= 2800;
+      // ruins float on their own stone islands, hovering above the storm sea and below the run
+      var ruinY = function (x, z, pt) { return Math.max(sea2 + 300, pt.p[1] - 4200); };
+      var MARBLE = 0xf0eadb, PALE = 0xe6dccb, BRONZE = 0xd9b070;
+      nat.push(NatureKit.scatter(ctx, { path: p, seed: 4242, chunks: 6, far: 17000, items: [
+        { pack: TP2, ids: ['tt_keep', 'tt_tower', 'tt_arch'], n: 80, h: [3200, 5600], lat: [4500, 11000], y: ruinY, tint: MARBLE, sway: 0, jitter: .08 },
+        { pack: TP2, ids: ['tt_colonnade', 'tt_walls'], n: 70, h: [2000, 3400], lat: [3600, 10000], y: ruinY, tint: PALE, sway: 0, jitter: .08 },
+        { pack: TP2, ids: ['tt_pillar', 'tt_stairs'], n: 50, h: [2400, 4200], lat: [3800, 9000], y: ruinY, tint: BRONZE, sway: 0, jitter: .1 }
       ] }));
-      /* stone plateaus (fixed 3000 size) with dark pines + dead trunks standing on top.
-         Every call below uses the same seed and option shape, so each plateau gets its trees at the same x,z (offset along a line by spread). */
-      var MS = 9931, MN = 70, ML = [3700, 9500];
-      nat.push(NatureKit.scatter(ctx, { path: p, seed: MS, chunks: 12, far: 18000, items: [
-        { pack: TP, palette: SP, palKey: 'storm', ids: ['cliff_stone'], n: MN, h: [3000, 3000], lat: ML, bias: 1.1, spread: 0, y: mesaY, tilt: 0, sway: 0, jitter: .3 }] }));
-      var rows = [[0, ['tree_pineTallB', 'tree_pineTallD']], [1500, ['tree_pineTallA', 'tree_pineTallB']], [-1500, ['tree_pineTallD', 'tree_pineTallA']], [800, ['tree_pineSmallA', 'tree_pineTallA']], [-800, ['tree_pineTallB', 'tree_pineSmallA']], [2200, ['tree_pineTallD', 'tree_pineTallB']], [-2200, ['tree_pineTallA', 'tree_pineTallD']]];
-      rows.forEach(function (rw) {
-        nat.push(NatureKit.scatter(ctx, { path: p, seed: MS, chunks: 12, far: 16000, items: [
-          { pack: TP, palette: PP, palKey: 'pine', ids: rw[1], n: MN, h: [1700, 3400], lat: ML, bias: 1.1, spread: rw[0], y: topY, sink: .02, tilt: .1, sway: .01, jitter: .3 }] }));
-      });
-      [[1100, 1], [-1100, 1], [350, 1]].forEach(function (rw) {
-        nat.push(NatureKit.scatter(ctx, { path: p, seed: MS, chunks: 12, far: 14000, items: [
-          { pack: TP, palette: DP, palKey: 'dead', ids: ['stump_oldTall'], n: MN, h: [1400, 2600], lat: ML, bias: 1.1, spread: rw[0] * 1.2, y: topY, sink: .02, tilt: .25, sway: 0, jitter: .3 }] }));
-      });
     }
 
     /* ---------- master per-frame update (no allocation) ---------- */

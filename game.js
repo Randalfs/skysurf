@@ -551,11 +551,11 @@ function tick(dt) {
   curIdx = bi;
   if (running) runTime += dt;
   const nc = cpIdx + 1;
-  if (nc < checkpoints.length && curIdx >= checkpoints[nc].i && bd < 1800 * 1800) { cpIdx = nc; toast('CHECKPOINT ' + (nc + 1) + '/' + checkpoints.length); beep(660); }
+  if (nc < checkpoints.length && curIdx >= checkpoints[nc].i && bd < 1800 * 1800) { cpIdx = nc; toast('CHECKPOINT ' + (nc + 1) + '/' + checkpoints.length); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(660); }
   if (running && curIdx >= FINISH0 + 1 && grounded) {
     running = false; finished = true;
     const isBest = !best || runTime < best; if (isBest) { best = runTime; localStorage.setItem('skysurf_best_' + MAP.id, best); }
-    $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
+    $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
   if (pos.y < path[curIdx].p[1] - 700 && !finished) { respawn(); toast('RESPAWN'); }
 }
@@ -569,7 +569,7 @@ let muted = localStorage.getItem('skysurf_mute') === '1';
 function MV() { return muted ? 0 : VOL.master; }
 function setMuted(m) { muted = m; localStorage.setItem('skysurf_mute', m ? '1' : '0'); const b = document.getElementById('muteBtn'); if (b) { b.textContent = m ? '\u{1F507}' : '\u{1F50A}'; b.title = m ? 'Unmute (N)' : 'Mute (N)'; b.classList.toggle('off', m); } try { applyVol(); } catch (e) {} if (actx && actx.state === 'running' && m) { /* graph gains are 0 */ } }
 let stepBus = null, voiceBus = null, bobOn = localStorage.getItem('skysurf_bob') !== '0';
-function applyVol() { localStorage.setItem('skysurf_vol', JSON.stringify(VOL)); if (sfxBus) sfxBus.gain.value = MV() * VOL.sfx; if (stepBus) stepBus.gain.value = MV() * VOL.steps; if (voiceBus) voiceBus.gain.value = MV() * VOL.voice; if (window.ThemeMusic) ThemeMusic.setVol(MV() * VOL.music); if (window.BayouAudio) BayouAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.AndesAudio) AndesAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.Ambience) Ambience.setLevels(MV() * VOL.music, MV() * VOL.sfx); }
+function applyVol() { localStorage.setItem('skysurf_vol', JSON.stringify(VOL)); if (sfxBus) sfxBus.gain.value = MV() * VOL.sfx; if (stepBus) stepBus.gain.value = MV() * VOL.steps; if (voiceBus) voiceBus.gain.value = MV() * VOL.voice; if (window.ThemeMusic) ThemeMusic.setVol(MV() * VOL.music); if (window.BayouAudio) BayouAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.AndesAudio) AndesAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.Ambience) Ambience.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.SkySfx) SkySfx.setVolume(VOL, muted); }
 function swish(f0, f1, len, vol) {
   if (!actx || !sfxBus) return;
   const n = Math.floor(actx.sampleRate * len), b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0);
@@ -587,7 +587,7 @@ function initAudio() {
     const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
     windFilt = actx.createBiquadFilter(); windFilt.type = 'lowpass'; windFilt.frequency.value = 400;
     windGain = actx.createGain(); windGain.gain.value = 0;
-    sfxBus = actx.createGain(); sfxBus.connect(actx.destination); if (window.StepFx) StepFx.prime(actx); stepBus = actx.createGain(); stepBus.connect(actx.destination); if (window.Loco) Loco.init(actx, stepBus); voiceBus = actx.createGain(); voiceBus.connect(actx.destination);
+    sfxBus = actx.createGain(); sfxBus.connect(actx.destination); if (window.SkySfx) SkySfx.attach(actx); if (window.StepFx) StepFx.prime(actx); stepBus = actx.createGain(); stepBus.connect(actx.destination); if (window.Loco) Loco.init(actx, stepBus); voiceBus = actx.createGain(); voiceBus.connect(actx.destination);
     src.connect(windFilt); windFilt.connect(windGain); windGain.connect(actx.destination); src.start(); applyVol();
   } catch (e) { }
 }
@@ -867,7 +867,7 @@ function stepUpdate(dt, hs) {
   /* yaw rate -> turn amount (-1..1, + = turning right) */
   let dy = yaw - stp.pyaw; stp.pyaw = yaw; if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
   stp.turn += ((Math.max(-1, Math.min(1, -dy / Math.max(dt, 1e-3) / 3.5))) - stp.turn) * Math.min(1, dt * 6);
-  if (contact) { if (stp.air > .22 && loco) Loco.land(Math.min(1, .25 + stp.air * .7)); stp.air = 0; } else if (playing) stp.air += dt;
+  if (contact) { if (window.SkySfx && stp.air > .35 && !loco) SkySfx.play(stp.air > 1.2 ? 'hard_land' : 'land', .55); if (stp.air > .22 && loco) Loco.land(Math.min(1, .25 + stp.air * .7)); stp.air = 0; } else if (playing) stp.air += dt;
   if (loco) Loco.update(dt, Math.min(1, hs / 2400), stp.w, stp.air, stp.turn);
   const cam = loco ? Loco.cam() : null, cadf = 2.1 + sp * 2.0; /* steps per second */
   if (contact) {
@@ -934,7 +934,7 @@ function updateWeapon(dt, hs) {
     H5.group.rotation.set((rx - 0.20) * 0.5, (ry - 0.40) * 0.5, (rz + 0.06) * 0.5);
   }
 }
-addEventListener('mousedown', e => { if (!playing) return; if (e.button === 0) { if (!castSpell()) { startAnim('slash'); swish(2600, 700, .22, .5); } } else if (e.button === 2) { if (!castSpell()) { startAnim('stab'); swish(1800, 500, .16, .45); } } });
+addEventListener('mousedown', e => { if (!playing) return; if (e.button === 0) { if (!castSpell()) { startAnim('slash'); swish(2600, 700, .22, .5); if (window.SkySfx) SkySfx.play('knife_swing', .5); } } else if (e.button === 2) { if (!castSpell()) { startAnim('stab'); swish(1800, 500, .16, .45); } } });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => { if (!playing || !WL.length) return; wIdx = (wIdx + (e.deltaY > 0 ? 1 : -1) + WL.length) % WL.length; wSkin = 0; buildKnife(); }, { passive: true });
 
