@@ -56,7 +56,32 @@ def main():
     out, name, spec = sys.argv[1], sys.argv[2], json.load(open(sys.argv[3]))
     mats = {}; blob = bytearray(); meta = {'name': name, 'models': [], 'mats': None}
     for s in spec:
-        P, N, U, M, I = model(s['file'], mats, s.get('meshes'))
+        if 'parts' in s:
+            P, N, U, M, I = [], [], [], [], []
+            for pt in s['parts']:
+                loc = {}
+                p2, n2, u2, m2, i2 = model(pt['file'], loc, pt.get('meshes'))
+                names = list(loc); ren = pt.get('rename', {})
+                for nm in names:
+                    key = ren.get(nm, nm)
+                    if key not in mats: mats[key] = loc[nm]
+                sx, sy, sz = (pt.get('s', 1),) * 3 if not isinstance(pt.get('s', 1), list) else pt['s']
+                ax, ay, az = pt.get('at', [0, 0, 0]); rx = pt.get('rx', 0); ry = pt.get('ry', 0)
+                cx_, sx_ = math.cos(rx), math.sin(rx); cy_, sy_ = math.cos(ry), math.sin(ry)
+                def tr(v, w):
+                    x, y, z = v[0] * (sx if w else 1), v[1] * (sy if w else 1), v[2] * (sz if w else 1)
+                    if not w: x, y, z = v[0] / sx, v[1] / sy, v[2] / sz
+                    y, z = y * cx_ - z * sx_, y * sx_ + z * cx_
+                    x, z = x * cy_ + z * sy_, -x * sy_ + z * cy_
+                    return (x + ax, y + ay, z + az) if w else (x, y, z)
+                base = len(P)
+                for v, nn, uu, mm in zip(p2, n2, u2, m2):
+                    P.append(tr(v, 1)); q = tr(nn, 0); l = math.sqrt(sum(c * c for c in q)) or 1; N.append(tuple(c / l for c in q)); U.append(uu)
+                    M.append(list(mats).index(ren.get(names[mm], names[mm])))
+                if rx: i2 = [i2[k + d] for k in range(0, len(i2), 3) for d in (0, 2, 1)] if (sx * sy * sz < 0) else i2
+                I.extend(base + k for k in i2)
+        else:
+            P, N, U, M, I = model(s['file'], mats, s.get('meshes'))
         if not P: print('EMPTY', s['id']); continue
         mn = [min(p[k] for p in P) for k in range(3)]; mx = [max(p[k] for p in P) for k in range(3)]
         sc = s.get('scale', 1.0)

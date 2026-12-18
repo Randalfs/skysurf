@@ -496,8 +496,25 @@
       });
     }
 
+    // ---- real CC0 nature (Kenney Nature Kit subset) via NatureKit: drifting mossy rocks, logs and glowing mushrooms in the abyss
+    var nat = null;
+    if (window.NatureKit && window.NaturePacks && NaturePacks.overgrowth) {
+      try {
+        var OP = 'overgrowth', depth = function (x, z, pt) { var h = Math.abs(Math.sin(x * 0.0013 + z * 0.0021) * 43758.5453) % 1; return pt.p[1] - 1100 - h * 2000; };
+        var PALG = { colorRed: 0xff4fd8, colorTan: 0x3dffd0, colorWhite: 0xc8fff0, colorYellow: 0xb6ff4a, leafsGreen: 0x1f8f6a, leafsDark: 0x0f5a4c, grass: 0x35d08a, woodBark: 0x2a3d33, woodBarkDark: 0x1b2a26, wood: 0x3a5446, dirt: 0x1d3a36, dirtDark: 0x12282a, stone: 0x2f5a58, stoneDark: 0x1c3a3e };
+        nat = NatureKit.scatter(ctx, { path: ctx.path, seed: 777, chunks: 10, far: 17000, items: [
+          { pack: OP, palette: PALG, palKey: 'og', ids: ['mushroom_redGroup', 'mushroom_tanGroup', 'mushroom_redTall', 'mushroom_tanTall'], n: 260, h: [500, 1500], lat: [1800, 6500], bias: 1.2, y: depth, tilt: 0.3, sway: 0.01, jitter: 0.3 },
+          { pack: OP, palette: PALG, palKey: 'og', ids: ['rock_tallA', 'rock_largeA', 'rock_smallA'], n: 160, h: [400, 1400], lat: [1900, 7500], y: depth, tilt: 0.6, sway: 0, jitter: 0.3 },
+          { pack: OP, palette: PALG, palKey: 'og', ids: ['log_large', 'stump_oldTall', 'stump_roundDetailed'], n: 110, h: [350, 1100], lat: [1900, 7500], y: depth, tilt: 1.2, sway: 0, jitter: 0.3 },
+          { pack: OP, palette: PALG, palKey: 'og', ids: ['plant_flatTall', 'grass_leafsLarge', 'lily_large', 'plant_bushDetailed'], n: 320, h: [300, 900], lat: [1800, 6000], y: depth, tilt: 0.4, sway: 0.05, jitter: 0.35 }
+        ] });
+        call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); });
+      } catch (e) { nat = null; }
+    }
+
     return function () {
       if (undo) undo();
+      if (nat) { try { nat.dispose(); } catch (e) {} nat = null; }
       for (var q = 0; q < disposables.length; q++) { try { disposables[q].dispose(); } catch (e) {} }
       disposables.length = 0;
     };

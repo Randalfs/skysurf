@@ -127,7 +127,21 @@
       /* hero trees: stacked spheres + trunk, chunky, with inverted-hull outline */
       var sph = own(new T.SphereGeometry(1, 8, 6)), cyl = own(new T.CylinderGeometry(0.5, 0.8, 1, 7, 1, true)), cone = own(new T.ConeGeometry(1, 1.6, 8, 1));
       var mg = new Merge(), side, N = ctx.N || 0, path = ctx.path || [], pal = [[0x2fd35a, 0x6af07a], [0x1fbf9a, 0x66f0c0], [0xff9a3a, 0xffd23a], [0xff5aa8, 0xffa0d0]];
-      for (i = 0; i < 44 && path.length > 2; i++) {
+      var NAT = window.NatureKit && window.NaturePacks && NaturePacks.kenney_nature, nat = null;
+      if (NAT) {
+        /* real CC0 Kenney Nature Kit, saturated cartoon palette, floating at varied heights beside the run */
+        var FP = { leafsGreen: 0x2fd35a, leafsDark: 0x1fb85a, grass: 0x6af07a, woodBark: 0x9a5a2e, woodBarkDark: 0x7a4422, wood: 0xb06a34, dirt: 0x9a5a2e, dirtDark: 0x7a4422, stone: 0xc4cbe8, stoneDark: 0x9aa4d8, colorRed: 0xff3d6a, colorYellow: 0xffe14a, colorPurple: 0xb060ff, colorTan: 0xffc080, colorWhite: 0xffffff };
+        var fyR = 12345, FY = function (x, z, pt) { fyR = (fyR * 1664525 + 1013904223) >>> 0; return pt.p[1] - 1400 + (fyR / 4294967296) * 1600; }, KP = 'kenney_nature';
+        var IP = window.NaturePacks.isles ? 'isles' : null;
+        nat = NatureKit.scatter(ctx, { path: path, groundY: function () { return 0; }, seed: 777, chunks: 6, far: 16000, items: IP ? [
+          /* every tree sits on its own little grassy sky island (composed offline from Kenney parts) */
+          { pack: IP, palette: FP, palKey: 'fn', ids: ['isle_tree', 'isle_palm', 'isle_oak', 'isle_tall'], n: 170, h: [1900, 3600], lat: [2000, 7000], y: FY, sway: .002, jitter: .25 },
+          { pack: IP, palette: FP, palKey: 'fn', ids: ['isle_bush'], n: 90, h: [700, 1200], lat: [1600, 6000], y: FY, sway: .004, jitter: .25 }
+        ] : [
+          { pack: KP, palette: FP, palKey: 'fn', ids: ['tree_fat', 'tree_oak', 'tree_default'], n: 190, h: [1500, 3200], lat: [1800, 6500], y: FY, sway: .008, jitter: .3 },
+          { pack: KP, palette: FP, palKey: 'fn', ids: ['tree_palmTall', 'tree_palmBend'], n: 90, h: [1500, 2800], lat: [1800, 6500], y: FY, sway: .012, jitter: .3 }
+        ] });
+      } else for (i = 0; i < 44 && path.length > 2; i++) {
         var pt = path[Math.floor(rnd() * (path.length - 1))]; side = (i % 2) ? 1 : -1;
         var off = side * (2000 + rnd() * 2600), x = pt.p[0] + pt.r[0] * off + pt.f[0] * (rnd() - 0.5) * 300, z = pt.p[2] + pt.r[2] * off + pt.f[2] * (rnd() - 0.5) * 300, y0 = pt.p[1] + 300 + rnd() * 1500;
         var h = 1500 + rnd() * 2500, ph = rnd() * 6.28, pc = pal[Math.floor(rnd() * pal.length)], c1 = col3(pc[0]), c2 = col3(pc[1]), tr = col3(0x8a5230);
@@ -183,7 +197,7 @@
       var world = new Float32Array(NP * 3), init = false;
 
       call(ctx, 'addAnimated', function (t, dt) {
-        uni.uTime.value = t;
+        uni.uTime.value = t; if (nat) nat.update(ctx.camera, t);
         for (var j = 0; j < crates.length; j++) { var cr = crates[j]; cr.g.position.y = cr.y + Math.sin(t * 0.6 + cr.ph) * 60; cr.g.rotation.z = Math.sin(t * 0.5 + cr.ph) * 0.06; cr.g.rotation.y = t * 0.1 + cr.ph; }
         var cam = ctx.camera ? ctx.camera.position : null; if (!cam) return;
         if (!init) { for (var q = 0; q < NP * 3; q += 3) { world[q] = cam.x + pos[q]; world[q + 1] = cam.y + pos[q + 1]; world[q + 2] = cam.z + pos[q + 2]; } init = true; }
@@ -233,7 +247,7 @@
         return grp;
       });
 
-      return function () { for (var k = 0; k < owned.length; k++) { try { owned[k].dispose(); } catch (e) {} } owned.length = 0; };
+      return function () { if (nat) nat.dispose(); for (var k = 0; k < owned.length; k++) { try { owned[k].dispose(); } catch (e) {} } owned.length = 0; };
     }
   };
   (window.ThemePack = window.ThemePack || []).push(theme);

@@ -51,7 +51,7 @@
      opts: { path, groundY(x,z), seed, chunks, far, clearance (half-width kept free around the run), items: [
        { pack, ids:[..], n, h:[min,max] (world height), lat:[min,max], sink, tilt, palette, palKey, tint, sway, jitter (colour), cluster } ] } */
   NK.scatter = function (ctx, o) {
-    var path = o.path || [], PL = path.length, made = [], groups = [], C = o.chunks || 10, far = o.far || 16000, rnd = prng(o.seed || 1), dm = new T.Object3D(), cc = new T.Color();
+    var path = o.path || [], PL = path.length, made = [], groups = [], C = Math.min(6, o.chunks || 6), far = o.far || 16000, rnd = prng(o.seed || 1), dm = new T.Object3D(), cc = new T.Color();
     if (PL < 4) return { update: function () {}, dispose: function () {} };
     var gy = o.groundY || function (x, z) { return 0; };
     (o.items || []).forEach(function (it) {

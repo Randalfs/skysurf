@@ -490,10 +490,45 @@
       return g;
     });
 
+    /* ---------- real CC0 stormy-mountain scenery (Kenney Nature Kit) via NatureKit ---------- */
+    var nat = [];
+    if (window.NatureKit && window.NaturePacks && NaturePacks.thunder_nature && NP > 4) {
+      var TP = 'thunder_nature', sea0 = 1e9;
+      for (k = 0; k < NP; k += 3) sea0 = Math.min(sea0, p[k].p[1]);
+      sea0 -= 2800;
+      var SP = { stone: 0x5a6882, stoneDark: 0x33405a, _defaultMat: 0x46536c },
+          PP = { leafsDark: 0x1a3b2c, leafsGreen: 0x244d38, woodBarkDark: 0x2b2219, woodBark: 0x3a2d22 },
+          DP = { woodBark: 0x4a4a52, woodBarkDark: 0x33353e };
+      var spireY = function (x, z, pt) { return Math.max(sea0 - 300, pt.p[1] - 6500); };
+      var mesaY = function (x, z, pt) { return pt.p[1] - 4200; };
+      var topY = function (x, z, pt) { return pt.p[1] - 1200; };
+      /* jagged rock spires rising out of the storm sea */
+      nat.push(NatureKit.scatter(ctx, { path: p, groundY: spireY, seed: 7711, chunks: 12, far: 18000, items: [
+        { pack: TP, palette: SP, palKey: 'storm', ids: ['stone_tallA', 'stone_tallB', 'stone_tallH', 'stone_tallG'], n: 120, h: [3000, 6500], lat: [4500, 10000], bias: 1.2, y: spireY, sink: .08, tilt: .1, sway: 0, jitter: .35 },
+        { pack: TP, palette: SP, palKey: 'storm', ids: ['stone_tallC', 'stone_tallD', 'stone_tallI', 'stone_tallG'], n: 160, h: [1800, 4500], lat: [4000, 12000], y: spireY, sink: .1, tilt: .12, sway: 0, jitter: .35 },
+        { pack: TP, palette: SP, palKey: 'storm', ids: ['stone_tallA', 'stone_tallB', 'stone_tallC', 'stone_tallH'], n: 50, h: [8000, 14000], lat: [9000, 15000], y: spireY, sink: .1, tilt: .06, sway: 0, jitter: .3 }
+      ] }));
+      /* stone plateaus (fixed 3000 size) with dark pines + dead trunks standing on top.
+         Every call below uses the same seed and option shape, so each plateau gets its trees at the same x,z (offset along a line by spread). */
+      var MS = 9931, MN = 70, ML = [3700, 9500];
+      nat.push(NatureKit.scatter(ctx, { path: p, seed: MS, chunks: 12, far: 18000, items: [
+        { pack: TP, palette: SP, palKey: 'storm', ids: ['cliff_stone'], n: MN, h: [3000, 3000], lat: ML, bias: 1.1, spread: 0, y: mesaY, tilt: 0, sway: 0, jitter: .3 }] }));
+      var rows = [[0, ['tree_pineTallB', 'tree_pineTallD']], [1500, ['tree_pineTallA', 'tree_pineTallB']], [-1500, ['tree_pineTallD', 'tree_pineTallA']], [800, ['tree_pineSmallA', 'tree_pineTallA']], [-800, ['tree_pineTallB', 'tree_pineSmallA']], [2200, ['tree_pineTallD', 'tree_pineTallB']], [-2200, ['tree_pineTallA', 'tree_pineTallD']]];
+      rows.forEach(function (rw) {
+        nat.push(NatureKit.scatter(ctx, { path: p, seed: MS, chunks: 12, far: 16000, items: [
+          { pack: TP, palette: PP, palKey: 'pine', ids: rw[1], n: MN, h: [1700, 3400], lat: ML, bias: 1.1, spread: rw[0], y: topY, sink: .02, tilt: .1, sway: .01, jitter: .3 }] }));
+      });
+      [[1100, 1], [-1100, 1], [350, 1]].forEach(function (rw) {
+        nat.push(NatureKit.scatter(ctx, { path: p, seed: MS, chunks: 12, far: 14000, items: [
+          { pack: TP, palette: DP, palKey: 'dead', ids: ['stump_oldTall'], n: MN, h: [1400, 2600], lat: ML, bias: 1.1, spread: rw[0] * 1.2, y: topY, sink: .02, tilt: .25, sway: 0, jitter: .3 }] }));
+      });
+    }
+
     /* ---------- master per-frame update (no allocation) ---------- */
     var rainAng = 0.14, rm0 = rm ? rm.envMapIntensity : 1.5;
     call(ctx, 'addAnimated', function (t, dt) {
       dt = dt || 0.016; uT.value = t;
+      for (var ni = 0; ni < nat.length; ni++) nat[ni].update(ctx.camera, t);
       var cx = camPos.x, cy = camPos.y, cz = camPos.z, j, f = 0;
       // schedule strikes
       if (t >= nextStrike) {
@@ -552,6 +587,8 @@
 
     return function () {
       if (undo) undo();
+      for (var nd = 0; nd < nat.length; nd++) { try { nat[nd].dispose(); } catch (e) {} }
+      nat.length = 0;
       for (var d = 0; d < disposables.length; d++) { try { disposables[d].dispose(); } catch (e) {} }
       disposables.length = 0;
     };

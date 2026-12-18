@@ -416,8 +416,89 @@
         if (rm) { rm.roughness = 1.0; rm.metalness = 0.6; rm.envMapIntensity = 1.0; }
         if (ctx.slabMat) { try { ctx.slabMat.color.setHex(0x4a2a1a); ctx.slabMat.roughness = 0.85; ctx.slabMat.metalness = 0.6; } catch (e) {} }
         call(ctx, 'rimColor', 0xd8622a);
-        call(ctx, 'replaceIslands', makeIsland(c));
+        var NAT = !!(window.NatureKit && window.NaturePacks && NaturePacks.rust_kenney && ctx.path && ctx.path.length > 4);
+        call(ctx, 'replaceIslands', NAT ? function () { return new T.Group(); } : makeIsland(c));
         call(ctx, 'replaceClouds', function () { return new T.Group(); });
+
+
+        /* ---------- survival-game wilderness: low-poly terrain + real CC0 Kenney pines/rocks/stumps via NatureKit ---------- */
+        var nat = null, DROP = 1800, groundY = function () { return -DROP; };
+        if (NAT) {
+          var PL = P.length, mnx = 1e30, mxx = -1e30, mnz = 1e30, mxz = -1e30, kk, q0;
+          for (kk = 0; kk < PL; kk++) { q0 = P[kk].p; mnx = Math.min(mnx, q0[0]); mxx = Math.max(mxx, q0[0]); mnz = Math.min(mnz, q0[2]); mxz = Math.max(mxz, q0[2]); }
+          var TN = 120, TW = TN + 1, PAD = 12000, CS = 2000, GW = Math.floor((mxx - mnx) / CS) + 1, GH = Math.floor((mxz - mnz) / CS) + 1, bucket = {};
+          for (kk = 0; kk < PL; kk++) { q0 = P[kk].p; var bk = Math.floor((q0[2] - mnz) / CS) * GW + Math.floor((q0[0] - mnx) / CS); (bucket[bk] = bucket[bk] || []).push(kk); }
+          var nearestY = function (x, z) {
+            var cx = Math.floor((x - mnx) / CS), cz = Math.floor((z - mnz) / CS), best = 1e30, by = 0, found = false, r, dx, dz, st, b, j, d, qq;
+            for (r = 0; r <= 8; r++) {
+              for (dx = -r; dx <= r; dx++) {
+                st = Math.abs(dx) === r ? 1 : 2 * r;
+                for (dz = -r; dz <= r; dz += st) {
+                  var ci = cx + dx, cj = cz + dz; b = (ci < 0 || cj < 0 || ci >= GW || cj >= GH) ? null : bucket[cj * GW + ci]; if (!b) continue;
+                  for (j = 0; j < b.length; j++) { qq = P[b[j]].p; d = (qq[0] - x) * (qq[0] - x) + (qq[2] - z) * (qq[2] - z); if (d < best) { best = d; by = qq[1]; found = true; } }
+                }
+              }
+              if (found && (r * CS) * (r * CS) >= best) return by;
+            }
+            if (found) return by;
+            for (j = 0; j < PL; j++) { qq = P[j].p; d = (qq[0] - x) * (qq[0] - x) + (qq[2] - z) * (qq[2] - z); if (d < best) { best = d; by = qq[1]; } }
+            return by;
+          };
+          var tx0 = mnx - PAD, tz0 = mnz - PAD, spX = (mxx - mnx + 2 * PAD) / TN, spZ = (mxz - mnz + 2 * PAD) / TN, H = new Float32Array(TW * TW), ix, iz, pass, tmp, ax, az, sm0, cn;
+          for (iz = 0; iz < TW; iz++) for (ix = 0; ix < TW; ix++) H[iz * TW + ix] = nearestY(tx0 + ix * spX, tz0 + iz * spZ) - DROP;
+          for (pass = 0; pass < 3; pass++) {
+            tmp = new Float32Array(TW * TW);
+            for (iz = 0; iz < TW; iz++) for (ix = 0; ix < TW; ix++) {
+              sm0 = 0; cn = 0;
+              for (az = iz - 1; az <= iz + 1; az++) for (ax = ix - 1; ax <= ix + 1; ax++) { sm0 += H[Math.min(TN, Math.max(0, az)) * TW + Math.min(TN, Math.max(0, ax))]; cn++; }
+              tmp[iz * TW + ix] = sm0 / cn;
+            }
+            H = tmp;
+          }
+          /* gentle rolling hills on top of the smoothed floor */
+          for (iz = 0; iz < TW; iz++) for (ix = 0; ix < TW; ix++) { var wx = tx0 + ix * spX, wz = tz0 + iz * spZ; H[iz * TW + ix] += Math.sin(wx * .00033 + Math.sin(wz * .0002) * 2) * 340 + Math.sin(wz * .00041 - wx * .0001) * 260; }
+          var HF = H;
+          groundY = function (x, z) {
+            var fx = Math.min(TN - 1e-3, Math.max(0, (x - tx0) / spX)), fz = Math.min(TN - 1e-3, Math.max(0, (z - tz0) / spZ)), x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0, i0 = z0 * TW + x0;
+            return (HF[i0] * (1 - tx) + HF[i0 + 1] * tx) * (1 - tz) + (HF[i0 + TW] * (1 - tx) + HF[i0 + TW + 1] * tx) * tz;
+          };
+          var tpos = [], tcol = [], tind = [], minH = 1e30, hv, nz1, tcl = [[.36, .33, .2], [.3, .29, .17], [.42, .36, .24], [.27, .25, .16], [.34, .27, .19]];
+          for (iz = 0; iz < TW; iz++) for (ix = 0; ix < TW; ix++) {
+            hv = H[iz * TW + ix]; if (hv < minH) minH = hv; var wx2 = tx0 + ix * spX, wz2 = tz0 + iz * spZ;
+            tpos.push(wx2, hv, wz2); nz1 = .5 + .5 * Math.sin(wx2 * .0011 + Math.sin(wz2 * .0009) * 2.2) * Math.sin(wz2 * .0013 - wx2 * .0004); var ci2 = tcl[Math.floor(clamp(nz1 * 5, 0, 4.99))], hs = .9 + .2 * hash1(ix * 131 + iz * 17);
+            tcol.push(ci2[0] * hs, ci2[1] * hs, ci2[2] * hs);
+          }
+          var cxw = tx0 + TN * spX * .5, czw = tz0 + TN * spZ * .5, perim = [], m, PN, OB = TW * TW;
+          for (ix = 0; ix < TN; ix++) perim.push(ix);
+          for (iz = 0; iz < TN; iz++) perim.push(iz * TW + TN);
+          for (ix = TN; ix > 0; ix--) perim.push(TN * TW + ix);
+          for (iz = TN; iz > 0; iz--) perim.push(iz * TW);
+          PN = perim.length;
+          for (m = 0; m < PN; m++) { tpos.push(cxw + (tpos[perim[m] * 3] - cxw) * 6, minH - 300, czw + (tpos[perim[m] * 3 + 2] - czw) * 6); tcol.push(.22, .2, .13); }
+          var tri = function (a, b, c3) {
+            var yc = (tpos[b * 3 + 2] - tpos[a * 3 + 2]) * (tpos[c3 * 3] - tpos[a * 3]) - (tpos[b * 3] - tpos[a * 3]) * (tpos[c3 * 3 + 2] - tpos[a * 3 + 2]);
+            if (yc < 0) { var t2 = b; b = c3; c3 = t2; } tind.push(a, b, c3);
+          };
+          for (iz = 0; iz < TN; iz++) for (ix = 0; ix < TN; ix++) { var A = iz * TW + ix, Bq = (iz + 1) * TW + ix, C = iz * TW + ix + 1, D = (iz + 1) * TW + ix + 1; tri(A, Bq, C); tri(Bq, D, C); }
+          for (m = 0; m < PN; m++) { var m2 = (m + 1) % PN; tri(perim[m], perim[m2], OB + m2); tri(perim[m], OB + m2, OB + m); }
+          var tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(tpos, 3)); tg.setAttribute('color', new T.Float32BufferAttribute(tcol, 3)); tg.setIndex(tind); tg.computeVertexNormals();
+          var tmesh = new T.Mesh(tg, new T.MeshLambertMaterial({ vertexColors: true })); tmesh.frustumCulled = false; tmesh.renderOrder = -1; created.push(tmesh); call(ctx, 'add', tmesh);
+          var KR = 'rust_kenney', KN = 'kenney_nature', hasKN = !!NaturePacks.kenney_nature;
+          var RP = { leafsDark: 0x2e4a2a, leafsGreen: 0x3e5a30, woodBarkDark: 0x40301f, woodBark: 0x4e3a26, woodInner: 0x8a6c47, wood: 0x6a5035, woodDark: 0x4a3724, stone: 0x6b6a64, stoneDark: 0x4f4e49, dirt: 0x5a4630, grass: 0x6b6a3a, colorRed: 0x8a3b2c, colorRedDark: 0x6a2b20, _defaultMat: 0x8a8070, grassDark: 0x4a4a2a };
+          var items = [
+            { pack: KR, palette: RP, palKey: 'rust', ids: ['tree_pineTallA', 'tree_pineTallC', 'tree_pineTallA_detailed'], n: 1100, h: [1900, 3800], lat: [1400, 11000], bias: 1.3, sway: .004, jitter: .35 },
+            { pack: KR, palette: RP, palKey: 'rust', ids: ['tree_pineRoundA', 'tree_pineSmallC'], n: 450, h: [1100, 2300], lat: [1400, 9000], bias: 1.2, sway: .005, jitter: .35 },
+            { pack: KR, palette: RP, palKey: 'rust', ids: ['stone_largeA', 'stone_tallH'], n: 380, h: [220, 1100], lat: [1300, 9000], sink: .12, tilt: .25, sway: 0, jitter: .3 },
+            { pack: KR, palette: RP, palKey: 'rust', ids: ['stump_roundDetailed', 'log_stack'], n: 150, h: [120, 320], lat: [1300, 6000], sink: .05, tilt: .1, sway: 0, jitter: .3 },
+            { pack: KR, palette: RP, palKey: 'rust', ids: ['tree_pineGroundA'], n: 350, h: [160, 420], lat: [1300, 7000], sway: .03, jitter: .35 },
+            { pack: KR, palette: RP, palKey: 'rust', ids: ['tent_smallClosed'], n: 14, h: [260, 360], lat: [1500, 4500], sway: 0, jitter: .15 }
+          ];
+          if (hasKN) {
+            items.push({ pack: KN, palette: RP, palKey: 'rust', ids: ['log_large', 'stump_old'], n: 130, h: [140, 420], lat: [1300, 7000], sink: .06, tilt: .15, sway: 0, jitter: .3 });
+            items.push({ pack: KN, palette: { grass: 0x8a7d44, leafsGreen: 0x8a7d44, leafsDark: 0x6e6434 }, palKey: 'rustdry', ids: ['grass_leafsLarge'], n: 400, h: [90, 260], lat: [1200, 5000], sway: .08, jitter: .35 });
+          }
+          nat = NatureKit.scatter(ctx, { path: P, groundY: groundY, seed: 9137, chunks: 10, far: 16000, items: items });
+        }
 
         /* hero scenery */
         var B = new Builder(), trees = [[], [], []], fires = [], smokes = [];
@@ -426,8 +507,8 @@
           return { x: pt.p[0] + r[0] * off, y: pt.p[1] + r[1] * off, z: pt.p[2] + r[2] * off, yaw: Math.atan2(-r[2], r[0]), f: pt.f };
         }
         function clearOf(x, y, z, ix, rad) { for (var q = 0; q < P.length; q++) { if (Math.abs(q - ix) < 4) continue; var pp = P[q].p, dx = pp[0] - x, dy = pp[1] - y, dz = pp[2] - z; if (dx * dx + dy * dy + dz * dz < rad * rad) return false; } return true; }
-        var kinds = ['container', 'tree', 'barrels', 'tower', 'tree', 'fuselage', 'container', 'tree', 'barrels', 'tree'], kc = 0;
-        for (i = 4; i < P.length - 2; i += 5) {
+        var kinds = NAT ? [] : ['container', 'tree', 'barrels', 'tower', 'tree', 'fuselage', 'container', 'tree', 'barrels', 'tree'], kc = 0;
+        for (i = 4; i < P.length - 2 && !NAT; i += 5) {
           var side = rnd() < 0.5 ? -1 : 1, sp = spot(i, side * (4300 + rnd() * 2600)), by = sp.y + 500 + rnd() * 1500, kind = kinds[kc++ % kinds.length];
           if (!clearOf(sp.x, by, sp.z, i, 5600)) continue;
           var lb = new Builder(), yaw = rnd() * TAU, plat = 0;
@@ -504,9 +585,9 @@
           var pts = new T.Points(geo, mat); pts.frustumCulled = false; created.push(pts); call(ctx, 'add', pts);
           return { pts: pts, pos: pos, vel: vel, ph: ph, n: n };
         }
-        var ash = mkPoints(700, 11, 0.5, false, function (r) { var g = 0.28 + r() * 0.3; return [g * 1.1, g, g * 0.9]; }, 301);
-        var emb = mkPoints(260, 14, 1.0, true, function (r) { var g = 0.6 + r(); return [2.6 * g, 0.95 * g, 0.2 * g]; }, 302);
-        var flakes = 140, fm = new T.InstancedMesh(new T.PlaneGeometry(18, 12), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.3, side: T.DoubleSide }), flakes);
+        var ash = mkPoints(NAT ? 380 : 700, 11, 0.5, false, function (r) { var g = 0.28 + r() * 0.3; return [g * 1.1, g, g * 0.9]; }, 301);
+        var emb = mkPoints(NAT ? 120 : 260, 14, 1.0, true, function (r) { var g = 0.6 + r(); return [2.6 * g, 0.95 * g, 0.2 * g]; }, 302);
+        var flakes = NAT ? 1 : 140, fm = new T.InstancedMesh(new T.PlaneGeometry(18, 12), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.3, side: T.DoubleSide }), flakes);
         var fpos = new Float32Array(flakes * 3), fph = new Float32Array(flakes), fr = prng(303), dm = new T.Object3D(), fcol = new T.Color();
         for (i = 0; i < flakes; i++) {
           fpos[i * 3] = (fr() - 0.5) * 2 * SX; fpos[i * 3 + 1] = (fr() - 0.5) * 2 * SY; fpos[i * 3 + 2] = (fr() - 0.5) * 2 * SZ; fph[i] = fr() * TAU;
@@ -516,6 +597,7 @@
         function wrapAxis(v, cen, half) { var d = v - cen; return d > half ? v - 2 * half : d < -half ? v + 2 * half : v; }
         var wnd = 0;
         call(ctx, 'addAnimated', function (t, dt) {
+          if (nat) nat.update(cam, t);
           dt = Math.min(dt || 0.016, 0.05); wnd = t; c.wind.value = t;
           var cx = cam ? cam.position.x : 0, cy = cam ? cam.position.y : 0, cz = cam ? cam.position.z : 0, j, p, wob;
           for (var gi = 0; gi < 2; gi++) {
@@ -541,6 +623,7 @@
         });
 
         return function () {
+          if (nat) { try { nat.dispose(); } catch (e) {} nat = null; }
           created.forEach(function (o) { try { if (o.geometry) o.geometry.dispose(); if (o.isPoints && o.material) o.material.dispose(); if (o.isInstancedMesh && o.material && o.material !== c.treeMat) o.material.dispose(); } catch (e) {} });
           if (cache) {
             ['propMap', 'propNormal', 'dot', 'soft'].forEach(function (n) { try { cache[n].dispose(); } catch (e) {} });

@@ -271,35 +271,51 @@
           if (rings[i + 1].r !== 0) B.tri('rock', a1, b1, b0, sh2, nrm);
         }
       }
-      // grass tufts / blades with wind sway
+      // real CC0 nature (Kenney Nature Kit) baked into this island's merged meshes: no extra draw calls, no per-frame JS
+      var placed = false;
+      if (window.NatureKit && window.NaturePacks && window.NaturePacks.kenney_nature) {
+        var KP = 'kenney_nature', SKP = { leafsGreen: 0x74d65e, leafsDark: 0x3fae68, grass: 0x95e86c, woodBark: 0x8a6650, woodBarkDark: 0x6e4f44, wood: 0x9a7255, dirt: 0x8a6a52, dirtDark: 0x6e5448, stone: 0xa89cb8, stoneDark: 0x877b9c, colorRed: 0xff7a8e, colorYellow: 0xffd36b, colorPurple: 0xb98cf0, colorTan: 0xf0c8a0, colorWhite: 0xfff4ec };
+        var put = function (ids, n, hLo, hHi, key, rad, sway, tilt) {
+          for (var q = 0; q < n; q++) {
+            var id = ids[Math.floor(rnd() * ids.length)], g = NatureKit.geometry(KP, id, SKP, 'sky'); if (!g) continue;
+            var pp = polar(rnd, S * rad), hh = S * (hLo + rnd() * (hHi - hLo)), sc = hh / Math.max(0.01, g.userData.h), m = mat4(pp[0], -hh * 0.03, pp[1], sc, sc, sc, (rnd() - 0.5) * (tilt || 0), rnd() * TAU, (rnd() - 0.5) * (tilt || 0));
+            var ix = g.index.array, P = g.attributes.position, Nn = g.attributes.normal, Co = g.attributes.color, nm = new T.Matrix3().getNormalMatrix(m), bk = B.bk(key), jt = 0.88 + rnd() * 0.24, k, vi;
+            for (k = 0; k < ix.length; k++) {
+              vi = ix[k]; var ly = P.getY(vi);
+              _v.set(P.getX(vi), ly, P.getZ(vi)).applyMatrix4(m); bk.pos.push(_v.x, _v.y, _v.z);
+              _n.set(Nn.getX(vi), Nn.getY(vi), Nn.getZ(vi)).applyMatrix3(nm).normalize(); bk.nor.push(_n.x, _n.y, _n.z);
+              bk.col.push(Co.getX(vi) * jt, Co.getY(vi) * jt, Co.getZ(vi) * jt);
+              var w = clamp(ly / g.userData.h, 0, 1); bk.uv.push(sway ? sway * hh * w * w : 0, 0);
+            }
+          }
+        };
+        var big = S > 420;
+        put(['tree_fat', 'tree_default', 'tree_oak'], 2 + Math.floor(rnd() * (big ? 3 : 2)), 0.2, 0.34, 'leaf', 0.7, 0.05, 0.08);
+        put(['plant_bush', 'plant_bushLarge', 'plant_bushLargeTriangle'], 3 + Math.floor(rnd() * 3), 0.07, 0.12, 'leaf', 0.82, 0.04, 0.1);
+        put(['plant_flatTall'], 3, 0.06, 0.1, 'grass', 0.85, 0.08, 0.1);
+        put(['flower_redA', 'flower_yellowA', 'flower_purpleA'], 5 + Math.floor(rnd() * 3), 0.04, 0.07, 'grass', 0.85, 0.12, 0.2);
+        put(['rock_smallA', 'rock_largeA', 'rock_tallA'], 2, 0.05, 0.1, 'rock', 0.85, 0, 0.3);
+        if (rnd() < 0.5) put(['mushroom_redGroup'], 1, 0.04, 0.07, 'grass', 0.7, 0, 0.1);
+        placed = true;
+      }
+      if (!placed) {
+      // fallback: simple grass tufts / trees
       var tuftC = [C(0x4fb85a), C(0x9ad85a), C(0x3a9c58)], hS = S * 0.04;
       for (i = 0; i < 16; i++) {
         var p = polar(rnd, S * 0.9), h = hS * (0.7 + rnd() * 0.8), c0 = tuftC[i % 3];
-        for (j = 0; j < 2; j++) {
-          B.add(gCone(3), 'grass', mat4(p[0] + (rnd() - 0.5) * h * 0.6, 0, p[1] + (rnd() - 0.5) * h * 0.6, h * 0.22, h, h * 0.22, (rnd() - 0.5) * 0.3, rnd() * 3, (rnd() - 0.5) * 0.3),
-            function (ly) { return [lerp(c0[0] * 0.55, c0[0] * 1.25, ly), lerp(c0[1] * 0.55, c0[1] * 1.2, ly), c0[2] * (0.6 + ly * 0.5)]; }, h * 0.28, 'y');
-        }
+        B.add(gCone(3), 'grass', mat4(p[0], 0, p[1], h * 0.22, h, h * 0.22, 0, rnd() * 3, 0), function (ly) { return [c0[0] * (0.55 + ly * 0.7), c0[1] * (0.55 + ly * 0.65), c0[2] * (0.6 + ly * 0.5)]; }, h * 0.28, 'y');
       }
-      // trees: pine + round, backlit leaves, wind sway
-      var nt = 3 + Math.floor(rnd() * 3), pink = rnd() < 0.3;
-      for (i = 0; i < nt; i++) {
-        var q = polar(rnd, S * 0.76), th = S * (0.14 + rnd() * 0.12), sw = th * 0.05;
-        B.add(gTrunk(), 'wood', mat4(q[0], 0, q[1], th * 0.07, th * 0.34, th * 0.07), C(0x6a4a3c), sw * 0.3, 'y');
-        if (rnd() < 0.5) {
-          for (var L = 0; L < 3; L++) {
-            var wr = th * (0.36 - L * 0.09), lc = mix(C(0x2c8a62), C(0x58c070), L / 2);
-            B.add(gCone(5), 'leaf', mat4(q[0], th * (0.16 + L * 0.22), q[1], wr, th * 0.5, wr, 0, rnd() * 3, 0), lc, sw * (1 + L * 0.4), 'y');
-          }
-        } else {
-          var fc = pink ? [C(0xf59ac0), C(0xffc0d6)] : [C(0x6acb5a), C(0xe6c050), C(0x59b86a)];
-          B.add(gIco(), 'leaf', mat4(q[0], th * 0.62, q[1], th * 0.36, th * 0.3, th * 0.36, rnd(), rnd() * 3, 0), fc[Math.floor(rnd() * fc.length)], sw * 2, 's');
-        }
+      for (i = 0; i < 3; i++) {
+        var q = polar(rnd, S * 0.76), th = S * (0.14 + rnd() * 0.12);
+        B.add(gTrunk(), 'wood', mat4(q[0], 0, q[1], th * 0.07, th * 0.34, th * 0.07), C(0x6a4a3c), 0, 'y');
+        B.add(gCone(5), 'leaf', mat4(q[0], th * 0.2, q[1], th * 0.3, th * 0.6, th * 0.3, 0, rnd() * 3, 0), C(0x3fa860), 0, 'y');
+      }
       }
       // leaf litter
       var litC = [C(0xe8a040), C(0xd8704a), C(0xf0c060)];
       for (i = 0; i < 8; i++) { var lp = polar(rnd, S * 0.85), ls = S * 0.012; B.add(gOcta(), 'glow', mat4(lp[0], ls * 0.12, lp[1], ls, ls * 0.12, ls * 0.6, 0, rnd() * 3, 0), shade(litC[i % 3], 0.8)); }
       // boulders
-      for (i = 0; i < 2; i++) { var bp = polar(rnd, S * 0.85), bs = S * (0.04 + rnd() * 0.04); B.add(gIco(), 'rock', mat4(bp[0], bs * 0.2, bp[1], bs, bs * 0.7, bs, rnd(), rnd() * 3, 0), C(0x9a8a90)); }
+      if (!placed) for (i = 0; i < 2; i++) { var bp = polar(rnd, S * 0.85), bs = S * (0.04 + rnd() * 0.04); B.add(gIco(), 'rock', mat4(bp[0], bs * 0.2, bp[1], bs, bs * 0.7, bs, rnd(), rnd() * 3, 0), C(0x9a8a90)); }
       // glowing crystals
       if (rnd() < 0.65) {
         var cc = [[0.9, 2.2, 3.0], [3.0, 1.2, 2.2], [3.0, 2.4, 0.9]][Math.floor(rnd() * 3)], cp = polar(rnd, S * 0.6), cn = 2 + Math.floor(rnd() * 3);

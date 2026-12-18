@@ -405,6 +405,28 @@
       for (var i = 0; i < glowSprites.length; i++) glowSprites[i].lookAt(ctx.camera.position);
     });
 
+    /* ---------- real CC0 rocks (Kenney Nature Kit, volcanic palette) via NatureKit: floating basalt debris, magma boulders, charred stumps ---------- */
+    var natS = null;
+    try {
+      if (window.NatureKit && window.NaturePacks && NaturePacks.solar_rocks) {
+        var SP = 'solar_rocks', SPATH = ctx.path || [];
+        var BAS = { stone: 0x1c1512, dirt: 0x2a1610, grass: 0x2a1610, woodBark: 0x1a1210, _defaultMat: 0x1c1512 };
+        var BAS2 = { stone: 0x302320, dirt: 0x3a1a0e, grass: 0x3a1a0e, woodBark: 0x241814, _defaultMat: 0x302320 };
+        var MAG = { stone: [2.6, 0.55, 0.06], dirt: [1.8, 0.35, 0.04], grass: [1.8, 0.35, 0.04], woodBark: [2.2, 0.5, 0.05], _defaultMat: [2.6, 0.55, 0.06] };
+        var CHAR = { stone: 0x14100e, dirt: 0x1a0f0a, grass: 0x1a0f0a, woodBark: 0x0e0a09, _defaultMat: 0x14100e };
+        var yHi = function (x, z, pt) { return pt.p[1] + Math.sin(x * .0013 + z * .0021) * 1200 - 300; };
+        var yLo = function (x, z, pt) { return pt.p[1] - 2600 + Math.sin(x * .0009 - z * .0016) * 900; };
+        natS = NatureKit.scatter(ctx, { path: SPATH, groundY: yLo, seed: 9091, chunks: 5, far: 16000, items: [
+          { pack: SP, palette: BAS, palKey: 'bas', ids: ['rock_tallA', 'rock_tallH', 'stone_tallB'], n: 110, h: [700, 2000], lat: [2600, 9000], bias: 1.3, spread: 700, y: yHi, tilt: .9, sway: 0, jitter: .35 },
+          { pack: SP, palette: BAS2, palKey: 'bas2', ids: ['rock_largeA', 'rock_largeC'], n: 150, h: [200, 700], lat: [2200, 8000], spread: 800, y: yHi, tilt: 1.2, sway: 0, jitter: .4 },
+          { pack: SP, palette: MAG, palKey: 'mag', ids: ['rock_largeE', 'rock_tallC'], n: 90, h: [250, 800], lat: [2200, 7500], spread: 900, y: yHi, tilt: 1.4, sway: 0, jitter: .25 },
+          { pack: SP, palette: CHAR, palKey: 'char', ids: ['stump_oldTall'], n: 40, h: [400, 1000], lat: [2400, 7000], spread: 900, y: yHi, tilt: .6, sway: 0, jitter: .3 },
+          { pack: SP, palette: BAS, palKey: 'bas', ids: ['rock_tallF', 'rock_tallJ'], n: 70, h: [2000, 5000], lat: [7000, 15000], spread: 1400, y: yLo, tilt: .25, sink: .15, sway: 0, jitter: .3 }
+        ] });
+      }
+    } catch (e) { natS = null; }
+    if (natS) call(ctx, 'addAnimated', function () { if (ctx.camera) natS.update(ctx.camera, uT.value); });
+
     /* ---------- low heat-haze bands near the horizon */
     var ft = fogTexture();
     if (ft) {
@@ -447,7 +469,7 @@
     particles(140, 7000, true);
 
     return function () {
-      if (undo) undo();
+      if (undo) undo(); if (natS) { try { natS.dispose(); } catch (e) {} natS = null; }
       for (var i = 0; i < disposables.length; i++) { try { disposables[i].dispose(); } catch (e) {} }
       disposables.length = 0;
     };
