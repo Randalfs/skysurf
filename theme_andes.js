@@ -100,25 +100,85 @@
     /* ---------- jungle floor ---------- */
     var gMat = keep(new T.ShaderMaterial({ vertexShader: GR_VS, fragmentShader: GR_FS, fog: false, uniforms: {
       uT: { value: 0 }, uSun: { value: new T.Vector3(.3, .8, .4) }, uFog: { value: new T.Color(.5, .62, .46) }, uFogR: { value: new T.Vector2(2600, 18000) } } }));
-    var gGeo = keep(new T.PlaneGeometry(50000, 50000, 1, 1)); gGeo.rotateX(-PI / 2);
-    var ground = new T.Mesh(gGeo, gMat); ground.frustumCulled = false; ground.renderOrder = -1; ctx.add(ground);
-    function pathYAt(x, z) { var best = 1e30, by = 0, k; for (k = 0; k < PL; k++) { var q = path[k].p, d = (q[0] - x) * (q[0] - x) + (q[2] - z) * (q[2] - z); if (d < best) { best = d; by = q[1]; } } return by; }
-    var gy = PL ? path[0].p[1] - DROP : -DROP, frame = 0;
+    /* static terrain: grid over the path bbox + padding, y = nearest path point - DROP, box-blurred; sloped skirt beyond the edge */
+    function buildTerrain() {
+      var N = 200, W = N + 1, PAD = 12000, CS = 2000, RMAX = 8, k, ix, iz, pass, s, c, ax, az, minX = 1e30, maxX = -1e30, minZ = 1e30, maxZ = -1e30, bucket = {}, q, key;
+      for (k = 0; k < PL; k++) { q = path[k].p; if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0]; if (q[2] < minZ) minZ = q[2]; if (q[2] > maxZ) maxZ = q[2]; }
+      if (!PL) { minX = maxX = minZ = maxZ = 0; }
+      function cxOf(x) { return Math.floor((x - minX) / CS); }
+      function czOf(z) { return Math.floor((z - minZ) / CS); }
+      var GW = cxOf(maxX) + 1, GH = czOf(maxZ) + 1;
+      for (k = 0; k < PL; k++) { q = path[k].p; key = czOf(q[2]) * GW + cxOf(q[0]); (bucket[key] = bucket[key] || []).push(k); }
+      function cellB(i, j) { return (i < 0 || j < 0 || i >= GW || j >= GH) ? null : bucket[j * GW + i]; }
+      function nearestY(x, z) {
+        var cx = cxOf(x), cz = czOf(z), best = 1e30, by = 0, found = false, r, dx, dz, st, b, j, d;
+        for (r = 0; r <= RMAX; r++) {
+          for (dx = -r; dx <= r; dx++) {
+            st = Math.abs(dx) === r ? 1 : 2 * r;
+            for (dz = -r; dz <= r; dz += st) {
+              b = cellB(cx + dx, cz + dz); if (!b) continue;
+              for (j = 0; j < b.length; j++) { q = path[b[j]].p; d = (q[0] - x) * (q[0] - x) + (q[2] - z) * (q[2] - z); if (d < best) { best = d; by = q[1]; found = true; } }
+            }
+          }
+          if (found && (r * CS) * (r * CS) >= best) return by;
+        }
+        if (found) return by;
+        for (j = 0; j < PL; j++) { q = path[j].p; d = (q[0] - x) * (q[0] - x) + (q[2] - z) * (q[2] - z); if (d < best) { best = d; by = q[1]; } }
+        return by;
+      }
+      var mnX = minX - PAD, mnZ = minZ - PAD, spX = (maxX - minX + 2 * PAD) / N, spZ = (maxZ - minZ + 2 * PAD) / N, H = new Float32Array(W * W), tmp, pos = [], ind = [], minH = 1e30;
+      for (iz = 0; iz < W; iz++) for (ix = 0; ix < W; ix++) H[iz * W + ix] = nearestY(mnX + ix * spX, mnZ + iz * spZ) - DROP;
+      for (pass = 0; pass < 3; pass++) {
+        tmp = new Float32Array(W * W);
+        for (iz = 0; iz < W; iz++) for (ix = 0; ix < W; ix++) {
+          s = 0; c = 0;
+          for (az = iz - 1; az <= iz + 1; az++) for (ax = ix - 1; ax <= ix + 1; ax++) { s += H[Math.min(N, Math.max(0, az)) * W + Math.min(N, Math.max(0, ax))]; c++; }
+          tmp[iz * W + ix] = s / c;
+        }
+        H = tmp;
+      }
+      for (iz = 0; iz < W; iz++) for (ix = 0; ix < W; ix++) { var hy = H[iz * W + ix]; if (hy < minH) minH = hy; pos.push(mnX + ix * spX, hy, mnZ + iz * spZ); }
+      function idxOf(x, z) { return z * W + x; }
+      /* perimeter loop of the grid, then the outer skirt ring pushed far out and slightly below the lowest terrain */
+      var perim = [], m, P, OB, cxw = mnX + N * spX * .5, czw = mnZ + N * spZ * .5, ox, oz;
+      for (ix = 0; ix < N; ix++) perim.push(idxOf(ix, 0));
+      for (iz = 0; iz < N; iz++) perim.push(idxOf(N, iz));
+      for (ix = N; ix > 0; ix--) perim.push(idxOf(ix, N));
+      for (iz = N; iz > 0; iz--) perim.push(idxOf(0, iz));
+      P = perim.length; OB = W * W;
+      for (m = 0; m < P; m++) { ox = cxw + (pos[perim[m] * 3] - cxw) * 6; oz = czw + (pos[perim[m] * 3 + 2] - czw) * 6; pos.push(ox, minH - 300, oz); }
+      /* triangles are wound so the normal points up (y+) */
+      function tri(a, b, c3) {
+        var yc = (pos[b * 3 + 2] - pos[a * 3 + 2]) * (pos[c3 * 3] - pos[a * 3]) - (pos[b * 3] - pos[a * 3]) * (pos[c3 * 3 + 2] - pos[a * 3 + 2]);
+        if (yc < 0) { var t = b; b = c3; c3 = t; }
+        ind.push(a, b, c3);
+      }
+      for (iz = 0; iz < N; iz++) for (ix = 0; ix < N; ix++) {
+        var A = idxOf(ix, iz), B = idxOf(ix, iz + 1), C = idxOf(ix + 1, iz), D = idxOf(ix + 1, iz + 1);
+        tri(A, B, C); tri(B, D, C);
+      }
+      for (m = 0; m < P; m++) { var m2 = (m + 1) % P, a = perim[m], b2 = perim[m2], oa = OB + m, ob = OB + m2; tri(a, b2, ob); tri(a, ob, oa); }
+      var tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); tg.setIndex(ind);
+      return keep(tg);
+    }
+    var ground = new T.Mesh(buildTerrain(), gMat); ground.frustumCulled = false; ground.renderOrder = -1; ctx.add(ground);
+    var frame = 0;
 
     /* ---------- canopy leaf clumps + tree trunks (instanced) along the valley floor ---------- */
     function floorPos(idx, latMin, latMax) {
       var pt = path[Math.min(PL - 1, idx)], side = rnd() < .5 ? -1 : 1, lat = (latMin + rnd() * (latMax - latMin)) * side;
       return [pt.p[0] + pt.r[0] * lat, pt.p[1] - DROP, pt.p[2] + pt.r[2] * lat, pt];
     }
-    var NC = 760, canG = keep(window.JungleKit ? window.JungleKit.leafClump(56, prng(31)) : new T.IcosahedronGeometry(1, 1)), canM = keep(new T.MeshLambertMaterial(window.JungleKit ? { vertexColors: true } : { flatShading: true })), cans = new T.InstancedMesh(canG, canM, NC), dm = new T.Object3D(), col = new T.Color();
+    var NC = 760, canG = keep(window.JungleKit && JungleKit.canopy ? JungleKit.canopy(prng(31)) : window.JungleKit ? window.JungleKit.leafClump(56, prng(31)) : new T.IcosahedronGeometry(1, 1)), canM = keep(new T.MeshLambertMaterial(window.JungleKit ? { vertexColors: true } : { flatShading: true })), cans = new T.InstancedMesh(canG, canM, NC), dm = new T.Object3D(), col = new T.Color();
     var greens = [[.07, .22, .07], [.12, .32, .08], [.2, .42, .1], [.05, .17, .08], [.3, .5, .12], [.1, .28, .16]];
-    var NT = Math.floor(NC / 2), trG = keep(new T.CylinderGeometry(.55, 1, 1, 6)), trM = keep(new T.MeshLambertMaterial({ color: 0x4a3524, flatShading: true })), trs = new T.InstancedMesh(trG, trM, NT);
+    var JT = window.JungleKit && JungleKit.treeTrunk, NT = JT ? NC : Math.floor(NC / 2), trG = keep(JT ? JungleKit.treeTrunk(prng(57)) : new T.CylinderGeometry(.55, 1, 1, 6)), trM = keep(new T.MeshLambertMaterial(JT ? { vertexColors: true } : { color: 0x4a3524, flatShading: true })), trs = new T.InstancedMesh(trG, trM, NT);
     var ti = 0;
     for (i = 0; i < NC && PL > 4; i++) {
       var idx = Math.floor((i / NC) * PL + rnd() * 1.3), fp = floorPos(idx, 2400, 9000), th = 700 + rnd() * 1300, cs = 380 + rnd() * 560;
-      if (i % 2 === 0 && ti < NT) { dm.position.set(fp[0], fp[1] + th * .5, fp[2]); dm.scale.set(60 + rnd() * 70, th, 60 + rnd() * 70); dm.rotation.set(0, rnd() * 6, 0); dm.updateMatrix(); trs.setMatrixAt(ti++, dm.matrix); }
-      dm.position.set(fp[0], fp[1] + th + cs * .2, fp[2]); dm.scale.set(cs, cs * (.5 + rnd() * .3), cs); dm.rotation.set(rnd(), rnd() * 6, rnd() * .3); dm.updateMatrix();
-      cans.setMatrixAt(i, dm.matrix); var gc = greens[Math.floor(rnd() * greens.length)]; col.setRGB(gc[0] * (.8 + rnd() * .5), gc[1] * (.8 + rnd() * .5), gc[2] * (.8 + rnd() * .5)); cans.setColorAt(i, col);
+      if (JT) { var tw = (60 + rnd() * 70) / .06; dm.position.set(fp[0], fp[1] - 40, fp[2]); dm.scale.set(tw, th + cs * .25, tw); dm.rotation.set(0, rnd() * 6, 0); dm.updateMatrix(); trs.setMatrixAt(ti++, dm.matrix); }
+      else if (i % 2 === 0 && ti < NT) { dm.position.set(fp[0], fp[1] + th * .5, fp[2]); dm.scale.set(60 + rnd() * 70, th, 60 + rnd() * 70); dm.rotation.set(0, rnd() * 6, 0); dm.updateMatrix(); trs.setMatrixAt(ti++, dm.matrix); }
+      dm.position.set(fp[0], fp[1] + th + cs * .2, fp[2]); if (JT) { dm.scale.set(cs * 1.35, cs * (.8 + rnd() * .3), cs * 1.35); dm.rotation.set(rnd() * .15, rnd() * 6, rnd() * .15); } else { dm.scale.set(cs, cs * (.5 + rnd() * .3), cs); dm.rotation.set(rnd(), rnd() * 6, rnd() * .3); } dm.updateMatrix();
+      cans.setMatrixAt(i, dm.matrix); var gc = greens[Math.floor(rnd() * greens.length)]; col.setRGB(gc[0] * (.8 + rnd() * .5), gc[1] * (.8 + rnd() * .5), gc[2] * (.8 + rnd() * .5)); if (JT) col.setRGB(.7 + col.r, .7 + col.g, .7 + col.b * .5); cans.setColorAt(i, col);
     }
     for (; ti < NT; ti++) { dm.position.set(0, -1e5, 0); dm.scale.set(1, 1, 1); dm.updateMatrix(); trs.setMatrixAt(ti, dm.matrix); }
     cans.instanceMatrix.needsUpdate = true; if (cans.instanceColor) cans.instanceColor.needsUpdate = true; trs.instanceMatrix.needsUpdate = true; cans.frustumCulled = false; trs.frustumCulled = false; ctx.add(cans); ctx.add(trs);
@@ -198,13 +258,13 @@
         o.userData.__fs = o.scale.clone(); o.userData.__b = -1; o.scale.multiplyScalar(.001); grow.push(o);
     }; }
 
+    var bd = null;
+    if (window.JungleBackdrop && PL) { var mnY = 1e9, sx = 0, sz = 0; for (i = 0; i < PL; i++) { mnY = Math.min(mnY, path[i].p[1]); sx += path[i].p[0]; sz += path[i].p[2]; }
+      bd = JungleBackdrop.build({ center: new T.Vector3(sx / PL, 0, sz / PL), radius: 22000, baseY: mnY - DROP - 200, seed: 7, fogColor: (ctx.fog && ctx.fog.color) ? ctx.fog.color.clone() : new T.Color(.5, .62, .46) }); ctx.add(bd.group); }
     ctx.addAnimated(function (t, dt) {
-      if (!alive) return; frame++;
+      if (!alive) return; frame++; if (bd) bd.update(cam.position, t);
       if (pqi < pq.length) { var t0 = performance.now(); while (pqi < pq.length && performance.now() - t0 < 3) pq[pqi++](); }
       for (var gi = grow.length - 1; gi >= 0; gi--) { var go = grow[gi]; if (go.userData.__b < 0) go.userData.__b = t; var gk = Math.min(1, (t - go.userData.__b) / .7), ge = 1 - Math.pow(1 - gk, 3); go.scale.copy(go.userData.__fs).multiplyScalar(.001 + .999 * ge); if (gk >= 1) grow.splice(gi, 1); }
-      var cx = cam.position.x, cz = cam.position.z;
-      if (frame % 8 === 1 && PL) { var ty = pathYAt(cx, cz) - DROP; gy += (ty - gy) * .5; }
-      ground.position.set(cx, gy, cz);
       gMat.uniforms.uT.value = t; leafM.uniforms.uT.value = t; moteM.uniforms.uT.value = t; rMat.uniforms.uT.value = t;
       leafM.uniforms.uCam.value.copy(cam.position); moteM.uniforms.uCam.value.copy(cam.position);
       if (ctx.fog && ctx.fog.color) gMat.uniforms.uFog.value.copy(ctx.fog.color);
@@ -213,7 +273,7 @@
 
     if (window.AndesAudio) window.AndesAudio.start();
     return function () {
-      alive = false; if (window.AndesAudio) window.AndesAudio.stop();
+      alive = false; if (window.AndesAudio) window.AndesAudio.stop(); if (bd) bd.dispose();
       made.forEach(function (g) { try { g.dispose(); } catch (e) {} });
       props.forEach(function (o) { o.traverse(function (m) { if (m.geometry && m.geometry !== islGeo) m.geometry.dispose(); }); });
     };
