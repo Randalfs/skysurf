@@ -296,6 +296,7 @@
     'uniform float uRedAmt;',
     'uniform float uHairAmt;',
     'uniform float uSSS;',
+    'uniform float uDetail;',
     'uniform float uPalmDesat;',
     'uniform float uGloveOn;',
     'uniform vec3 uGloveTint;',
@@ -305,7 +306,7 @@
 
   // Replaces #include <color_fragment>. diffuseColor already holds map * material.color.
   var FRAG_COLOR = [
-    'float h2_lum = dot(diffuseColor.rgb, vec3(0.3333));',
+    'float h2_lum = mix(0.9, dot(diffuseColor.rgb, vec3(0.3333)), uDetail);',
     'float h2_dor = vColor.g;',
     'float h2_red = vColor.r;',
     'float h2_glv = vColor.b * uGloveOn;',
@@ -337,7 +338,7 @@
     bare_light: { name: 'Bare - light', set: 'skin', tone: '#eab08c', nail: '#f6d6cf',
                   rough: 0.5, glove: false, hair: 0.1, sleeve: '#2b3138', nscale: 0.3, sss: 1 },
     shirt_cuff: { name: 'Bare - shirt sleeve', set: 'skin', tone: '#eab08c', nail: '#f6d6cf',
-                  rough: 0.5, glove: false, hair: 0.1, sleeve: '#cfdbe8', nscale: 0.3, sss: 1 },
+                  rough: 0.5, glove: false, hair: 0.1, sleeve: '#8fb2de', stripes: true, nscale: 0.3, sss: 1 },
     bare_tan:   { name: 'Bare - tan', set: 'skin', tone: '#c98e62', nail: '#e6ae9c',
                   rough: 0.5, glove: false, hair: 0.12, sleeve: '#2b3138', nscale: 0.3, sss: 1 },
     bare_dark:  { name: 'Bare - dark', set: 'skin', tone: '#6e4329', nail: '#8d5a4e',
@@ -363,6 +364,20 @@
   var ORDER = ['bare_light', 'shirt_cuff', 'bare_tan', 'bare_dark', 'tactical_black', 'leather_brown',
                'sport_neon', 'camo_sleeve', 'arctic_white', 'hazard_orange'];
 
+  /* light dress-shirt pinstripe: pale base, thin white and blue lines running along the sleeve, faint weave */
+  function stripeTex(hex) {
+    var k = 'stripe_' + hex; if (texCache[k]) return texCache[k];
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; var g = cv.getContext('2d');
+    g.fillStyle = hex; g.fillRect(0, 0, 256, 64);
+    for (var x = 0; x < 256; x += 32) {
+      g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(x, 0, 5, 64);
+      g.fillStyle = 'rgba(60,95,150,0.4)'; g.fillRect(x + 16, 0, 2, 64);
+    }
+    for (var y = 0; y < 64; y += 2) { g.fillStyle = 'rgba(0,0,0,0.035)'; g.fillRect(0, y, 256, 1); }
+    var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 6);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; texCache[k] = t; return t;
+  }
+
   function makeSkin(id) {
     var d = DEFS[id];
     var T = THREE;
@@ -378,7 +393,8 @@
       uGloveTint: { value: new T.Color(d.tint || '#ffffff') },
       uGloveDark: { value: new T.Color(d.dark || '#000000') },
       uKnuckleRough: { value: d.knuckleRough || 1 },
-      uSSS: { value: d.sss || 0 }
+      uSSS: { value: d.sss || 0 },
+      uDetail: { value: 1 }
     };
 
     var skin = new T.MeshPhysicalMaterial({
@@ -397,7 +413,7 @@
       clearcoat: d.cc || 0,
       clearcoatRoughness: d.ccr || 0.4
     });
-    skin.customProgramCacheKey = function () { return 'hand2_skin_v2'; };
+    skin.customProgramCacheKey = function () { return 'hand2_skin_v3'; };
     skin.onBeforeCompile = function (shader) {
       Object.assign(shader.uniforms, U);
       shader.fragmentShader = shader.fragmentShader
@@ -411,6 +427,7 @@
           '  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 0.32, 0.22) * rim * 0.55 * uSSS; }');
     };
 
+    skin.userData.h2U = U;
     var nail = new T.MeshPhysicalMaterial({
       name: 'hand2_nail_' + id,
       color: d.glove ? d.tint : d.nail,
@@ -436,6 +453,11 @@
         sheen: 0.2,
         sheenRoughness: 0.8,
         sheenColor: new T.Color('#6f7a58')
+      });
+    } else if (d.stripes) {
+      sleeve = new T.MeshPhysicalMaterial({
+        name: 'hand2_sleeve_' + id, map: stripeTex(d.sleeve), roughness: 0.82, color: 0xffffff,
+        sheen: 0.5, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff')
       });
     } else {
       var fab = buildSet('fabric');

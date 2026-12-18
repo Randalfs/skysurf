@@ -4,7 +4,7 @@
    Hand frame (same as hand2): wrist at the origin, +Y toward the fingers, +X toward the thumb, +Z palm normal. */
 (function () {
   var T = window.THREE, D = window.Hand3Data; if (!T || !D) return;
-  var CFG = window.Hand3Cfg = window.Hand3Cfg || { len: 0.62, nailLift: 0.006, sleevePush: 0.02, sleeveFrom: -0.30 };
+  var CFG = window.Hand3Cfg = window.Hand3Cfg || { len: 0.62, nailLift: 0.008, sleevePush: 0.02, sleeveFrom: -0.30 };
   var cache = null;
   function decode() {
     if (cache) return cache;
@@ -47,6 +47,19 @@
     cache = { V: V, pos: pos, nor: nor, uv: uv, col: col, si: si, sw: sw, idx: idx, nail: nailA, arm: forearm, rest: rest, tails: tails, bones: B, byName: byName };
     return cache;
   }
+  /* hand2's skin textures were painted for hand2's UVs: on this mesh keep only their fine pores, soften the crease
+     redness, and make the nails paler and glossier, so the hand reads smooth and clean like a studio render */
+  function tuneMats(m) {
+    var U = m.skin && m.skin.userData && m.skin.userData.h2U;
+    if (U && !m.skin.userData.h3) {
+      m.skin.userData.h3 = 1; U.uDetail.value = U.uGloveOn.value > 0 ? 0.8 : 0.18; U.uRedAmt.value *= 0.55; U.uHairAmt.value *= 0.3;
+      if (m.skin.normalScale) m.skin.normalScale.multiplyScalar(0.45);
+      m.skin.roughness = Math.min(m.skin.roughness, 0.46); m.skin.sheen = Math.max(m.skin.sheen || 0, 0.45);
+    }
+    if (m.nail && m.nail.emissiveIntensity > 0 && !m.nail.userData.h3) {
+      m.nail.userData.h3 = 1; if (U) m.nail.color.copy(U.uBare.value).lerp(new THREE.Color('#fbe4df'), 0.65); m.nail.emissive.copy(m.nail.color); m.nail.roughness = 0.2; m.nail.emissiveIntensity = 0.08; m.nail.sheen = 0.15;
+    }
+  }
   function subGeo(c, keepTri, push) { /* extract triangles into an inflated skinned sub-mesh (nails, sleeve) */
     var map = new Int32Array(c.V).fill(-1), P = [], N = [], U = [], SI = [], SW = [], I = [], k, j, t;
     for (t = 0; t < c.idx.length; t += 3) {
@@ -84,6 +97,7 @@
     g.setAttribute('color', new T.BufferAttribute(c.col, 3));
     var swf = new Float32Array(c.sw.length); for (var i = 0; i < swf.length; i++) swf[i] = c.sw[i] / 255;
     g.setAttribute('skinIndex', new T.Uint16BufferAttribute(c.si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(swf, 4)); g.setIndex(new T.BufferAttribute(c.idx, 1));
+    tuneMats(mats);
     var defSkin = new T.MeshStandardMaterial({ color: 0xe0a888, roughness: .55, vertexColors: false });
     var mesh = new T.SkinnedMesh(g, mats.skin || defSkin); mesh.name = 'hand3_skin'; mesh.frustumCulled = false;
     root.add(mesh); mesh.bind(skeleton, new T.Matrix4());
@@ -151,7 +165,7 @@
     function dispose() { g.dispose(); nailG.dispose(); if (sleeve) sleeve.geometry.dispose(); }
     /* seat(pose, zc): tighten the finger curl, then move/rotate the wrist so the hole the curled fingers make lies on the
        knife handle axis (+Z through x=y=0), centred at z = zc. Mutates pose.wrist. Works in the root's parent space. */
-    var FIT = window.Hand3Fit = window.Hand3Fit || { curl: [0.25, 0.2, 0.1] };
+    var FIT = window.Hand3Fit = window.Hand3Fit || { curl: [0.32, 0.34, 0.24] };
     function seat(p, zc) {
       ['index', 'middle', 'ring', 'pinky'].forEach(function (f) { if (p[f] && p[f].curl && !p[f].__h3) { p[f].curl = p[f].curl.map(function (cv, j) { return cv + FIT.curl[j]; }); p[f].__h3 = 1; } });
       p.wrist = p.wrist || { pos: [0, 0, 0], rot: [0, 0, 0] }; applyPose(p);
