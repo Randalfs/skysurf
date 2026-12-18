@@ -454,9 +454,38 @@
         { pack: 'kenney_nature', palette: SP, palKey: 'synth', y: palY, ids: ['tree_palmShort', 'tree_palm'], n: 90, h: [1400, 2200], lat: [2600, 6000], spread: 500, sway: 0.015, jitter: 0.3 }
       ] });
     }
-    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); });
+    // real CC0 City Kit skyscrapers (nature/pack_synth.js, Kenney City Kit Commercial) recoloured to outrun violet/magenta/cyan.
+    // Slender composed towers, placed by NatureKit at lat >= 3600 so the tall ones stay off the track.
+    var nat2 = null;
+    if (window.NatureKit && window.NaturePacks && NaturePacks.synth) {
+      var synthY = function (x, z, pt) { return pt.p[1] - 2200; };
+      nat2 = NatureKit.scatter(ctx, { path: ctx.path, seed: 1313, chunks: 6, far: 20000, items: [
+        { pack: 'synth', ids: ['synth_tower_a', 'synth_tower_b', 'synth_tower_d', 'synth_tower_e'], n: 70, y: synthY, h: [1800, 4300], lat: [3600, 9000], bias: 1.5, spread: 600, sway: 0 }
+      ] });
+      // three huge retro sports cars as landmarks, each on a floating neon pad (built once, static, no per-frame work)
+      var carTex = new T.TextureLoader().load((window.NATURE_BASE || 'nature/') + 'tex/synth_car.jpg');
+      carTex.colorSpace = T.SRGBColorSpace; carTex.flipY = false; carTex.anisotropy = 4; keep(carTex);
+      var carMat = keep(new T.MeshLambertMaterial({ map: carTex, side: T.DoubleSide }));
+      var padG = keep(new T.CylinderGeometry(1, 1, 1, 8, 1)), ringG = keep(new T.TorusGeometry(1, 0.03, 6, 48));
+      var padMat = keep(new T.MeshStandardMaterial({ color: 0x1a0630, emissive: 0xff2fb0, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.8 }));
+      var ringMat = keep(new T.MeshBasicMaterial({ color: new T.Color(0.3, 2.2, 2.6), toneMapped: false, fog: false }));
+      var carSpots = [[0.2, 1], [0.5, -1], [0.8, 1]], carNames = ['synth_car_race', 'synth_car_sedan', 'synth_car_race'];
+      carSpots.forEach(function (sp, c) {
+        var gc = NatureKit.geometry('synth', carNames[c]);
+        if (!gc) return;
+        var idx = Math.floor(sp[0] * (ctx.path.length - 1)), side = sp[1], R = 1300, L = 1800;
+        var pp = pAt(ctx, idx, side * 4300, 320), grp = new T.Group();
+        var pad = new T.Mesh(padG, padMat); pad.scale.set(R, 60, R); grp.add(pad);
+        var ring = new T.Mesh(ringG, ringMat); ring.scale.setScalar(R); ring.rotation.x = Math.PI / 2; ring.position.y = 30; grp.add(ring);
+        var car = new T.Mesh(gc, carMat); car.scale.setScalar(L / Math.max(1, gc.userData.w)); car.position.y = 30;
+        var f = ctx.path[idx].f; car.rotation.y = Math.atan2(f[0], f[2]); grp.add(car);
+        grp.position.set(pp[0], pp[1], pp[2]); addMesh(ctx, grp);
+      });
+    }
 
-    // neon skyline blocks: dark violet towers with a lit pink/cyan window grid, one shared material (static, batched)
+    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); if (nat2) nat2.update(ctx.camera, t); });
+
+    // neon skyline blocks: a few far dark violet towers with a lit pink/cyan window grid (emissive look kept as backdrop)
     (function () {
       var wc = cv(64, 128); if (!wc) return;
       var wg = wc.g, wr = prng(606), x, y;
@@ -469,9 +498,9 @@
       var wt = keep(tex(wc));
       var bm = keep(new T.MeshStandardMaterial({ color: 0x1e0838, roughness: 0.5, metalness: 0.3, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 1.4 }));
       var bg = keep(new T.BoxGeometry(1, 1, 1)), br = prng(707), k2;
-      for (k2 = 0; k2 < 40 && ctx.path && ctx.path.length > 4; k2++) {
+      for (k2 = 0; k2 < 8 && ctx.path && ctx.path.length > 4; k2++) {
         var side = k2 % 2 ? 1 : -1, idx = Math.floor(br() * ctx.path.length), bw = 380 + br() * 420, bh = 2200 + br() * 3600, bd = 380 + br() * 380;
-        var bp = pAt(ctx, idx, side * (5200 + br() * 3500), -2200 + bh / 2);
+        var bp = pAt(ctx, idx, side * (9000 + br() * 3000), -2200 + bh / 2);
         var bmesh = new T.Mesh(bg, bm); bmesh.scale.set(bw, bh, bd); bmesh.position.set(bp[0], bp[1], bp[2]); bmesh.rotation.y = br() * 0.4 - 0.2;
         addMesh(ctx, bmesh);
       }
@@ -480,6 +509,7 @@
     return function () {
       if (undo) undo();
       if (nat) nat.dispose();
+      if (nat2) nat2.dispose();
       for (var i = 0; i < disposables.length; i++) { try { disposables[i].dispose(); } catch (e) {} }
       disposables.length = 0;
     };

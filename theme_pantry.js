@@ -513,7 +513,22 @@
         { pack: 'pantry', ids: ['sardine'], n: 16, h: [300, 450], lat: [2800, 5000], tint: PT, y: floorY, tilt: .2, sway: 0 }
       ] });
     }
-    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); });
+    // ---- giant CC0 Food Kit (Kenney, nature/pack_food.js): stacked donuts, burger tower, birthday cake,
+    // fruit pile, bottle cluster and a sundae. Separate scatter call (own seed) so the pantry layout above is unchanged.
+    // Big stacks stay at lat >= 3500; the small fruit pile may come closer (>= 2600).
+    var NF = window.NatureKit && window.NaturePacks && NaturePacks.food, natF = null;
+    if (NF) {
+      var FT = 0xffe2b8, floorY = function (x, z, pt) { return pt.p[1] - 420; };
+      natF = NatureKit.scatter(ctx, { path: ctx.path, seed: 2024, chunks: 6, far: 19000, items: [
+        { pack: 'food', ids: ['food_donuts'], n: 30, h: [1100, 1500], lat: [3500, 6500], bias: 1.2, tint: FT, y: floorY, tilt: .05, sway: 0 },
+        { pack: 'food', ids: ['food_burger'], n: 24, h: [800, 1100], lat: [3500, 6000], bias: 1.2, tint: FT, y: floorY, tilt: .05, sway: 0 },
+        { pack: 'food', ids: ['food_cake'], n: 16, h: [600, 800], lat: [3500, 5600], tint: FT, y: floorY, tilt: .05, sway: 0 },
+        { pack: 'food', ids: ['food_bottles'], n: 36, h: [900, 1300], lat: [3500, 6200], bias: 1.2, tint: FT, y: floorY, tilt: .08, sway: 0 },
+        { pack: 'food', ids: ['food_fruit'], n: 36, h: [380, 560], lat: [2600, 4800], tint: FT, y: floorY, tilt: .15, sway: 0 },
+        { pack: 'food', ids: ['food_sundae'], n: 16, h: [900, 1200], lat: [3500, 5500], tint: FT, y: floorY, tilt: .08, sway: 0 }
+      ] });
+    }
+    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); if (natF) natF.update(ctx.camera, t); });
 
     // crumbs + sugar-ish chunks as one instanced mesh
     (function () {
@@ -563,6 +578,7 @@
     return function () {
       if (undo) undo();
       if (nat) nat.dispose();
+      if (natF) natF.dispose();
       for (var i = 0; i < disposables.length; i++) { try { disposables[i].dispose(); } catch (e) {} }
       disposables.length = 0;
     };

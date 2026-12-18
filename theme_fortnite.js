@@ -133,14 +133,18 @@
         var FP = { leafsGreen: 0x2fd35a, leafsDark: 0x1fb85a, grass: 0x6af07a, woodBark: 0x9a5a2e, woodBarkDark: 0x7a4422, wood: 0xb06a34, dirt: 0x9a5a2e, dirtDark: 0x7a4422, stone: 0xc4cbe8, stoneDark: 0x9aa4d8, colorRed: 0xff3d6a, colorYellow: 0xffe14a, colorPurple: 0xb060ff, colorTan: 0xffc080, colorWhite: 0xffffff };
         var fyR = 12345, FY = function (x, z, pt) { fyR = (fyR * 1664525 + 1013904223) >>> 0; return pt.p[1] - 1400 + (fyR / 4294967296) * 1600; }, KP = 'kenney_nature';
         var IP = window.NaturePacks.isles ? 'isles' : null;
-        nat = NatureKit.scatter(ctx, { path: path, groundY: function () { return 0; }, seed: 777, chunks: 6, far: 16000, items: IP ? [
+        var tyR = 4242, TY = function (x, z, pt) { tyR = (tyR * 1664525 + 1013904223) >>> 0; return pt.p[1] - 900 + (tyR / 4294967296) * 1500; };
+        var items = IP ? [
           /* every tree sits on its own little grassy sky island (composed offline from Kenney parts) */
           { pack: IP, palette: FP, palKey: 'fn', ids: ['isle_tree', 'isle_palm', 'isle_oak', 'isle_tall'], n: 170, h: [1900, 3600], lat: [2000, 7000], y: FY, sway: .002, jitter: .25 },
           { pack: IP, palette: FP, palKey: 'fn', ids: ['isle_bush'], n: 90, h: [700, 1200], lat: [1600, 6000], y: FY, sway: .004, jitter: .25 }
         ] : [
           { pack: KP, palette: FP, palKey: 'fn', ids: ['tree_fat', 'tree_oak', 'tree_default'], n: 190, h: [1500, 3200], lat: [1800, 6500], y: FY, sway: .008, jitter: .3 },
           { pack: KP, palette: FP, palKey: 'fn', ids: ['tree_palmTall', 'tree_palmBend'], n: 90, h: [1500, 2800], lat: [1800, 6500], y: FY, sway: .012, jitter: .3 }
-        ] });
+        ];
+        /* textured CC0 Kenney Fantasy Town islands: cottages, windmill, fountain, stalls on a grassy-plaza base, far off the track */
+        if (window.NaturePacks && NaturePacks.town) items.push({ pack: 'town', ids: ['town_village', 'town_mill', 'town_fountain', 'town_market'], n: 40, h: [3000, 4000], lat: [3500, 7000], y: TY, sway: 0, jitter: 0 });
+        nat = NatureKit.scatter(ctx, { path: path, groundY: function () { return 0; }, seed: 777, chunks: 6, far: 16000, items: items });
       } else for (i = 0; i < 44 && path.length > 2; i++) {
         var pt = path[Math.floor(rnd() * (path.length - 1))]; side = (i % 2) ? 1 : -1;
         var off = side * (2000 + rnd() * 2600), x = pt.p[0] + pt.r[0] * off + pt.f[0] * (rnd() - 0.5) * 300, z = pt.p[2] + pt.r[2] * off + pt.f[2] * (rnd() - 0.5) * 300, y0 = pt.p[1] + 300 + rnd() * 1500;

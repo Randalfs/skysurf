@@ -329,18 +329,28 @@
       if (rm && emTex) rm.emissiveIntensity = rimBase + Math.sin(t * 1.4) * 0.35;
     });
 
-    /* ---- outside the arena: CC0 Kenney Nature Kit (packed as arena_kenney) trees, stone pillars and signs on a dark floor ---- */
-    var NAT = window.NatureKit && window.NaturePacks && NaturePacks.arena_kenney, nat = null, minY = 1e9, gY, gnd;
+    /* ---- outside the arena: CC0 Kenney Nature Kit stone pillars and signs (pack arena_kenney) plus CC0 Kenney Racing Kit
+       (pack arena2): giant orange/blue toy cars on floating pads, cones, grandstands, flags, light towers, banners ---- */
+    var NAT = window.NatureKit && window.NaturePacks && (NaturePacks.arena_kenney || NaturePacks.arena2), nat = null, minY = 1e9, gY, gnd;
     for (var pi = 0; pi < N; pi++) minY = Math.min(minY, ctx.path[pi].p[1]);
     gY = minY - 1800;
     gnd = new T.Mesh(dis(new T.CircleGeometry(30000, 48)), dis(new T.MeshStandardMaterial({ color: 0x0a0f2c, roughness: 0.6, metalness: 0.3 })));
     gnd.rotation.x = -PI / 2; gnd.position.y = gY; addMesh(ctx, gnd);
     if (NAT) {
       var AP = { leafsGreen: 0x33d6ff, leafsDark: 0x1d6fd1, woodBark: 0xff8a2a, woodBarkDark: 0xc85a14, wood: 0xffb347, woodDark: 0x8a3a10, stone: 0x5b6399, _defaultMat: 0xe9eefc };
+      /* arena2 palette: bright team colours (orange / blue cars and pads), light greys so they read at night */
+      var AP2 = { bodyO: 0xff7a00, padO: 0xff8a1a, bodyB: 0x1e90ff, padB: 0x2a7dff, pylon: 0xff6a00, red: 0xff6a1a, grey: 0xdfe6ff, road: 0x2b3f8a, _defaultMat: 0xffffff };
+      /* floating pads hover well above the dark floor, deterministic height (no Math.random) */
+      var floatY = function (x, z) { return gY + 900 + 1100 * (0.5 + 0.5 * Math.sin(x * 0.0013 + z * 0.0007)); };
       nat = NatureKit.scatter(ctx, { path: ctx.path, groundY: function () { return gY; }, seed: 777, chunks: 6, far: 16000, items: [
-        { pack: 'arena_kenney', palette: AP, palKey: 'arena', ids: ['tree_pineRoundA', 'tree_oak', 'tree_fat'], n: 260, h: [1600, 3000], lat: [3500, 11000], bias: 1.2, sway: .01, jitter: .25 },
         { pack: 'arena_kenney', palette: AP, palKey: 'arena', ids: ['stone_tallA', 'stone_tallB'], n: 150, h: [1500, 2600], lat: [4500, 12000], bias: 1.2, sway: 0, jitter: .2 },
-        { pack: 'arena_kenney', palette: AP, palKey: 'arena', ids: ['sign'], n: 80, h: [420, 640], lat: [1500, 4000], sway: 0 }
+        { pack: 'arena_kenney', palette: AP, palKey: 'arena', ids: ['sign'], n: 80, h: [420, 640], lat: [1500, 4000], sway: 0 },
+        { pack: 'arena2', palette: AP2, palKey: 'arena2', ids: ['car_orange', 'car_blue'], n: 16, h: [1150, 1350], lat: [3600, 9000], bias: 1.1, tilt: .18, sway: 0, y: floatY },
+        { pack: 'arena2', palette: AP2, palKey: 'arena2', ids: ['pylon'], n: 260, h: [360, 520], lat: [3500, 7000], sway: 0 },
+        { pack: 'arena2', palette: AP2, palKey: 'arena2', ids: ['grandStandAwning'], n: 14, h: [1300, 1600], lat: [4500, 9000], sway: 0 },
+        { pack: 'arena2', palette: AP2, palKey: 'arena2', ids: ['flagCheckers'], n: 60, h: [1100, 1500], lat: [3500, 7000], sway: 0 },
+        { pack: 'arena2', palette: AP2, palKey: 'arena2', ids: ['lightPostModern'], n: 50, h: [2000, 2800], lat: [3500, 9000], sway: 0 },
+        { pack: 'arena2', palette: AP2, palKey: 'arena2', ids: ['bannerTowerRed'], n: 30, h: [1800, 2400], lat: [3600, 9000], sway: 0 }
       ] });
     }
     call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); });

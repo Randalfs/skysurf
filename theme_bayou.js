@@ -168,41 +168,68 @@
       ] });
     }
 
-    /* ----- hero pieces: a few pirate ships (primitive hulls, sails, masts) and wrecks in the distance, plus pier docks with lanterns ----- */
-    var hullM = keep(new T.MeshLambertMaterial({ color: 0x2b2019 })), trimM = keep(new T.MeshLambertMaterial({ color: 0x1a1410 })), sailM = keep(new T.MeshLambertMaterial({ color: 0x9fb0b8, side: T.DoubleSide })), dkM = keep(new T.MeshLambertMaterial({ color: 0x3b3026 })), lampM = keep(new T.MeshBasicMaterial({ color: new T.Color(2.4, 1.3, .45), fog: false }));
-    var gHull = keep(new T.BoxGeometry(300, 160, 1000)), gCastle = keep(new T.BoxGeometry(260, 120, 200)), gMast = keep(new T.CylinderGeometry(12, 16, 900, 5)), gYard = keep(new T.BoxGeometry(520, 14, 14)), gSail = keep(new T.PlaneGeometry(480, 560));
-    var gPost = keep(new T.BoxGeometry(36, 200, 36)), gDeck = keep(new T.BoxGeometry(240, 24, 1400)), gLamp = keep(new T.IcosahedronGeometry(14, 0));
-    function mk(g, m, x, y, z, parent) { var o = new T.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; }
-    function buildShip(yaw, tilt, sc) {
-      var g = new T.Group();
-      mk(gHull, hullM, 0, 80, 0, g); mk(gCastle, trimM, 0, 240, -400, g);
-      mk(gMast, trimM, 0, 610, -150, g); mk(gMast, trimM, 0, 580, 250, g);
-      mk(gYard, trimM, 0, 920, -150, g); mk(gYard, trimM, 0, 860, 250, g);
-      mk(gSail, sailM, 0, 680, -150, g); mk(gSail, sailM, 0, 640, 250, g);
-      g.rotation.y = yaw; g.rotation.z = tilt; g.scale.setScalar(sc);
-      return g;
+    /* ----- hero pieces: real CC0 Pirate Kit ships (two half-sunk wrecks), pier docks with lanterns, and a spooky swamp graveyard
+       on small mangrove islets set back from the course (Graveyard Kit). Single-use static meshes, merged by batcher.js ----- */
+    var B2 = !!(window.NatureKit && window.NaturePacks && NaturePacks.bayou2), B2BASE = (window.NATURE_BASE || 'nature/'), b2Tex = {}, b2Mats = {};
+    var LG = [], LGph = [], lgr = prng(0x1A7), graveLampM = null, pirateMat = null, graveMat = null, hr = prng(0x5417);
+    var k, j, idx, pt, nx, tx, tz, side, lat, yaw, px, pz, cx, cz, cy, a, r, ca, sa;
+    function b2Mat(tex, tint) {
+      var key = tex + ':' + tint; if (b2Mats[key]) return b2Mats[key];
+      if (!b2Tex[tex]) { var t = b2Tex[tex] = new T.TextureLoader().load(B2BASE + 'tex/' + tex + '.jpg'); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; keep(t); }
+      return (b2Mats[key] = keep(new T.MeshLambertMaterial({ map: b2Tex[tex], color: tint })));
     }
-    function buildDock(yaw) {
-      var g = new T.Group(), x, z;
-      mk(gDeck, dkM, 0, 180, 0, g);
-      for (z = -600; z <= 600; z += 300) for (x = -100; x <= 100; x += 200) mk(gPost, trimM, x, 100, z, g);
-      for (x = -110; x <= 110; x += 220) for (z = -650; z <= 650; z += 1300) mk(gLamp, lampM, x, 270, z, g);
-      g.rotation.y = yaw; return g;
+    function b2Put(id, mat, x, y, z, ry, rx, rz) {
+      var g = NatureKit.geometry('bayou2', id); if (!g) return null;
+      var m = new T.Mesh(g, mat); m.rotation.order = 'YXZ'; m.rotation.set(rx || 0, ry || 0, rz || 0); m.position.set(x, y, z);
+      m.castShadow = false; m.receiveShadow = false; ctx.add(m); props.push(m); return m;
     }
-    var hr = prng(0x5417), k, idx, pt, nx, tx, tz, side, lat, gp;
-    for (k = 0; k < 6 && PL > 4; k++) {
-      idx = Math.min(PL - 1, Math.floor((k + .5) / 6 * PL * .95)); pt = path[idx]; nx = path[Math.min(PL - 1, idx + 1)];
-      tx = nx.p[0] - pt.p[0]; tz = nx.p[2] - pt.p[2]; side = k % 2 ? 1 : -1; lat = 4000 + hr() * 3000;
-      var wreck = (k === 2 || k === 5);
-      gp = buildShip(Math.atan2(tx, tz) + (hr() - .5) * .3, wreck ? .42 : 0, 1.2 + hr() * .5);
-      gp.position.set(pt.p[0] + pt.r[0] * lat * side, waterY(pt) - (wreck ? 60 : 10), pt.p[2] + pt.r[2] * lat * side);
-      ctx.add(gp); props.push(gp);
-    }
-    for (k = 0; k < 3 && PL > 4; k++) {
-      idx = Math.min(PL - 1, Math.floor((k + .5) / 3 * PL * .9)); pt = path[idx]; side = k % 2 ? -1 : 1; lat = 2600 + hr() * 1200;
-      gp = buildDock(Math.atan2(pt.r[0], pt.r[2]));
-      gp.position.set(pt.p[0] + pt.r[0] * lat * side, waterY(pt), pt.p[2] + pt.r[2] * lat * side);
-      ctx.add(gp); props.push(gp);
+    function lampAt(x, y, z) { LG.push(x, y + 104, z); LGph.push(lgr() * 40); }
+    function place(i, n) { idx = Math.min(PL - 1, Math.floor((i + .5) / n * PL * .92)); return path[idx]; }
+    function gyAt(y0, rr) { var f = rr / 560; return y0 + 84 * (1 - f * f) - 6; }
+    if (B2 && PL > 4) {
+      pirateMat = b2Mat('bayou2_pirate', 0x8f9aa0); graveMat = b2Mat('bayou2_grave', 0xc4ccd0);
+      /* six ships at lat 3800-6400: four afloat, two half-sunk wrecks listing to one side */
+      for (k = 0; k < 6; k++) {
+        pt = place(k, 6); nx = path[Math.min(PL - 1, idx + 1)];
+        tx = nx.p[0] - pt.p[0]; tz = nx.p[2] - pt.p[2]; side = k % 2 ? 1 : -1; lat = 3800 + hr() * 2600; yaw = Math.atan2(tx, tz) + (hr() - .5) * .3;
+        px = pt.p[0] + pt.r[0] * lat * side; pz = pt.p[2] + pt.r[2] * lat * side;
+        if (k === 2 || k === 5) b2Put('ship-wreck', pirateMat, px, waterY(pt) - 260, pz, yaw, 0, .22);
+        else b2Put('ship-pirate-medium', pirateMat, px, waterY(pt) - 60, pz, yaw, 0, 0);
+      }
+      /* three pier docks with a lantern on two corners */
+      for (k = 0; k < 3; k++) {
+        pt = place(k, 3); side = k % 2 ? -1 : 1; lat = 3900 + hr() * 800; yaw = Math.atan2(pt.r[0], pt.r[2]);
+        px = pt.p[0] + pt.r[0] * lat * side; pz = pt.p[2] + pt.r[2] * lat * side; cy = waterY(pt) - 60;
+        b2Put('structure-platform-dock', pirateMat, px, cy, pz, yaw, 0, 0);
+        ca = Math.cos(yaw); sa = Math.sin(yaw);
+        for (j = 0; j < 2; j++) {
+          var lx = j ? 250 : -250, lz = j ? -250 : 250, wx = px + lx * ca + lz * sa, wz = pz - lx * sa + lz * ca;
+          b2Put('lantern-candle', graveMat, wx, cy + 341, wz, 0, 0, 0); lampAt(wx, cy + 341, wz);
+        }
+      }
+      /* four swamp graveyard islets set back from the course (lat 4400-6200): gravestones, a crypt, an iron fence arc, lanterns, a dead pine */
+      for (k = 0; k < 4; k++) {
+        pt = place(k, 4); side = k % 2 ? 1 : -1; lat = 4400 + hr() * 1800;
+        cx = pt.p[0] + pt.r[0] * lat * side; cz = pt.p[2] + pt.r[2] * lat * side; cy = waterY(pt);
+        var mound = new T.Mesh(islGeo, islMat); mound.scale.set(560, 240, 560); mound.rotation.y = hr() * 6; mound.position.set(cx, cy, cz); ctx.add(mound); props.push(mound);
+        a = hr() * 6.283;
+        for (j = 0; j < 6; j++) {
+          var ga = hr() * 6.283, gr = 250 + hr() * 150;
+          b2Put(j % 3 ? 'gravestone-cross' : 'gravestone-round', graveMat, cx + Math.cos(ga) * gr, gyAt(cy, gr), cz + Math.sin(ga) * gr, hr() * 6.283, (hr() - .5) * .14, (hr() - .5) * .14);
+        }
+        b2Put('crypt-small', graveMat, cx + Math.cos(a) * 130, gyAt(cy, 130) - 4, cz + Math.sin(a) * 130, a + Math.PI / 2, 0, 0);
+        var fa0 = a + 1.2;
+        for (j = 0; j < 4; j++) {
+          var fa = fa0 + j * .52;
+          b2Put('iron-fence', graveMat, cx + Math.cos(fa) * 470, gyAt(cy, 470), cz + Math.sin(fa) * 470, -fa - Math.PI / 2, 0, 0);
+        }
+        for (j = 0; j < 2; j++) {
+          var la = a + (j ? .5 : -.5), lxp = cx + Math.cos(la) * 190, lzp = cz + Math.sin(la) * 190, lyp = gyAt(cy, 190);
+          b2Put('lantern-candle', graveMat, lxp, lyp, lzp, 0, 0, 0); lampAt(lxp, lyp, lzp);
+        }
+        var ta = a + 2.6; b2Put('pine-crooked', graveMat, cx + Math.cos(ta) * 420, gyAt(cy, 420), cz + Math.sin(ta) * 420, hr() * 6.283, 0, 0);
+      }
+      if (LG.length) { graveLampM = lampPoints(LG, LGph, null, 2000, 26); graveLampM.uniforms.uTint.value.set(2.1, 1.15, .4); }
     }
 
     ctx.addAnimated(function (t, dt) {
@@ -212,6 +239,7 @@
       if (frame % 8 === 1 && PL) { var ty = pathYAt(cx, cz) - DROP; wy += (ty - wy) * .5; }
       water.position.set(cx, wy, cz);
       rimLampM.uniforms.uT.value = t; botLampM.uniforms.uT.value = t;
+      if (graveLampM) graveLampM.uniforms.uT.value = t;
       wMat.uniforms.uT.value = t; fMat.uniforms.uT.value = t; lMat.uniforms.uT.value = t; fMat.uniforms.uCam.value.set(cx, 0, cz); fMat.uniforms.uWY.value = wy;
       if (sunRef) { var d = sunRef.position.clone().sub(sunRef.target ? sunRef.target.position : new T.Vector3()).normalize(); wMat.uniforms.uMoon.value.copy(d); moon.position.copy(cam.position).addScaledVector(d, 15000); moon.lookAt(cam.position); }
       if (ctx.fog && ctx.fog.color) wMat.uniforms.uFog.value.copy(ctx.fog.color);
@@ -223,7 +251,7 @@
     return function () {
       alive = false; if (window.BayouAudio) window.BayouAudio.stop(); if (nat) nat.dispose();
       made.forEach(function (g) { try { g.dispose(); } catch (e) {} });
-      props.forEach(function (o) { o.traverse(function (m) { if (m.geometry) m.geometry.dispose(); }); });
+      props.forEach(function (o) { if (o.parent) o.parent.remove(o); });
     };
   }
   (window.ThemePack = window.ThemePack || []).push({ id: 'bayou', name: 'Moonlit Bayou (Pirates)', apply: themeBayou });

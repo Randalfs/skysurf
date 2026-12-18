@@ -489,15 +489,19 @@
         created.push(ls); call(ctx, 'add', skyG);
 
         /* ---------------- real CC0 ruins (Kenney Nature Kit stone pieces) as floating ruin islands via NatureKit ---------------- */
-        var CNAT = window.NatureKit && window.NaturePacks && NaturePacks.chrono, nat = null;
-        if (CNAT) {
-          var CP = { stone: 0xdcd2bc, stoneDark: 0x8a7558, dirt: 0x6b4f2a, dirtDark: 0x3f2d18, grass: 0x8c8f5a, _defaultMat: 0xcdbf9e };
-          nat = NatureKit.scatter(ctx, { path: P, seed: 9001, chunks: 6, far: 17000, items: [
-            { pack: 'chrono', palette: CP, palKey: 'chrono', tint: 0xffe6b8,
+        var CNAT = window.NatureKit && window.NaturePacks && NaturePacks.chrono, C2NAT = window.NatureKit && window.NaturePacks && NaturePacks.chrono2, nat = null;
+        if (CNAT || C2NAT) {
+          var CP = { stone: 0xdcd2bc, stoneDark: 0x8a7558, dirt: 0x6b4f2a, dirtDark: 0x3f2d18, grass: 0x8c8f5a, _defaultMat: 0xcdbf9e }, NITEMS = [];
+          if (CNAT) NITEMS.push({ pack: 'chrono', palette: CP, palKey: 'chrono', tint: 0xffe6b8,
               ids: ['chrono_column', 'chrono_obelisk', 'chrono_head', 'chrono_tower', 'chrono_arch'],
               n: 150, h: [1000, 2200], lat: [3500, 11000], bias: 1.3, spread: 800, tilt: .04, jitter: .25, sway: 0,
-              y: function (x, z, pt) { var hs = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return pt.p[1] + 450 + (hs - Math.floor(hs)) * 1300; } }
-          ] });
+              y: function (x, z, pt) { var hs = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return pt.p[1] + 450 + (hs - Math.floor(hs)) * 1300; } });
+          /* frozen castle fragments (Kenney Castle Kit, CC0, textured): far out, sandstone/brass tint, few instances */
+          if (C2NAT) NITEMS.push({ pack: 'chrono2', tint: 0xf0d8a4,
+              ids: ['chrono2_keep', 'chrono2_wall', 'chrono2_gate', 'chrono2_bridge'],
+              n: 36, h: [800, 1400], lat: [4500, 11000], bias: 1.2, spread: 900, tilt: .05, jitter: .08, sway: 0,
+              y: function (x, z, pt) { var hs = Math.sin(x * 7.233 + z * 31.719) * 24634.6337; return pt.p[1] + 900 + (hs - Math.floor(hs)) * 1000; } });
+          nat = NatureKit.scatter(ctx, { path: P, seed: 9001, chunks: 6, far: 17000, items: NITEMS });
         }
 
         /* ambient: dust motes (hanging) + rewind sparkles (spiral backward) */
