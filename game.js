@@ -497,7 +497,8 @@ function clampVel() { vel.x = Math.max(-MAXVEL, Math.min(MAXVEL, vel.x)); vel.y 
 
 // ---------- audio ----------
 let actx, windGain, windFilt, sfxBus;
-const VOL = Object.assign({ master: .8, music: .7, sfx: .8, wind: .7, steps: .6, voice: .5 }, JSON.parse(localStorage.getItem('skysurf_vol') || '{}'));
+const VOL = Object.assign({ master: .8, music: .35, sfx: .8, wind: .7, steps: .85, voice: .5 }, JSON.parse(localStorage.getItem('skysurf_vol') || '{}'));
+if (localStorage.getItem('skysurf_vol_v') !== '2') { VOL.music = Math.min(VOL.music, .35); VOL.steps = Math.max(VOL.steps, .85); localStorage.setItem('skysurf_vol_v', '2'); localStorage.setItem('skysurf_vol', JSON.stringify(VOL)); }
 let muted = localStorage.getItem('skysurf_mute') === '1';
 function MV() { return muted ? 0 : VOL.master; }
 function setMuted(m) { muted = m; localStorage.setItem('skysurf_mute', m ? '1' : '0'); const b = document.getElementById('muteBtn'); if (b) { b.textContent = m ? '\u{1F507}' : '\u{1F50A}'; b.title = m ? 'Unmute (N)' : 'Mute (N)'; b.classList.toggle('off', m); } try { applyVol(); } catch (e) {} if (actx && actx.state === 'running' && m) { /* graph gains are 0 */ } }
@@ -758,7 +759,7 @@ function buildKnife() {
   try {
     const kn = w.build(wSkin); curModel = new THREE.Group(); curModel.add(kn);
     if (w.spell) { const sp = getSpell(w); if (sp && sp.held) { sp.held.position.set(0, 0.1, 0.1); curModel.add(sp.held); } curModel.userData.isSpell = true; }
-    if (window.Hands && HL.length) { hSkin = ((hSkin % HL.length) + HL.length) % HL.length; const hd = Hands.build(hSkin); hd.scale.x = -1; curModel.add(hd); curModel.userData.hand = hd; const hs2 = $('handSel'); if (hs2) hs2.value = hSkin; localStorage.setItem('skysurf_hand', hSkin); }
+    if (window.Hands && HL.length) { hSkin = ((hSkin % HL.length) + HL.length) % HL.length; window.__knifeId = w.id; const hd = Hands.build(hSkin); if (!hd.userData.noMirror) hd.scale.x = -1; curModel.add(hd); curModel.userData.hand = hd; const hs2 = $('handSel'); if (hs2) hs2.value = hSkin; localStorage.setItem('skysurf_hand', hSkin); }
   } catch (e) { console.error(e); curModel = null; return; }
   vm.add(curModel); anim = { type: 'draw', t: 0 };
   $('wname').textContent = (w.name + ' · ' + skins[wSkin]).toUpperCase();
@@ -838,7 +839,7 @@ function updateWeapon(dt, hs) {
     if (anim.type === 'idle' && anim.t < 0.02) { /* keep */ }
     if (!(Math.abs(S.x) < 5 && Math.abs(S.y) < 5 && Math.abs(S.z) < 5)) { S.x = px; S.y = py; S.z = pz; S.rx = rx; S.ry = ry; S.rz = rz; S.vx = S.vy = S.vz = S.vrx = S.vry = S.vrz = 0; }
     px = S.x; py = S.y; pz = S.z; rx = S.rx; ry = S.ry; rz = S.rz; }
-  if (curModel.userData.hand) Hands.animate(curModel.userData.hand, vmT, curModel.userData.isSpell ? 0.18 : (anim.type === 'slash' || anim.type === 'stab') ? 1 : 0.62 + lean * 0.12, hs);
+  if (curModel.userData.hand) Hands.animate(curModel.userData.hand, vmT, curModel.userData.isSpell ? 0.18 : (anim.type === 'slash' || anim.type === 'stab') ? 1 : 0.62 + lean * 0.12, hs, { grip: (anim.type === 'slash' || anim.type === 'stab') ? 1 : 0.62 + lean * 0.12, speed: hs, action: anim.type, k: D ? Math.min(1, anim.t / D) : 0 });
   vm.position.set(px, py, pz); vm.rotation.set(rx, ry, rz);
 }
 addEventListener('mousedown', e => { if (!playing) return; if (e.button === 0) { if (!castSpell()) { startAnim('slash'); swish(2600, 700, .22, .5); } } else if (e.button === 2) { if (!castSpell()) { startAnim('stab'); swish(1800, 500, .16, .45); } } });
