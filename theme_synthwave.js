@@ -443,8 +443,43 @@
     })();
     motes(ctx, 220, 2600, [0x20f0ff, 0xff2fb0], 22, 110, 0.8);
 
+    // real CC0 palms (Kenney Nature Kit, local pack) as dark magenta silhouettes via NatureKit.
+    // y is path-relative like the rest of this theme (-2800 = base of the wire mountains).
+    var nat = null;
+    if (window.NatureKit && window.NaturePacks && NaturePacks.kenney_nature) {
+      var SP = { leafsGreen: 0x3d0b57, leafsDark: 0x2a0740, grass: 0x2e0a48, woodBark: 0x1c0630, woodBarkDark: 0x12031f, wood: 0x24083d, dirt: 0x1a0530, dirtDark: 0x10021e, stone: 0x2b0c3c, stoneDark: 0x1a0528, colorRed: 0xff2fb0, colorYellow: 0xff8a2a, colorPurple: 0x9b3cff, colorTan: 0x7a2c8c, colorWhite: 0xd8a8ff };
+      var palY = function (x, z, pt) { return pt.p[1] - 1700; };
+      nat = NatureKit.scatter(ctx, { path: ctx.path, seed: 909, chunks: 6, far: 16000, items: [
+        { pack: 'kenney_nature', palette: SP, palKey: 'synth', y: palY, ids: ['tree_palmDetailedTall', 'tree_palmTall', 'tree_palmBend', 'tree_palmDetailedShort'], n: 240, h: [2400, 3600], lat: [3400, 9000], bias: 1.3, spread: 500, sway: 0.015, jitter: 0.3 },
+        { pack: 'kenney_nature', palette: SP, palKey: 'synth', y: palY, ids: ['tree_palmShort', 'tree_palm'], n: 90, h: [1400, 2200], lat: [2600, 6000], spread: 500, sway: 0.015, jitter: 0.3 }
+      ] });
+    }
+    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); });
+
+    // neon skyline blocks: dark violet towers with a lit pink/cyan window grid, one shared material (static, batched)
+    (function () {
+      var wc = cv(64, 128); if (!wc) return;
+      var wg = wc.g, wr = prng(606), x, y;
+      wg.fillStyle = '#000'; wg.fillRect(0, 0, 64, 128);
+      for (y = 6; y < 124; y += 12) for (x = 4; x < 60; x += 9) {
+        var lit = wr() < 0.45, cc = wr() < 0.5 ? 'rgba(255,47,176,' : 'rgba(32,240,255,';
+        wg.fillStyle = lit ? cc + (0.5 + wr() * 0.5) + ')' : 'rgba(40,10,70,0.6)';
+        wg.fillRect(x, y, 5, 7);
+      }
+      var wt = keep(tex(wc));
+      var bm = keep(new T.MeshStandardMaterial({ color: 0x1e0838, roughness: 0.5, metalness: 0.3, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 1.4 }));
+      var bg = keep(new T.BoxGeometry(1, 1, 1)), br = prng(707), k2;
+      for (k2 = 0; k2 < 40 && ctx.path && ctx.path.length > 4; k2++) {
+        var side = k2 % 2 ? 1 : -1, idx = Math.floor(br() * ctx.path.length), bw = 380 + br() * 420, bh = 2200 + br() * 3600, bd = 380 + br() * 380;
+        var bp = pAt(ctx, idx, side * (5200 + br() * 3500), -2200 + bh / 2);
+        var bmesh = new T.Mesh(bg, bm); bmesh.scale.set(bw, bh, bd); bmesh.position.set(bp[0], bp[1], bp[2]); bmesh.rotation.y = br() * 0.4 - 0.2;
+        addMesh(ctx, bmesh);
+      }
+    })();
+
     return function () {
       if (undo) undo();
+      if (nat) nat.dispose();
       for (var i = 0; i < disposables.length; i++) { try { disposables[i].dispose(); } catch (e) {} }
       disposables.length = 0;
     };

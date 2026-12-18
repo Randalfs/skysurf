@@ -488,6 +488,18 @@
         }
         created.push(ls); call(ctx, 'add', skyG);
 
+        /* ---------------- real CC0 ruins (Kenney Nature Kit stone pieces) as floating ruin islands via NatureKit ---------------- */
+        var CNAT = window.NatureKit && window.NaturePacks && NaturePacks.chrono, nat = null;
+        if (CNAT) {
+          var CP = { stone: 0xdcd2bc, stoneDark: 0x8a7558, dirt: 0x6b4f2a, dirtDark: 0x3f2d18, grass: 0x8c8f5a, _defaultMat: 0xcdbf9e };
+          nat = NatureKit.scatter(ctx, { path: P, seed: 9001, chunks: 6, far: 17000, items: [
+            { pack: 'chrono', palette: CP, palKey: 'chrono', tint: 0xffe6b8,
+              ids: ['chrono_column', 'chrono_obelisk', 'chrono_head', 'chrono_tower', 'chrono_arch'],
+              n: 150, h: [1000, 2200], lat: [3500, 11000], bias: 1.3, spread: 800, tilt: .04, jitter: .25, sway: 0,
+              y: function (x, z, pt) { var hs = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return pt.p[1] + 450 + (hs - Math.floor(hs)) * 1300; } }
+          ] });
+        }
+
         /* ambient: dust motes (hanging) + rewind sparkles (spiral backward) */
         var SX = 2600, SY = 1500, SZ = 2600;
         function mkPts(n, mat, sd, colored) {
@@ -509,6 +521,7 @@
           dt = Math.min(dt || 0.016, 0.05);
           var cx = cam ? cam.position.x : 0, cy = cam ? cam.position.y : 0, cz = cam ? cam.position.z : 0, j, p, ph2, pa, vl, g, d;
           skyG.position.set(cx, cy, cz); skyG.rotation.y = t * 0.004;
+          if (nat) nat.update(cam, t);
           for (j = 0; j < spinners.length; j++) { spinners[j].o.rotation.z = spinners[j].ph + t * spinners[j].s; }
           for (j = 0; j < hands.length; j++) { var hd = hands[j]; hd.hm.rotation.z = -(hd.ph + t * hd.s * 6); hd.hh.rotation.z = -(hd.ph * 0.7 + t * hd.s * 0.5); }
           for (k = 0; k < gearMeshes.length; k++) {
@@ -545,6 +558,7 @@
         });
 
         return function () {
+          if (nat) { nat.dispose(); nat = null; }
           created.forEach(function (o) { try { if (o.geometry && o.geometry !== c.shardG && c.gearGeos.indexOf(o.geometry) < 0) o.geometry.dispose(); } catch (e) {} });
           if (cache) {
             ['emiTex', 'propMap', 'propNormal', 'dot', 'soft'].forEach(function (n) { try { cache[n].dispose(); } catch (e) {} });

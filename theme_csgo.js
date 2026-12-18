@@ -328,27 +328,22 @@
       return g;
     });
 
-    // hero props, far outside the valley, floating on concrete slabs
-    var heroes = [['radio', 5], ['water', 6], ['pylon', 8], ['bunker', 6], ['containers', 4], ['scaffold', 6], ['pylon', 7], ['radio', 4], ['water', 7], ['containers2', 5], ['bunker', 8], ['scaffold', 7]];
-    var nPath = ctx.path.length, hn = 26, slabH = new T.CylinderGeometry(1, 0.9, 1, 12, 1); disposables.push(slabH);
-    for (i = 0; i < hn; i++) {
-      var side = i % 2 ? 1 : -1, hd = heroes[i % heroes.length], idx = Math.floor((i / hn) * (nPath - 12)) + 6 + ((rnd() * 8) | 0), lat = side * (2300 + rnd() * 2600);
-      var pos = pAt(idx, lat, 250 + rnd() * 1100), sc = hd[1] * (0.85 + rnd() * 0.3), ff = (hd[0] === 'containers' || hd[0] === 'scaffold') ? 320 : 130;
-      var grp = new T.Group(), size = ff * sc * 1.15;
-      var sm = new T.Mesh(slabH, M.c); sm.scale.set(size, 60 * sc * 0.5 + 40, size); sm.position.y = -20; grp.add(sm);
-      var um = new T.Mesh(underG, M.c); um.scale.set(size * 0.9, size * 0.5, size * 0.9); um.position.y = -60 - size * 0.25; grp.add(um);
-      place(grp, hd[0], sc, 0, 0, 0, rnd() * 6.28);
-      grp.position.set(pos[0], pos[1], pos[2]); addMesh(grp);
-    }
-
-    // aerial-perspective mesas far away
-    var mesaMat = new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, flatShading: true }); disposables.push(mesaMat);
-    for (i = 0; i < 14; i++) {
-      var mg = new T.CylinderGeometry(0.62, 1, 1, 9, 2), mp = mg.attributes.position, mr = prng(900 + i), mcl = new Float32Array(mp.count * 3);
-      for (var v2 = 0; v2 < mp.count; v2++) { var jj = 0.8 + mr() * 0.4, py = mp.getY(v2); mp.setX(v2, mp.getX(v2) * jj); mp.setZ(v2, mp.getZ(v2) * jj); var tt = py + 0.5; mcl[v2 * 3] = 0.52 + 0.3 * tt; mcl[v2 * 3 + 1] = 0.4 + 0.22 * tt; mcl[v2 * 3 + 2] = 0.38 + 0.12 * tt; }
-      mg.setAttribute('color', new T.BufferAttribute(mcl, 3)); mg.computeVertexNormals(); disposables.push(mg);
-      var mw = 1800 + rnd() * 2400, mh = 1100 + rnd() * 1800, mpos = pAt(Math.floor(rnd() * nPath), (i % 2 ? 1 : -1) * (9000 + rnd() * 5000), -3200 + mh * 0.5);
-      var mm = new T.Mesh(mg, mesaMat); mm.scale.set(mw, mh, mw * 0.8); mm.position.set(mpos[0], mpos[1], mpos[2]); mm.rotation.y = rnd() * 3; addMesh(mm);
+    // real CC0 rock pillars, floating rock formations, cliff islands with palms and a beach isle (Kenney Nature Kit via NatureKit, pack surf)
+    var SURF = window.NatureKit && window.NaturePacks && NaturePacks.surf, nat = null;
+    if (SURF) {
+      var SP = { stone: 0x8a8076, stoneDark: 0x5b5249, _defaultMat: 0x7a7268, grass: 0x6d7650, dirt: 0x5e4a3a, leafsGreen: 0x5a7a3e, woodBark: 0x5e4630, woodInner: 0xd9bc88 };
+      var hashXZ = function (x, z) { var s = Math.sin(x * 0.0137 + z * 0.0291) * 43758.5453; return s - Math.floor(s); };
+      nat = NatureKit.scatter(ctx, { path: ctx.path, seed: 2027, chunks: 6, far: 24000, items: [
+        { pack: 'surf', palette: SP, palKey: 'surf', ids: ['surf_pillar'], n: 70, h: [900, 2000], lat: [2600, 8000], bias: 1.2, jitter: .12, sway: 0 },
+        { pack: 'surf', palette: SP, palKey: 'surf', ids: ['surf_spire'], n: 40, h: [1200, 2400], lat: [3800, 9000], bias: 1.2, jitter: .1, sway: 0 },
+        { pack: 'surf', palette: SP, palKey: 'surf', ids: ['surf_rock_cluster'], n: 60, h: [500, 1000], lat: [2600, 7000], jitter: .12, sway: 0 },
+        { pack: 'surf', palette: SP, palKey: 'surf', ids: ['surf_float_rock'], n: 50, h: [500, 900], lat: [3500, 9000], jitter: .1, sway: 0,
+          y: function (x, z, pt) { return pt.p[1] + 500 + 900 * hashXZ(x, z); } },
+        { pack: 'surf', palette: SP, palKey: 'surf', ids: ['surf_cliff_palms'], n: 22, h: [2200, 3400], lat: [8000, 14000], sway: .008,
+          y: function (x, z, pt) { return pt.p[1] - 1300; } },
+        { pack: 'surf', palette: SP, palKey: 'surf', ids: ['surf_beach_isle'], n: 14, h: [420, 700], lat: [4200, 9000], sway: .01,
+          y: function (x, z, pt) { return pt.p[1] - 250; } }
+      ] });
     }
 
     // dust motes drifting in the low sun
@@ -359,6 +354,7 @@
     var pts = new T.Points(mg2, mmat); pts.frustumCulled = false; addMesh(pts);
     call('addAnimated', function (t, dt) {
       dt = Math.min(dt || 0.016, 0.1); var cp = ctx.camera && ctx.camera.position;
+      if (nat) nat.update(ctx.camera, t);
       if (cp) pts.position.set(cp.x, cp.y, cp.z);
       var P = mg2.attributes.position, a = P.array;
       for (var q = 0; q < N * 3; q += 3) {
@@ -369,6 +365,7 @@
     });
 
     return function () {
+      if (nat) nat.dispose();
       disposables.forEach(function (d) { try { d.dispose(); } catch (e) {} });
       tracked.forEach(function (d) { try { d.dispose(); } catch (e) {} }); tracked.length = 0;
     };

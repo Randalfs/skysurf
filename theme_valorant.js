@@ -274,6 +274,49 @@
       var silM = new T.Mesh(Bs.geo(), dark); silM.frustumCulled = false; call(ctx, 'add', silM);
       var silG = new T.Mesh(Gs.geo(), iriGlow); silG.frustumCulled = false; call(ctx, 'add', silG);
 
+      // ---------- floating tactical platforms: crates, planters, satellite dishes; CC0 shutter panels + sacks (vtac pack) ----------
+      var PLN = 16, PB = new Builder(), PG = new Builder(), gDish = G('dish', function () { return new T.SphereGeometry(1, 14, 6, 0, TAU, 0, 1.0); });
+      var vtacOK = !!(window.NatureKit && window.NaturePacks && NaturePacks.vtac), shGeo = vtacOK ? NatureKit.geometry('vtac', 'vtac_shutter') : null, bagGeo = vtacOK ? NatureKit.geometry('vtac', 'vtac_cement') : null;
+      var cbase = (window.NATURE_BASE || 'nature/'), shMat = null, bagMat = null;
+      function ccMat(file) { var t = own(new T.TextureLoader().load(cbase + 'tex/' + file + '.jpg')); t.colorSpace = T.SRGBColorSpace; t.flipY = false; return own(new T.MeshLambertMaterial({ map: t, side: T.DoubleSide })); }
+      if (shGeo) shMat = ccMat('vtac_rollershutter');
+      if (bagGeo) bagMat = ccMat('vtac_cement_bag');
+      var crateFn = function (ly, ny) { return ny > 0.9 ? WH : (ly > -0.06 && ly < 0.06) ? CR : SL; };
+      var slabFn = function (ly, ny) { return ny > 0.9 ? SL : DK; };
+      var potFn = function (ly, ny) { return ny > 0.9 ? DK : WH; };
+      for (i = 0; i < PLN; i++) {
+        var sgn = i % 2 ? 1 : -1, pidx2 = Math.floor((i + 0.5) / PLN * NP), pa = spot(pidx2, sgn * (1700 + rnd() * 1200), 0), py = pa.y - 150, pr = rnd() * TAU, hw = 230 + rnd() * 60, k2;
+        var lat2 = (path[clamp(pidx2, 0, NP - 1)] || { r: [1, 0, 0] }).r;
+        pa.r = lat2;
+        PB.add(gBox(), mat(pa.x, py - 40, pa.z, hw * 2, 80, hw * 2, 0, pr, 0), null, slabFn);
+        PG.add(gBox(), mat(pa.x, py + 1, pa.z, hw * 1.9, 1.5, hw * 1.9, 0, pr, 0), GT);
+        for (k2 = 0; k2 < 2 + Math.floor(rnd() * 2); k2++) {
+          var cs = 70 + rnd() * 30;
+          PB.add(gBox(), mat(pa.x + (rnd() - 0.5) * hw * 1.2, py + cs / 2, pa.z + (rnd() - 0.5) * hw * 1.2, cs, cs, cs, 0, pr + k2 * 0.3, 0), null, crateFn);
+        }
+        var px0 = pa.x + (rnd() - 0.5) * hw, pz0 = pa.z + (rnd() - 0.5) * hw;
+        PB.add(gHex(), mat(px0, py, pz0, 46, 46, 46), null, potFn);
+        PB.add(gOct(), mat(px0, py + 76, pz0, 44, 40, 44, 0, pr, 0), TL);
+        if (rnd() < 0.45) {
+          var dx0 = pa.x + (rnd() - 0.5) * hw * 0.9, dz0 = pa.z + (rnd() - 0.5) * hw * 0.9;
+          PB.add(gBox(), mat(dx0, py + 80, dz0, 8, 160, 8), WH);
+          PB.add(gDish(), mat(dx0, py + 170, dz0, 95, 60, 95, -1.2, pr, 0), WH);
+          PG.add(gBox(), mat(dx0, py + 170, dz0, 6, 6, 6), GC);
+        }
+        if (shGeo && shMat && rnd() < 0.8) {
+          var shm = new T.Mesh(shGeo, shMat);
+          shm.position.set(pa.x - pa.r[0] * sgn * hw * 0.8, py, pa.z - pa.r[2] * sgn * hw * 0.8);
+          shm.rotation.y = Math.atan2(pa.r[0], pa.r[2]); shm.scale.setScalar(620 / Math.max(0.01, shGeo.userData.h));
+          call(ctx, 'add', shm);
+        }
+        if (bagGeo && bagMat) for (k2 = 0; k2 < 2; k2++) {
+          var bm = new T.Mesh(bagGeo, bagMat);
+          bm.position.set(pa.x + (rnd() - 0.5) * hw * 1.2, py, pa.z + (rnd() - 0.5) * hw * 1.2); bm.rotation.y = rnd() * TAU; bm.scale.setScalar(80 / Math.max(0.01, bagGeo.userData.h));
+          call(ctx, 'add', bm);
+        }
+      }
+      var pmA = new T.Mesh(PB.geo(), panelMat), pmB = new T.Mesh(PG.geo(), iriGlow); call(ctx, 'add', pmA); call(ctx, 'add', pmB);
+
       // ---------- ring markers ----------
       var RN = 26, ringGeo = own(new T.TorusGeometry(1, 0.012, 6, 56)), inst = new T.InstancedMesh(ringGeo, iriRing, RN), rp = [], dm = new T.Object3D();
       inst.frustumCulled = false;

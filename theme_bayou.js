@@ -154,30 +154,56 @@
     }
     posts.frustumCulled = false; cages.frustumCulled = false; ctx.add(posts); ctx.add(cages);
 
-    /* ----- props ----- */
-    var P = window.BayouProps || [], by = {}, pk = window.SkyPropKit;
-    P.forEach(function (p) { (by[p.cat] = by[p.cat] || []).push(p); });
-    var CFG = { island: { n: 46, lat: [2000, 5200], dy: [0, 0], tg: [750, 1500] }, far: { n: 9, lat: [7500, 13000], dy: [0, 0], tg: [3200, 5600] },
-      hero: { n: 9, lat: [3800, 7200], dy: [0, 0], tg: [2300, 3600] }, sky: { n: 22, lat: [1700, 5200], dy: [250, 1500], tg: [550, 1300] } };
-    var props = [], updaters = [];
-    if (pk && PL > 4) Object.keys(CFG).forEach(function (cat) {
-      var list = by[cat]; if (!list || !list.length) return; var c = CFG[cat], bag = [], k;
-      for (k = 0; k < c.n; k++) {
-        if (!bag.length) bag = list.slice().sort(function () { return rnd() - .5; });
-        var def = bag.pop(), o;
-        if (def.id === 'bayou_moon') continue;
-        try { o = def.build(T, pk.rng(Math.floor(rnd() * 1e9))); } catch (e) { console.error('bayou prop ' + def.id, e); continue; }
-        var idx = Math.min(PL - 1, Math.floor((k + rnd() * .9) / c.n * PL)), pt = path[idx], side = rnd() < .5 ? -1 : 1, lat = c.lat[0] + rnd() * (c.lat[1] - c.lat[0]);
-        var sc = (c.tg[0] + rnd() * (c.tg[1] - c.tg[0])) / (def.size || 400);
-        if (def.id === 'bayou_lilypads' || def.id === 'bayou_gator' || def.id === 'bayou_reeds') sc *= 1.8;
-        o.scale.multiplyScalar(sc);
-        o.position.set(pt.p[0] + pt.r[0] * lat * side, pt.p[1] - DROP + c.dy[0] + rnd() * (c.dy[1] - c.dy[0]) + (cat === 'sky' ? DROP : 0) * 0, pt.p[2] + pt.r[2] * lat * side);
-        if (cat === 'sky') o.position.y = pt.p[1] + c.dy[0] + rnd() * (c.dy[1] - c.dy[0]);
-        o.rotation.y = rnd() * PI * 2;
-        ctx.add(o); props.push(o);
-        o.traverse(function (m) { if (m.userData && typeof m.userData.update === 'function') updaters.push(m); });
-      }
-    });
+    /* ----- real CC0 swamp scenery via NatureKit (Kenney Nature Kit, dead/bent trees, lilies, stumps; tinted moonlit) ----- */
+    var NAT = window.NatureKit && window.NaturePacks && NaturePacks.bayou, nat = null, props = [], updaters = [];
+    var waterY = function (pt) { return pt.p[1] - DROP; };
+    var BP = { leafsGreen: 0x3f6b62, leafsDark: 0x233c3d, grass: 0x3a5a4c, woodBark: 0x3b3128, woodBarkDark: 0x2a221c, wood: 0x4b3c2e, dirt: 0x2a2620, dirtDark: 0x1d1a16, stone: 0x5b6670, stoneDark: 0x3a434c, colorRed: 0x7a3a40, colorYellow: 0x8a7a40, colorPurple: 0x5a4a7a, colorTan: 0x6a5a48, colorWhite: 0x9aa8b0 };
+    if (NAT && PL > 4) {
+      nat = NatureKit.scatter(ctx, { path: path, groundY: function () { return -DROP; }, seed: 4242, chunks: 10, far: 17000, items: [
+        { pack: 'bayou', palette: BP, palKey: 'bayou', tint: 0xaccbd8, ids: ['tree_palmBend'], n: 90, h: [1700, 2800], lat: [1500, 8000], bias: 1.3, sway: .012, jitter: .3, y: function (x, z, pt) { return waterY(pt) - 25; } },
+        { pack: 'bayou', palette: BP, palKey: 'bayou', tint: 0xaccbd8, ids: ['tree_default_fall', 'tree_oak_fall', 'tree_detailed_fall'], n: 260, h: [1800, 3300], lat: [2600, 11000], sway: .006, jitter: .4, y: function (x, z, pt) { return waterY(pt) - 25; } },
+        { pack: 'bayou', palette: BP, palKey: 'bayou', tint: 0xaccbd8, ids: ['plant_bushLarge'], n: 420, h: [220, 480], lat: [1300, 7000], sway: .04, jitter: .35, y: function (x, z, pt) { return waterY(pt) - 10; } },
+        { pack: 'bayou', palette: BP, palKey: 'bayou', tint: 0xaccbd8, ids: ['lily_large', 'lily_small'], n: 600, h: [40, 90], lat: [1300, 6000], sway: .03, jitter: .3, y: function (x, z, pt) { return waterY(pt) + 4; } },
+        { pack: 'bayou', palette: BP, palKey: 'bayou', tint: 0xaccbd8, ids: ['stump_oldTall', 'log_large', 'rock_tallA'], n: 200, h: [120, 520], lat: [1400, 7000], sway: 0, jitter: .3, tilt: .2, y: function (x, z, pt) { return waterY(pt) - 10; } }
+      ] });
+    }
+
+    /* ----- hero pieces: a few pirate ships (primitive hulls, sails, masts) and wrecks in the distance, plus pier docks with lanterns ----- */
+    var hullM = keep(new T.MeshLambertMaterial({ color: 0x2b2019 })), trimM = keep(new T.MeshLambertMaterial({ color: 0x1a1410 })), sailM = keep(new T.MeshLambertMaterial({ color: 0x9fb0b8, side: T.DoubleSide })), dkM = keep(new T.MeshLambertMaterial({ color: 0x3b3026 })), lampM = keep(new T.MeshBasicMaterial({ color: new T.Color(2.4, 1.3, .45), fog: false }));
+    var gHull = keep(new T.BoxGeometry(300, 160, 1000)), gCastle = keep(new T.BoxGeometry(260, 120, 200)), gMast = keep(new T.CylinderGeometry(12, 16, 900, 5)), gYard = keep(new T.BoxGeometry(520, 14, 14)), gSail = keep(new T.PlaneGeometry(480, 560));
+    var gPost = keep(new T.BoxGeometry(36, 200, 36)), gDeck = keep(new T.BoxGeometry(240, 24, 1400)), gLamp = keep(new T.IcosahedronGeometry(14, 0));
+    function mk(g, m, x, y, z, parent) { var o = new T.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; }
+    function buildShip(yaw, tilt, sc) {
+      var g = new T.Group();
+      mk(gHull, hullM, 0, 80, 0, g); mk(gCastle, trimM, 0, 240, -400, g);
+      mk(gMast, trimM, 0, 610, -150, g); mk(gMast, trimM, 0, 580, 250, g);
+      mk(gYard, trimM, 0, 920, -150, g); mk(gYard, trimM, 0, 860, 250, g);
+      mk(gSail, sailM, 0, 680, -150, g); mk(gSail, sailM, 0, 640, 250, g);
+      g.rotation.y = yaw; g.rotation.z = tilt; g.scale.setScalar(sc);
+      return g;
+    }
+    function buildDock(yaw) {
+      var g = new T.Group(), x, z;
+      mk(gDeck, dkM, 0, 180, 0, g);
+      for (z = -600; z <= 600; z += 300) for (x = -100; x <= 100; x += 200) mk(gPost, trimM, x, 100, z, g);
+      for (x = -110; x <= 110; x += 220) for (z = -650; z <= 650; z += 1300) mk(gLamp, lampM, x, 270, z, g);
+      g.rotation.y = yaw; return g;
+    }
+    var hr = prng(0x5417), k, idx, pt, nx, tx, tz, side, lat, gp;
+    for (k = 0; k < 6 && PL > 4; k++) {
+      idx = Math.min(PL - 1, Math.floor((k + .5) / 6 * PL * .95)); pt = path[idx]; nx = path[Math.min(PL - 1, idx + 1)];
+      tx = nx.p[0] - pt.p[0]; tz = nx.p[2] - pt.p[2]; side = k % 2 ? 1 : -1; lat = 4000 + hr() * 3000;
+      var wreck = (k === 2 || k === 5);
+      gp = buildShip(Math.atan2(tx, tz) + (hr() - .5) * .3, wreck ? .42 : 0, 1.2 + hr() * .5);
+      gp.position.set(pt.p[0] + pt.r[0] * lat * side, waterY(pt) - (wreck ? 60 : 10), pt.p[2] + pt.r[2] * lat * side);
+      ctx.add(gp); props.push(gp);
+    }
+    for (k = 0; k < 3 && PL > 4; k++) {
+      idx = Math.min(PL - 1, Math.floor((k + .5) / 3 * PL * .9)); pt = path[idx]; side = k % 2 ? -1 : 1; lat = 2600 + hr() * 1200;
+      gp = buildDock(Math.atan2(pt.r[0], pt.r[2]));
+      gp.position.set(pt.p[0] + pt.r[0] * lat * side, waterY(pt), pt.p[2] + pt.r[2] * lat * side);
+      ctx.add(gp); props.push(gp);
+    }
 
     ctx.addAnimated(function (t, dt) {
       if (!alive) return;
@@ -189,12 +215,13 @@
       wMat.uniforms.uT.value = t; fMat.uniforms.uT.value = t; lMat.uniforms.uT.value = t; fMat.uniforms.uCam.value.set(cx, 0, cz); fMat.uniforms.uWY.value = wy;
       if (sunRef) { var d = sunRef.position.clone().sub(sunRef.target ? sunRef.target.position : new T.Vector3()).normalize(); wMat.uniforms.uMoon.value.copy(d); moon.position.copy(cam.position).addScaledVector(d, 15000); moon.lookAt(cam.position); }
       if (ctx.fog && ctx.fog.color) wMat.uniforms.uFog.value.copy(ctx.fog.color);
+      if (nat) nat.update(cam, t);
       for (var u = 0; u < updaters.length; u++) updaters[u].userData.update(t, dt);
     });
 
     if (window.BayouAudio) window.BayouAudio.start();
     return function () {
-      alive = false; if (window.BayouAudio) window.BayouAudio.stop();
+      alive = false; if (window.BayouAudio) window.BayouAudio.stop(); if (nat) nat.dispose();
       made.forEach(function (g) { try { g.dispose(); } catch (e) {} });
       props.forEach(function (o) { o.traverse(function (m) { if (m.geometry) m.geometry.dispose(); }); });
     };

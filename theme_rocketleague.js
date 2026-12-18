@@ -247,6 +247,7 @@
       boxM(pyl, lp[0], (lp[1] - 700) / 2 + 0, lp[2], 90, lp[1] + 700, 90, a, b, [0.03, 0.04, 0.12]);
       boxM(pyl, lp[0], lp[1], lp[2], 520, 300, 80, a, b, [0.02, 0.03, 0.08]);
       for (var u = -1; u <= 1; u++) for (var v = -1; v <= 0; v++) boxM(pyl, lp[0] + a[0] * u * 150 * 0, lp[1] + v * 110 + 55, lp[2], 130, 90, 20, a, b, cc);
+      if (k % 2) return; // 8 animated beams, not 16: each one is its own draw call
       var bm = new T.Mesh(beamGeo, isO ? bmO : (k % 4 === 1 ? bmW : bmB)); bm.position.set(lp[0], lp[1] - 160, lp[2]);
       var rz = -side * (0.18 + rnd() * 0.25), rx = (rnd() - 0.5) * 0.35;
       bm.rotation.set(rx, 0, rz); bm.frustumCulled = false; addMesh(ctx, bm); beams.push({ m: bm, ph: rnd() * 6.28, rz: rz, rx: rx });
@@ -328,6 +329,22 @@
       if (rm && emTex) rm.emissiveIntensity = rimBase + Math.sin(t * 1.4) * 0.35;
     });
 
+    /* ---- outside the arena: CC0 Kenney Nature Kit (packed as arena_kenney) trees, stone pillars and signs on a dark floor ---- */
+    var NAT = window.NatureKit && window.NaturePacks && NaturePacks.arena_kenney, nat = null, minY = 1e9, gY, gnd;
+    for (var pi = 0; pi < N; pi++) minY = Math.min(minY, ctx.path[pi].p[1]);
+    gY = minY - 1800;
+    gnd = new T.Mesh(dis(new T.CircleGeometry(30000, 48)), dis(new T.MeshStandardMaterial({ color: 0x0a0f2c, roughness: 0.6, metalness: 0.3 })));
+    gnd.rotation.x = -PI / 2; gnd.position.y = gY; addMesh(ctx, gnd);
+    if (NAT) {
+      var AP = { leafsGreen: 0x33d6ff, leafsDark: 0x1d6fd1, woodBark: 0xff8a2a, woodBarkDark: 0xc85a14, wood: 0xffb347, woodDark: 0x8a3a10, stone: 0x5b6399, _defaultMat: 0xe9eefc };
+      nat = NatureKit.scatter(ctx, { path: ctx.path, groundY: function () { return gY; }, seed: 777, chunks: 6, far: 16000, items: [
+        { pack: 'arena_kenney', palette: AP, palKey: 'arena', ids: ['tree_pineRoundA', 'tree_oak', 'tree_fat'], n: 260, h: [1600, 3000], lat: [3500, 11000], bias: 1.2, sway: .01, jitter: .25 },
+        { pack: 'arena_kenney', palette: AP, palKey: 'arena', ids: ['stone_tallA', 'stone_tallB'], n: 150, h: [1500, 2600], lat: [4500, 12000], bias: 1.2, sway: 0, jitter: .2 },
+        { pack: 'arena_kenney', palette: AP, palKey: 'arena', ids: ['sign'], n: 80, h: [420, 640], lat: [1500, 4000], sway: 0 }
+      ] });
+    }
+    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); });
+
     /* ---- sparks & confetti around the camera ---- */
     var spN = 2200, spP = new Float32Array(spN * 3), spS = new Float32Array(spN * 4), spC = new Float32Array(spN * 3), spRange = 7000, cp = [[0.3, 0.8, 2.4], [2.6, 1.2, 0.3], [2.2, 2.2, 2.4], [2.2, 0.4, 1.6]];
     for (var s = 0; s < spN; s++) {
@@ -343,6 +360,7 @@
 
     return function () {
       for (var i = 0; i < disposables.length; i++) { try { disposables[i].dispose(); } catch (e) {} }
+      if (nat) nat.dispose();
       disposables.length = 0; beams.length = 0; balls.length = 0;
     };
   }

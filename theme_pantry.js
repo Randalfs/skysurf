@@ -499,17 +499,21 @@
     var pl = null;
     try { pl = new T.PointLight(0xffa24a, 2.6, 7500, 0); pl.position.set(poolP[0], poolP[1] + 1400, poolP[2]); addMesh(ctx, pl); } catch (e) { pl = null; }
 
-    // ---- scenery props (hero cans, jars, boxes, sacks...) around the course
-    var sway = [], propCount = 0;
-    pick(ctx, 96, function (i, kk) {
-      var kd = KINDS[wl[(rnd() * wl.length) | 0]], geo = kd.g[(rnd() * kd.g.length) | 0], side = rnd() < 0.5 ? -1 : 1;
-      var hero = kd.hero && rnd() < 0.35, s = (11 + rnd() * 15) * (hero ? 1.7 : 1), off = 2100 + rnd() * 4200 + (hero ? 1200 : 0);
-      var p = pAt(ctx, Math.min(ctx.path.length - 1, i + ((rnd() * 4) | 0)), side * off, -300 + rnd() * 2400);
-      var m = new T.Mesh(geo, kd.m); m.scale.set(s, s, s); m.position.set(p[0], p[1], p[2]);
-      m.rotation.set((rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.5); addMesh(ctx, m); propCount++;
-      if (kd.sway) sway.push({ m: m, a: rnd() * 6, z: m.rotation.z });
-    });
-    call(ctx, 'addAnimated', function (t) { for (var i = 0; i < sway.length; i++) { var o = sway[i]; o.m.rotation.z = o.z + Math.sin(t * 0.8 + o.a) * 0.06; } });
+    // ---- giant CC0 pantry food and tins (Poly Haven, via NatureKit) towering beside the run.
+    // Lateral offsets stay >= 2600 so the run stays clear; the floor is the same plank level as the pool.
+    var NP = window.NatureKit && window.NaturePacks && NaturePacks.pantry, nat = null;
+    if (NP) {
+      var PT = 0xe6cfb0, floorY = function (x, z, pt) { return pt.p[1] - 420; };
+      nat = NatureKit.scatter(ctx, { path: ctx.path, seed: 1313, chunks: 6, far: 19000, items: [
+        { pack: 'pantry', ids: ['cheese'], n: 40, h: [800, 1100], lat: [3400, 7000], bias: 1.2, tint: PT, y: floorY, tilt: .05, sway: 0 },
+        { pack: 'pantry', ids: ['cans'], n: 50, h: [1400, 2200], lat: [3000, 6500], bias: 1.2, tint: PT, y: floorY, tilt: .08, sway: 0 },
+        { pack: 'pantry', ids: ['croissant'], n: 14, h: [400, 600], lat: [3000, 6000], tint: PT, y: floorY, tilt: .3, sway: 0 },
+        { pack: 'pantry', ids: ['sweet'], n: 14, h: [1100, 1800], lat: [2600, 5000], tint: PT, y: floorY, tilt: .1, sway: 0 },
+        { pack: 'pantry', ids: ['tomato', 'beans'], n: 40, h: [900, 1500], lat: [2600, 5200], tint: PT, y: floorY, tilt: .1, sway: 0 },
+        { pack: 'pantry', ids: ['sardine'], n: 16, h: [300, 450], lat: [2800, 5000], tint: PT, y: floorY, tilt: .2, sway: 0 }
+      ] });
+    }
+    call(ctx, 'addAnimated', function (t) { if (nat) nat.update(ctx.camera, t); });
 
     // crumbs + sugar-ish chunks as one instanced mesh
     (function () {
@@ -558,6 +562,7 @@
 
     return function () {
       if (undo) undo();
+      if (nat) nat.dispose();
       for (var i = 0; i < disposables.length; i++) { try { disposables[i].dispose(); } catch (e) {} }
       disposables.length = 0;
     };

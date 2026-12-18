@@ -436,6 +436,29 @@
       });
     }
 
+    /* real CC0 blocky models (Kenney Nature Kit, pack_voxel.js) via NatureKit: chunky block islands with trees,
+       bushes and flowers baked in (placed below the track so nothing blocks the run), and floating terrain chunks */
+    var VOX = window.NatureKit && window.NaturePacks && NaturePacks.voxel, nat = null;
+    if (VOX && ctx.path && ctx.path.length > 4) {
+      var vHash = function (x, z) { var s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
+      var vDeep = function (x, z, pt) { return pt.p[1] - 400 - vHash(x, z) * 1500; };
+      var vFloat = function (x, z, pt) { return pt.p[1] + (vHash(x, z) - 0.5) * 900; };
+      var PG = { grass: 0x6fd23a, dirt: 0xb06f3c, stone: 0x8e96a3, leafsGreen: 0x3fb950, woodBark: 0x7a4a24, colorRed: 0xff4d6d, colorYellow: 0xffd23a };
+      var PO = { grass: 0x6fd23a, dirt: 0xb06f3c, stone: 0x8e96a3, leafsGreen: 0x3fb950, woodBark: 0x7a4a24, colorRed: 0xff4d6d, colorYellow: 0xffd23a };
+      var PP = { grass: 0x4fbf5a, dirt: 0x9b5f36, stone: 0x7d8794, leafsGreen: 0x1f8a5b, woodBark: 0x5c3a1e, colorRed: 0xff4d6d, colorYellow: 0xffd23a };
+      var PC = { grass: 0x9ee05a, dirt: 0xb06f3c, stone: 0x9aa0a6, woodBirch: 0xf2e6d0, leafsFall: 0xff9ac8, colorYellow: 0xffd23a };
+      var PS = { stoneDark: 0x6b7585, stone: 0x9aa7b8, grass: 0x9aa7b8 };
+      var PK = { grass: 0x7ddc3a, dirt: 0xa8693a };
+      nat = NatureKit.scatter(ctx, { path: ctx.path, seed: 9001, chunks: 6, far: 16000, items: [
+        { pack: 'voxel', ids: ['voxel_isle_grass'], palette: PG, palKey: 'vox_g', n: 45, h: [1000, 1700], lat: [2600, 8000], y: vDeep, sway: 0, jitter: .12 },
+        { pack: 'voxel', ids: ['voxel_isle_oak'], palette: PO, palKey: 'vox_o', n: 40, h: [1100, 1800], lat: [2600, 8000], y: vDeep, sway: .008, jitter: .12 },
+        { pack: 'voxel', ids: ['voxel_isle_pine'], palette: PP, palKey: 'vox_p', n: 40, h: [1000, 1700], lat: [2600, 8000], y: vDeep, sway: .008, jitter: .12 },
+        { pack: 'voxel', ids: ['voxel_isle_cherry'], palette: PC, palKey: 'vox_c', n: 25, h: [1000, 1600], lat: [2800, 8000], y: vDeep, sway: .008, jitter: .12 },
+        { pack: 'voxel', ids: ['voxel_isle_stone'], palette: PS, palKey: 'vox_s', n: 30, h: [800, 1500], lat: [3000, 9000], y: vDeep, sway: 0, jitter: .1 },
+        { pack: 'voxel', ids: ['voxel_chunk'], palette: PK, palKey: 'vox_k', n: 500, h: [120, 320], lat: [1400, 5000], y: vFloat, sway: 0, jitter: .1, tilt: .3 }
+      ] });
+    }
+
     /* square sun + moon + halo + stars */
     var sunDir = [0.5, 0.45, -0.6], s1 = sprite('sun'), s2 = sprite('moon'), s3 = sprite('halo');
     function skyPlane(mat, size, dir, dist, order) {
@@ -460,6 +483,7 @@
     var sm = new T.PointsMaterial({ size: 2, vertexColors: true, sizeAttenuation: false, transparent: true, opacity: 0.4, depthWrite: false, fog: false }), stars = new T.Points(sg, sm);
     stars.frustumCulled = false; stars.renderOrder = -7; addMesh(ctx, stars); disposables.push(sg, sm);
     call(ctx, 'addAnimated', function () { if (ctx.camera) stars.position.copy(ctx.camera.position); });
+    if (nat) call(ctx, 'addAnimated', function (t) { nat.update(ctx.camera, t); });
 
     /* block particles: falling leaves / pollen as little cubes */
     var NP = 220, R = 1900, D = 2 * R, pg = new T.BoxGeometry(1, 1, 1), pm = new T.MeshBasicMaterial({ color: 0xffffff }), inst = new T.InstancedMesh(pg, pm, NP);
@@ -492,6 +516,7 @@
       disposables.forEach(function (d) { try { d.dispose(); } catch (e) {} });
       geos.forEach(function (d) { try { d.dispose(); } catch (e) {} });
       try { inst.dispose(); } catch (e) {}
+      try { if (nat) nat.dispose(); } catch (e) {}
     };
   }
 

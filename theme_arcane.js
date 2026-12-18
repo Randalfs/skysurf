@@ -449,8 +449,34 @@
     }
     motes(ctx, 240, 2600, [0xb070ff, 0x4de8ff, 0xff50d0], 20, 90, 0.8);
 
+    /* ---------- real CC0 arcane scenery: Kenney Nature Kit composed islands + rock spires + crystal shards (nature/pack_arcane.js) via NatureKit ---------- */
+    var nat = [];
+    if (window.NatureKit && window.NaturePacks && NaturePacks.arcane && ctx.path && ctx.path.length > 4) {
+      var AP = 'arcane', AR = ctx.path, minY = 1e9, ai;
+      for (ai = 0; ai < AR.length; ai += 3) minY = Math.min(minY, AR[ai].p[1]);
+      /* deterministic (no Math.random) height jitter from world x,z */
+      var hY = function (x, z, a, b) { var f = Math.sin(x * 0.00731 + z * 0.00413) * 43758.5453; f -= Math.floor(f); return a + (b - a) * f; };
+      var ARP = { stone: 0x6a3fd6, stoneDark: 0x2a1560, dirt: 0x3d2a7a, dirtDark: 0x1c1040, grass: 0x35e6d6, leafsGreen: 0x3fd8ff, leafsDark: 0x1f6fa0, woodBark: 0x2b1a4a, woodBarkDark: 0x1a1030 };
+      /* floating rock islands (inverted rock underneath, crystal spires on top), drifting around track height */
+      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 9117, chunks: 6, far: 17000, items: [
+        { pack: AP, palette: ARP, palKey: 'arcane', ids: ['arc_isle_a', 'arc_isle_b'], n: 90, h: [900, 1700], lat: [3500, 9000], bias: 1.2, sway: 0, jitter: .25,
+          y: function (x, z, pt) { return pt.p[1] + hY(x, z, -900, 500); }, tilt: .08 },
+        /* crystal spires rising from the void floor below the run */
+        { pack: AP, palette: ARP, palKey: 'arcane', ids: ['arc_spire_a', 'arc_spire_b', 'arc_spire_c'], n: 200, h: [1400, 2300], lat: [2600, 6000], bias: 1.1, sway: 0, jitter: .3, tilt: .06,
+          y: function (x, z, pt) { return minY - 2000; }, sink: .05 },
+        /* small crystal shards hovering near the track */
+        { pack: AP, palette: ARP, palKey: 'arcane', ids: ['arc_shard_a', 'arc_shard_b'], n: 260, h: [120, 340], lat: [1400, 4500], bias: 1.0, sway: .02, jitter: .35,
+          y: function (x, z, pt) { return pt.p[1] + hY(x, z, -300, 900); } }
+      ] }));
+      /* the stock sky islands are replaced by the NatureKit islands above */
+      if (ctx.islands) ctx.islands.visible = false;
+      call(ctx, 'addAnimated', function (t) { for (var ni = 0; ni < nat.length; ni++) nat[ni].update(ctx.camera, t); });
+    }
+
     return function () {
       if (undo) undo();
+      for (var nd = 0; nd < nat.length; nd++) { try { nat[nd].dispose(); } catch (e) {} }
+      nat.length = 0;
       for (var q = 0; q < disposables.length; q++) { try { disposables[q].dispose(); } catch (e) {} }
       disposables.length = 0;
     };
