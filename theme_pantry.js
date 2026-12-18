@@ -185,6 +185,25 @@
   function rgba(r, g, b, a) { return 'rgba(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ',' + a + ')'; }
 
   // wooden planks running along v (the course); returns {col, nor}
+  // kitchen linoleum: worn black/cream checker with grout, scuffs and crumbs (seen from a roach's eye level)
+  function tileTextures() {
+    var o = cv(256, 512), h = cv(256, 512); if (!o || !h) return null;
+    var g = o.g, hg = h.g, rnd = prng(2323), i, x, y;
+    fill(h, 'rgb(150,150,150)');
+    var TH = 256; for (y = 0; y < 2; y++) for (x = 0; x < 4; x++) {
+      var dark = (x + y) % 2 === 1, v = rnd() * 10;
+      g.fillStyle = dark ? 'rgb(' + (38 + v | 0) + ',' + (34 + v | 0) + ',' + (32 + v | 0) + ')' : 'rgb(' + (226 + v | 0) + ',' + (214 + v | 0) + ',' + (188 + v | 0) + ')';
+      g.fillRect(x * 64, y * TH, 64, TH);
+      for (i = 0; i < 40; i++) { var a = dark ? 0.05 : 0.06; g.fillStyle = dark ? rgba(90, 84, 76, a) : rgba(120, 100, 70, a); blot(o, x * 64 + rnd() * 64, y * TH + rnd() * TH, 2 + rnd() * 9, g.fillStyle); }
+    }
+    // grout lines (recessed)
+    for (i = 0; i <= 4; i++) { g.fillStyle = 'rgb(92,82,66)'; g.fillRect(i * 64 - 2, 0, 4, 512); hg.fillStyle = 'rgb(40,40,40)'; hg.fillRect(i * 64 - 2, 0, 4, 512); }
+    for (i = 0; i <= 2; i++) { g.fillStyle = 'rgb(92,82,66)'; g.fillRect(0, i * TH - 8, 256, 16); hg.fillStyle = 'rgb(40,40,40)'; hg.fillRect(0, i * TH - 8, 256, 16); }
+    // scuff marks + a few crumbs
+    for (i = 0; i < 26; i++) { var sx = rnd() * 256, sy = rnd() * 512; g.strokeStyle = rgba(20, 16, 12, 0.18); g.lineWidth = 1 + rnd() * 2; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + rnd() * 30 - 15, sy + 10, sx + rnd() * 40 - 20, sy + 20 + rnd() * 30); g.stroke(); }
+    for (i = 0; i < 40; i++) { var cx = rnd() * 254, cy = rnd() * 510, cs = 2 + (rnd() * 3 | 0); g.fillStyle = rgba(170 + rnd() * 50, 120 + rnd() * 40, 60, 0.95); g.fillRect(cx | 0, cy | 0, cs, cs); hg.fillStyle = 'rgb(220,220,220)'; hg.fillRect(cx | 0, cy | 0, cs, cs); }
+    return { col: o, nor: normalFrom(h, 2.2) };
+  }
   function woodTextures() {
     var o = cv(128, 256), h = cv(128, 256); if (!o || !h) return null;
     var g = o.g, hg = h.g, rnd = prng(1717), i, p;
@@ -422,18 +441,20 @@
     call(ctx, 'rimColor', 0xffb24a);
     call(ctx, 'streakColor', 0xc89a60);
     call(ctx, 'setHud', { font: '"Georgia","Times New Roman",serif', accent: '#ffb35a', accent2: '#c4602c', text: '#f2e4cc' });
-    call(ctx, 'setPost', { bloom: 0.8, bloomThreshold: 1.0, saturation: 0.9, contrast: 1.05, exposure: 1.5, tint: [1.04, 1.0, 0.92], lift: [0.03, 0.03, 0.04], vignette: 0.32, grain: 0.085, aberration: 0.0018, speedBlur: 0.15, rays: 1.4 });
+    call(ctx, 'setPost', { bloom: 0.8, bloomThreshold: 1.0, saturation: 1.05, contrast: 1.12, exposure: 1.55, tint: [1.04, 1.0, 0.92], lift: [0.03, 0.03, 0.04], vignette: 0.28, grain: 0.02, aberration: 0, speedBlur: 0.15, rays: 1.2 });
     call(ctx, 'setGodRays', 1.5, [1.0, 0.62, 0.26]);
-    call(ctx, 'setPixelation', 2);
+    call(ctx, 'setPixelation', 1);
     setProp(ctx.fog, 'near', 2200); setProp(ctx.fog, 'far', 24000); try { if (ctx.fog && ctx.fog.color) ctx.fog.color.setRGB(0.16, 0.12, 0.09); } catch (e) {}
     if (ctx.clouds) ctx.clouds.visible = false;
 
     // ---- ramps: scratched, flour-dusted floorboards
     var rm = ctx.rampMat;
-    if (wood) call(ctx, 'setRampMaps', { map: woodT, normalMap: keep(texN(wood.nor, 1, 1)), normalScale: [1.3, 1.3] });
-    setProp(rm, 'roughness', 0.95); setProp(rm, 'metalness', 0); setProp(rm, 'envMapIntensity', 0.25); setProp(rm, 'clearcoat', 0);
-    call(ctx, 'setRampFx', { macro: 0.4, wear: 0.5, detail: 0.7, scale: 1.1, wet: 0.08, wetColor: [0.25, 0.14, 0.07], dust: 0.55, clearcoat: 0, sheen: 0 });
-    try { if (rm && rm.emissive) { rm.emissive.setRGB(.16, .1, .06); rm.emissiveIntensity = .8; } } catch (e) {}
+    var tiles = tileTextures();
+    if (tiles) call(ctx, 'setRampMaps', { map: keep(texN(tiles.col, 1, 1)), normalMap: keep(texN(tiles.nor, 1, 1)), normalScale: [1.0, 1.0] });
+    else if (wood) call(ctx, 'setRampMaps', { map: woodT, normalMap: keep(texN(wood.nor, 1, 1)), normalScale: [1.3, 1.3] });
+    setProp(rm, 'roughness', 0.42); setProp(rm, 'metalness', 0); setProp(rm, 'envMapIntensity', 0.7); setProp(rm, 'clearcoat', 0.45); setProp(rm, 'clearcoatRoughness', 0.3);
+    call(ctx, 'setRampFx', { macro: 0.15, wear: 0.2, detail: 0.35, scale: 1, wet: 0, dust: 0.15, clearcoat: 0.45, sheen: 0 });
+    try { if (rm && rm.emissive) { rm.emissive.setRGB(.05, .04, .03); rm.emissiveIntensity = 1; } } catch (e) {}
     var sl = ctx.slabMat; if (sl) { setHex(sl, 0x4a3828); setProp(sl, 'roughness', 1); setProp(sl, 'metalness', 0); }
 
     // ---- textures + materials for props

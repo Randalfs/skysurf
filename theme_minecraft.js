@@ -133,12 +133,10 @@
     var R = prng(4242), cy, cx;
     for (cy = 0; cy < 5; cy++) for (cx = 0; cx < 8; cx++) {
       var id, q = R();
-      if (cx === 0 || cx === 7) id = q < 0.8 ? 29 : 30;
-      else if (cx === 1 || cx === 6) id = ((cy + cx) % 2) ? 28 : (q < 0.5 ? 12 : 28);
-      else if (cx === 2) id = (cy % 2) ? 31 : 30;
-      else if (cx === 5) id = (cy % 2) ? 30 : 31;
-      else id = q < 0.1 ? 13 : q < 0.17 ? 14 : q < 0.6 ? 3 : 15;
-      var mult = 0.88 + R() * 0.24, rr = prng(900 + cy * 17 + cx * 5);
+      if (cx === 0 || cx === 7) id = q < 0.75 ? 15 : 3;            // cobblestone edges
+      else if (cx === 1 || cx === 6) id = 12;                       // oak plank kerb
+      else id = q < 0.04 ? 13 : q < 0.07 ? 14 : 0;                  // grass top, rare gold/diamond ore
+      var mult = 0.94 + R() * 0.12, rr = prng(900 + cy * 17 + cx * 5);
       for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
         var p = paint(id, x, y, rr()), bev = 1, hb = 0;
         if (x === 0 || y === 0) { bev = 1.14; hb = 20; } else if (x === 15 || y === 15) { bev = 0.78; hb = -40; }
@@ -355,15 +353,15 @@
     var atlas = buildAtlas(), ramp = buildRamp();
     call(ctx, 'setSky', [0.28, 0.52, 0.96], [0.6, 0.79, 1.0], [0.82, 0.93, 1.0], 0.8);
     call(ctx, 'setEnv', 0.28);
-    call(ctx, 'setLights', { hemi: 1.05, sun: 1.25, sunColor: 0xfff1d0, hemiSky: 0xcfe6ff, hemiGround: 0x8c9a6c });
+    call(ctx, 'setLights', { hemi: 0.85, sun: 1.6, sunColor: 0xfff1d0, hemiSky: 0xcfe6ff, hemiGround: 0x8c9a6c });
     call(ctx, 'setTone', 1.0, 'neutral');
     call(ctx, 'recolorRamps', [0xffffff], 0.78, 1.08);
     call(ctx, 'rimColor', 0xffd23a);
     call(ctx, 'streakColor', 0xffffff);
     call(ctx, 'setHud', { font: '"Courier New","Lucida Console",monospace', accent: '#7ee34a', accent2: '#ffd23a', text: '#ffffff' });
-    call(ctx, 'setPost', { bloom: 0.55, bloomThreshold: 1.08, saturation: 1.12, contrast: 1.04, exposure: 1.0, tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0.12, grain: 0, aberration: 0, scanlines: 0, speedBlur: 0.35, rays: 0.5 });
-    call(ctx, 'setGodRays', 0.5, [1.0, 0.94, 0.72]);
-    call(ctx, 'setPixelation', 3);
+    call(ctx, 'setPost', { bloom: 0.35, bloomThreshold: 1.2, saturation: 1.15, contrast: 1.1, exposure: 1.05, tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0.12, grain: 0, aberration: 0, scanlines: 0, speedBlur: 0.3, rays: 0.7 });
+    call(ctx, 'setGodRays', 0.7, [1.0, 0.94, 0.72]);
+    call(ctx, 'setPixelation', 1);
     call(ctx, 'setRampFx', { macro: 0.12, wear: 0, detail: 0.1, scale: 1, wet: 0, dust: 0 });
     setProp(ctx.fog, 'near', 5000); setProp(ctx.fog, 'far', 24000);
     var rm = ctx.rampMat;
