@@ -1,0 +1,34 @@
+JUNGLE PROP BRIEF — "Abyssal Overgrowth" theme of the Skysurf browser game (Three.js r160, global THREE, classic script).
+
+YOU WRITE EXACTLY ONE FILE: props/jungle_<id>.js  (id given in your task). Do not edit any other file.
+Validate: from the skysurf/ folder run   node test_prop.js props/jungle_<id>.js   — it must print PASS. Iterate until it does.
+
+READ FIRST: skysurf_propkit.js (SkyPropKit: part, merge, mesh, cyl, cone, sphere, ico, rock, rng...) and jungle_kit.js (JungleKit:
+leaf, frond, vine, leafMesh, mergeGeos, PAL). Look at props/jungle_zz_sample.js for a minimal working example.
+
+FILE SHAPE:
+(window.JungleProps = window.JungleProps || []).push({ id: '<id>', cat: '<cat>', size: <approx height in units>, build: function (T, r) {
+  var K = SkyPropKit, J = JungleKit, P = J.PAL, g = new T.Group();
+  ... build parts arrays, then g.add(J.leafMesh(leafParts, r)); g.add(K.mesh(woodParts, r)); g.add(J.leafMesh(glowParts, r, true)); ...
+  return g;
+}});
+- cat: 'ground' (plants/rocks/ruins standing on the jungle floor), 'tree' (big trees, 2-5x taller), 'hang' (vines/curtains/hanging
+  things; origin at the TOP, hangs down -Y), 'float' (floating spores, glowing jellyfish-plants, drifting seed pods), 'far' (huge
+  distant silhouettes: giant trees, mountains of foliage).
+- Origin at base-bottom (except 'hang' = top), front faces +Z, size = rough height in units (the loader rescales), keep detail
+  readable from 20-80 m away.
+- Use ONLY r() for randomness (seeded). No Math.random, no textures, no network, no DOM.
+- Budget: <= 2400 triangles (test fails above 2600). Prefer FEWER, BETTER shaped leaves over many cubes.
+- Optional animation: set mesh.userData.update = function (t, dt) {...} — allocation-free (no new objects per frame), slow
+  pulse/bob/rotate only. Foliage built with J.leafMesh already sways in the wind automatically.
+
+LOOK — THIS IS THE WHOLE POINT:
+"Abyssal Overgrowth" = a deep, wet, bioluminescent rainforest at dusk, half-drowned in teal mist (Avatar's Pandora x Ori x
+Uncharted jungle). It must read as a REAL LUSH JUNGLE: layered, overlapping leaves of different shapes and sizes, drooping
+tips, V-folded blades, colour variation leaf to leaf (lerp between P.leafDeep / P.leaf / P.leafLight / P.leafTeal, add jitter
+.08-.15 in K.part options), moss on wood and stone, roots, vines wrapping things. NEVER use boxes or spheres as leaves; leaves
+must come from J.leaf / J.frond / J.vine. Trunks: tapered K.cyl with 6-8 radial segments, slightly bent (stack 3-5 segments
+with small rotations), buttress roots as flattened cones. Add 5-15% bioluminescent accents with glow meshes (J.leafMesh(parts,r,true)
+or K.mesh(parts,r,true)) using P.glowTeal / glowCyan / glowMagenta / glowLime: glowing veins (thin leaf strips laid on
+the midrib), glowing fruit, spore tips, flower centres, mushroom gills. Dark base colours, glowing accents: high contrast.
+Avoid pastel, avoid flat single-colour blobs.

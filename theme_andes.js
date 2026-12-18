@@ -110,7 +110,7 @@
       var pt = path[Math.min(PL - 1, idx)], side = rnd() < .5 ? -1 : 1, lat = (latMin + rnd() * (latMax - latMin)) * side;
       return [pt.p[0] + pt.r[0] * lat, pt.p[1] - DROP, pt.p[2] + pt.r[2] * lat, pt];
     }
-    var NC = 760, canG = keep(new T.IcosahedronGeometry(1, 1)), canM = keep(new T.MeshLambertMaterial({ flatShading: true })), cans = new T.InstancedMesh(canG, canM, NC), dm = new T.Object3D(), col = new T.Color();
+    var NC = 760, canG = keep(window.JungleKit ? window.JungleKit.leafClump(56, prng(31)) : new T.IcosahedronGeometry(1, 1)), canM = keep(new T.MeshLambertMaterial(window.JungleKit ? { vertexColors: true } : { flatShading: true })), cans = new T.InstancedMesh(canG, canM, NC), dm = new T.Object3D(), col = new T.Color();
     var greens = [[.07, .22, .07], [.12, .32, .08], [.2, .42, .1], [.05, .17, .08], [.3, .5, .12], [.1, .28, .16]];
     var NT = Math.floor(NC / 2), trG = keep(new T.CylinderGeometry(.55, 1, 1, 6)), trM = keep(new T.MeshLambertMaterial({ color: 0x4a3524, flatShading: true })), trs = new T.InstancedMesh(trG, trM, NT);
     var ti = 0;
@@ -133,7 +133,7 @@
       }
       var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return keep(g);
     })();
-    var NG = 2600, grM = keep(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })), grass = new T.InstancedMesh(bladeG, grM, NG);
+    var NG = 2600, grM = keep(new T.MeshLambertMaterial({ vertexColors: true })), grass = new T.InstancedMesh(bladeG, grM, NG);
     for (i = 0; i < NG && PL > 4; i++) {
       var gp = floorPos(Math.floor(rnd() * PL), 300, 8000), gs = 110 + rnd() * 240;
       dm.position.set(gp[0], gp[1], gp[2]); dm.scale.set(gs * (.8 + rnd() * .8), gs * (.9 + rnd() * .9), gs * .3); dm.rotation.set(0, rnd() * 6, 0); dm.updateMatrix(); grass.setMatrixAt(i, dm.matrix);
@@ -176,13 +176,17 @@
     P.forEach(function (p) { (by[p.cat] = by[p.cat] || []).push(p); });
     var CFG = { island: { n: 44, lat: [1900, 5600], dy: [-1500, -350], tg: [650, 1300], earth: 1 }, far: { n: 7, lat: [9000, 14000], dy: [-1500, -1500], tg: [4500, 7000] },
       hero: { n: 12, lat: [3300, 6800], dy: [-1500, -700], tg: [1900, 3400], earth: 1 }, sky: { n: 20, lat: [1700, 5200], dy: [250, 1500], tg: [500, 1100] } };
-    var props = [], updaters = [];
+    var props = [], updaters = [], pq = [], grow = [], pqi = 0;
     if (pk && PL > 4) Object.keys(CFG).forEach(function (cat) {
       var list = by[cat]; if (!list || !list.length) return; var c = CFG[cat], bag = [], k;
       for (k = 0; k < c.n; k++) {
         if (!bag.length) bag = list.slice().sort(function () { return rnd() - .5; });
-        var def = bag.pop(), o;
-        try { o = def.build(T, pk.rng(Math.floor(rnd() * 1e9))); } catch (e) { console.error('andes prop ' + def.id, e); continue; }
+        var def = bag.pop(); pq.push(mkJob(def, c, k, Math.floor(rnd() * 1e9), rnd(), rnd(), rnd(), rnd(), rnd(), rnd(), rnd()));
+      }
+    });
+    function mkJob(def, c, k, seed, r1, r2, r3, r4, r5, r6, r7) { return function () {
+        var o, i0 = 0, rr = [r1, r2, r3, r4, r5, r6, r7], rnd = function () { return rr[i0++ % 7]; };
+        try { o = def.build(T, pk.rng(seed)); } catch (e) { console.error('andes prop ' + def.id, e); return; }
         var idx = Math.min(PL - 1, Math.floor((k + rnd() * .9) / c.n * PL)), pt = path[idx], side = rnd() < .5 ? -1 : 1, lat = c.lat[0] + rnd() * (c.lat[1] - c.lat[0]);
         var sc = (c.tg[0] + rnd() * (c.tg[1] - c.tg[0])) / (def.size || 400); o.scale.multiplyScalar(sc);
         var py = pt.p[1] + c.dy[0] + rnd() * (c.dy[1] - c.dy[0]), px = pt.p[0] + pt.r[0] * lat * side, pz = pt.p[2] + pt.r[2] * lat * side;
@@ -191,11 +195,13 @@
           var e = new T.Mesh(islGeo, islMat), er = (def.size || 400) * sc * .55 + 300; e.scale.set(er, er * .55, er); e.position.set(px, py - er * .05, pz); e.rotation.y = rnd() * 6; ctx.add(e); props.push(e);
         }
         o.traverse(function (m) { if (m.userData && typeof m.userData.update === 'function') updaters.push(m); });
-      }
-    });
+        o.userData.__fs = o.scale.clone(); o.userData.__b = -1; o.scale.multiplyScalar(.001); grow.push(o);
+    }; }
 
     ctx.addAnimated(function (t, dt) {
       if (!alive) return; frame++;
+      if (pqi < pq.length) { var t0 = performance.now(); while (pqi < pq.length && performance.now() - t0 < 3) pq[pqi++](); }
+      for (var gi = grow.length - 1; gi >= 0; gi--) { var go = grow[gi]; if (go.userData.__b < 0) go.userData.__b = t; var gk = Math.min(1, (t - go.userData.__b) / .7), ge = 1 - Math.pow(1 - gk, 3); go.scale.copy(go.userData.__fs).multiplyScalar(.001 + .999 * ge); if (gk >= 1) grow.splice(gi, 1); }
       var cx = cam.position.x, cz = cam.position.z;
       if (frame % 8 === 1 && PL) { var ty = pathYAt(cx, cz) - DROP; gy += (ty - gy) * .5; }
       ground.position.set(cx, gy, cz);
