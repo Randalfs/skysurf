@@ -124,3 +124,5 @@ meta = {"verts": len(P) // 3, "tris": len(I) // 3, "bones": nb, "boneNames": [ba
         "credit": "Fists (2025) | First Person Animations by 1Matzh (CC BY 4.0), based on Adult Male Arms and Hands by NoneCG"}
 json.dump(meta, open(OUT + "hand5.json", "w"))
 print("EXPORTED", len(blob), meta["frames"])
+# The game loads hand5/hand5_data.js (base64 of hand5.bin + meta): build it from h5out with
+#   python3 -c "import base64,json;m=json.load(open('hand5.json'));b=open('hand5.bin','rb').read();open('hand5_data.js','w').write('window.Hand5Data={meta:'+json.dumps(m)+',b64:\"'+base64.b64encode(b).decode()+'\"};\n')"

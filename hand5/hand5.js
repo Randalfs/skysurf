@@ -7,7 +7,9 @@
   var D = null, P = null, TEX = null;
   function load() {
     if (P) return P;
-    P = Promise.all([fetch(BASE + 'hand5.json' + V).then(function (r) { return r.json(); }), fetch(BASE + 'hand5.bin' + V).then(function (r) { return r.arrayBuffer(); })]).then(function (res) {
+    var src = window.Hand5Data ? Promise.resolve([window.Hand5Data.meta, (function (s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; })(window.Hand5Data.b64)])
+      : Promise.all([fetch(BASE + 'hand5.json' + V).then(function (r) { return r.json(); }), fetch(BASE + 'hand5.bin' + V).then(function (r) { return r.arrayBuffer(); })]);
+    P = src.then(function (res) {
       var m = res[0], b = res[1], o = 0, nv = m.verts, nb = m.bones;
       function f32(n) { var a = new Float32Array(b, o, n); o += n * 4; return a; }
       var pos = f32(nv * 3), nor = f32(nv * 3), uv = f32(nv * 2);
