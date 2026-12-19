@@ -61,9 +61,13 @@
   }
 
   /* ---------- visuals ---------- */
-  var geo = null, TRAIL = 24;
+  var geo = null, TRAIL = 24, SPRAY = 40;
   function mkGeo() {
-    geo = { body: new THREE.CapsuleGeometry(14, 30, 4, 10), head: new THREE.SphereGeometry(11, 12, 8), visor: new THREE.BoxGeometry(14, 5, 8) };
+    geo = {
+      ball: new THREE.SphereGeometry(1, 16, 12), cone: new THREE.ConeGeometry(1, 1, 10),
+      flip: new THREE.SphereGeometry(1, 10, 8)
+    };
+    geo.flip.translate(0, 0, 0);
   }
   function mkLabel(text, color) {
     var c = document.createElement('canvas'); c.width = 512; c.height = 96; var g = c.getContext('2d');
@@ -76,26 +80,54 @@
   }
   function mkGhost(data, color, label) {
     if (!geo) mkGeo();
-    var mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false });
-    var root = new THREE.Group(), pivot = new THREE.Group(); root.userData.noClear = 1; root.add(pivot);
-    var body = new THREE.Mesh(geo.body, mat); body.position.y = 0; pivot.add(body);
-    var head = new THREE.Mesh(geo.head, mat); head.position.y = 34; pivot.add(head);
-    var visor = new THREE.Mesh(geo.visor, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false })); visor.position.set(0, 35, -9); pivot.add(visor);
-    var tp = new Float32Array(TRAIL * 3), tc = new Float32Array(TRAIL * 3), tg = new THREE.BufferGeometry(), i, cc = new THREE.Color(color);
-    for (i = 0; i < TRAIL; i++) { var f = 1 - i / TRAIL; tc[i * 3] = cc.r * f; tc[i * 3 + 1] = cc.g * f; tc[i * 3 + 2] = cc.b * f; }
+    var cc = new THREE.Color(color), i, OP = .62;
+    function M(c, op) { return new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op || OP, depthWrite: false }); }
+    var mats = {
+      back: M(new THREE.Color(0x14182a).lerp(cc, .18)), belly: M(new THREE.Color(0xffffff).lerp(cc, .22)),
+      orange: M(0xff9a1e), eye: M(0xffffff, .9), pupil: M(0x05060a, .95),
+      glow: new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: .14, blending: THREE.AdditiveBlending, depthWrite: false })
+    };
+    var root = new THREE.Group(), pivot = new THREE.Group(), peng = new THREE.Group(); root.userData.noClear = 1; root.add(pivot); pivot.add(peng);
+    function mesh(g, m, px, py, pz, sx, sy, sz, par) { var o = new THREE.Mesh(g, m); o.position.set(px, py, pz); o.scale.set(sx, sy, sz); (par || peng).add(o); return o; }
+    /* forward is -z; lying on belly */
+    mesh(geo.ball, mats.back, 0, 0, 0, 12, 9, 24);                   /* back/body */
+    mesh(geo.ball, mats.belly, 0, -3.2, -2, 10, 7, 22);              /* white belly, peeks at sides + underside */
+    mesh(geo.ball, mats.belly, 0, 0.5, -17, 7.4, 7, 9);              /* white chest front */
+    mesh(geo.ball, mats.back, 0, 7, -25, 8.4, 8, 9);                 /* head, raised */
+    mesh(geo.ball, mats.belly, 0, 5.2, -29.5, 5.4, 4.6, 4);          /* white face patch */
+    var beak = mesh(geo.cone, mats.orange, 0, 5.4, -35, 2.8, 8, 2.8); beak.rotation.x = -Math.PI / 2;
+    mesh(geo.ball, mats.eye, -3.8, 9.2, -29.5, 1.9, 2.2, 1.9); mesh(geo.ball, mats.eye, 3.8, 9.2, -29.5, 1.9, 2.2, 1.9);
+    mesh(geo.ball, mats.pupil, -4.3, 9.3, -31, 1, 1.2, .9); mesh(geo.ball, mats.pupil, 4.3, 9.3, -31, 1, 1.2, .9);
+    var tail = mesh(geo.cone, mats.back, 0, 1, 25, 3.5, 9, 2.2); tail.rotation.x = Math.PI / 2 + .2;
+    mesh(geo.ball, mats.orange, -5, -5.6, 21, 3.6, 1.1, 6.5).rotation.y = .25;   /* feet trail behind */
+    mesh(geo.ball, mats.orange, 5, -5.6, 21, 3.6, 1.1, 6.5).rotation.y = -.25;
+    /* flippers: pivot at shoulder, blade extends outward */
+    var fl = new THREE.Group(), fr = new THREE.Group(); fl.position.set(-10, 0, -9); fr.position.set(10, 0, -9); peng.add(fl); peng.add(fr);
+    mesh(geo.flip, mats.back, -9, 0, 3, 11, 1.8, 5, fl).rotation.y = .35; mesh(geo.flip, mats.back, 9, 0, 3, 11, 1.8, 5, fr).rotation.y = -.35;
+    mesh(geo.ball, mats.glow, 0, 3, -4, 17, 14, 36);                 /* soft ghost glow shell */
+    var tp = new Float32Array(TRAIL * 3), tc = new Float32Array(TRAIL * 3), tg = new THREE.BufferGeometry();
+    for (i = 0; i < TRAIL; i++) { var f = (1 - i / TRAIL) * .5; tc[i * 3] = cc.r * f; tc[i * 3 + 1] = cc.g * f; tc[i * 3 + 2] = cc.b * f; }
     tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tg.setDrawRange(0, 0);
     var trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     trail.frustumCulled = false; trail.visible = false;
-    var lab = mkLabel(label, '#' + cc.getHexString()); lab.position.y = 78; root.add(lab);
+    /* snow spray particles (world space) */
+    var sp = new Float32Array(SPRAY * 3), sc2 = new Float32Array(SPRAY * 3), sv = new Float32Array(SPRAY * 3), sl = new Float32Array(SPRAY), sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc2, 3));
+    var spray = new THREE.Points(sg, new THREE.PointsMaterial({ size: 9, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+    spray.frustumCulled = false; spray.visible = false;
+    var lab = mkLabel(label, '#' + cc.getHexString()); lab.position.y = 58; root.add(lab);
     root.visible = false; root.frustumCulled = false;
-    return { d: data, trail: trail, root: root, pivot: pivot, mat: mat, tp: tp, tg: tg, tn: 0, lab: lab, lx: 0, ly: 0, lz: 0, shown: false };
+    return { d: data, trail: trail, root: root, pivot: pivot, peng: peng, fl: fl, fr: fr, mats: mats, tp: tp, tg: tg, tn: 0, lab: lab, lx: 0, ly: 0, lz: 0, shown: false,
+      spray: spray, sg: sg, sp: sp, sc: sc2, sv: sv, sl: sl, sk: 0, pt: 0, snow: new THREE.Color(0xffffff).lerp(cc, .3) };
   }
   function disposeGhost(e) {
-    if (!e) return; if (e.root.parent) e.root.parent.remove(e.root); if (e.trail.parent) e.trail.parent.remove(e.trail); e.trail.material.dispose();
-    e.mat.dispose(); e.tg.dispose(); e.lab.material.map.dispose(); e.lab.material.dispose();
+    if (!e) return; if (e.root.parent) e.root.parent.remove(e.root); if (e.trail.parent) e.trail.parent.remove(e.trail); if (e.spray.parent) e.spray.parent.remove(e.spray);
+    e.trail.material.dispose(); e.spray.material.dispose(); e.sg.dispose(); e.tg.dispose();
+    for (var k in e.mats) e.mats[k].dispose();
+    e.lab.material.map.dispose(); e.lab.material.dispose();
   }
-  function setShown(e, v) { if (e && e.shown !== v) { e.shown = v; e.root.visible = v; e.trail.visible = v; if (!v) e.tn = 0; } }
-  function resetTrail(e) { e.tn = 0; e.tg.setDrawRange(0, 0); }
+  function setShown(e, v) { if (e && e.shown !== v) { e.shown = v; e.root.visible = v; e.trail.visible = v; e.spray.visible = v; if (!v) { e.tn = 0; e.pt = 0; e.sl.fill(0); e.sc.fill(0); e.sg.attributes.color.needsUpdate = true; } } }
+  function resetTrail(e) { e.tn = 0; e.tg.setDrawRange(0, 0); e.sl.fill(0); e.sc.fill(0); e.pt = 0; }
 
   function place(e, t, cam, time) {
     var d = e.d, f = t * HZ, i = f | 0;
@@ -104,16 +136,38 @@
     var x = d.x[i] + (d.x[i + 1] - d.x[i]) * f, y = d.y[i] + (d.y[i + 1] - d.y[i]) * f, z = d.z[i] + (d.z[i + 1] - d.z[i]) * f;
     var yw = d.yaw[i] + (d.yaw[i + 1] - d.yaw[i]) * f;
     setShown(e, true);
-    e.root.position.set(x, y + 16, z); e.pivot.rotation.y = yw;
-    e.mat.opacity = .3 + .08 * Math.sin(time * 4);
+    e.root.position.set(x, y + 12, z); e.pivot.rotation.y = yw;
+    var fa = .28 + .32 * Math.sin(time * 9 + (e.d.n % 7));
+    e.fl.rotation.z = fa; e.fr.rotation.z = -fa;
+    e.peng.rotation.z = .05 * Math.sin(time * 5); e.peng.position.y = .8 * Math.sin(time * 7);
+    var gm = e.mats.glow; gm.opacity = .12 + .05 * Math.sin(time * 4);
     var sz = Math.max(1, Math.min(5, cam.position.distanceTo(e.root.position) / 700)); e.lab.scale.set(190 * sz, 36 * sz, 1);
+    var dx = x - e.lx, dy = y - e.ly, dz = z - e.lz, moved = dx * dx + dy * dy + dz * dz;
+    /* snow spray: age, drift, fade; spawn behind while moving */
+    var dt = e.pt ? Math.min(.1, Math.max(0, time - e.pt)) : 0; e.pt = time;
+    var sp = e.sp, sv = e.sv, sl = e.sl, sc = e.sc, k, a, sn = e.snow;
+    for (k = 0; k < SPRAY; k++) {
+      if (sl[k] > 0) {
+        sl[k] -= dt * 1.6; sv[k * 3 + 1] -= 90 * dt;
+        sp[k * 3] += sv[k * 3] * dt; sp[k * 3 + 1] += sv[k * 3 + 1] * dt; sp[k * 3 + 2] += sv[k * 3 + 2] * dt;
+        a = Math.max(0, sl[k]) * .6; sc[k * 3] = sn.r * a; sc[k * 3 + 1] = sn.g * a; sc[k * 3 + 2] = sn.b * a;
+      } else { sc[k * 3] = sc[k * 3 + 1] = sc[k * 3 + 2] = 0; }
+    }
+    if (moved > 100 && dt > 0) {
+      var sx = Math.sin(yw), cz = Math.cos(yw), n2 = 2;
+      while (n2--) {
+        k = e.sk; e.sk = (k + 1) % SPRAY; var side = Math.random() < .5 ? -1 : 1, bk = 22 + Math.random() * 8;
+        sp[k * 3] = x + sx * bk + cz * side * 8; sp[k * 3 + 1] = y + 4; sp[k * 3 + 2] = z + cz * bk - sx * side * 8;
+        sv[k * 3] = cz * side * (30 + Math.random() * 50) + sx * 40; sv[k * 3 + 1] = 50 + Math.random() * 60; sv[k * 3 + 2] = -sx * side * (30 + Math.random() * 50) + cz * 40; sl[k] = 1;
+      }
+    }
+    e.sg.attributes.position.needsUpdate = true; e.sg.attributes.color.needsUpdate = true;
     /* trail: push a point when moved enough */
-    var dx = x - e.lx, dy = y - e.ly, dz = z - e.lz;
-    if (e.tn === 0 || dx * dx + dy * dy + dz * dz > 400) {
-      var tp = e.tp, k = Math.min(e.tn, TRAIL - 1);
+    if (e.tn === 0 || moved > 400) {
+      var tp = e.tp; k = Math.min(e.tn, TRAIL - 1);
       for (; k > 0; k--) { tp[k * 3] = tp[k * 3 - 3]; tp[k * 3 + 1] = tp[k * 3 - 2]; tp[k * 3 + 2] = tp[k * 3 - 1]; }
       e.lx = x; e.ly = y; e.lz = z; if (e.tn < TRAIL) e.tn++;
-      tp[0] = x; tp[1] = y + 16; tp[2] = z;
+      tp[0] = x; tp[1] = y + 12; tp[2] = z;
     }
     e.tg.setDrawRange(0, e.tn); e.tg.attributes.position.needsUpdate = true;
   }
@@ -171,7 +225,7 @@
     var arr = [pb, world], i, e;
     for (i = 0; i < 2; i++) {
       e = arr[i]; if (!e) continue;
-      if (e.root.parent !== sc) { sc.add(e.root); sc.add(e.trail); }
+      if (e.root.parent !== sc) { sc.add(e.root); sc.add(e.trail); sc.add(e.spray); }
       if (show) place(e, rt, cam, time); else setShown(e, false);
     }
   }

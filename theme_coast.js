@@ -3,9 +3,12 @@
    gulls and grassy cliff tops under a crisp blue sky.
    Built from CC0 assets only (Kenney Nature Kit, Kenney Pirate Kit, Quaternius Ultimate Nature Pack) packed into
    nature/pack_coast.js and drawn through NatureKit geometry, plus procedural ribbons for sea, foam and cliffs.
-   Layout rules: nothing sits within 2500 units sideways of the path (cliff foot starts at 2800, scenery further out),
-   nothing hangs over the flight corridor, and every height is relative to the nearby path point, because the course
-   descends thousands of units. No shadows; instancing and merged geometry keep draw calls low. */
+   Layout rules: nothing sits within 2600 units sideways of any path point (cliff foot starts at 2800, scenery further
+   out, and every scenery item also keeps its own footprint radius clear), nothing hangs over the flight corridor, and
+   every height is relative to the nearby path point, because the course descends thousands of units.
+   Look: warm sandstone floor (not chalk white), saturated strata in the cliff face with dark bedding lines, a
+   turquoise-to-cobalt sea graded by vertex colour, and two surf lines at the cliff foot. No shadows; instancing and
+   merged geometry keep draw calls low. */
 (function () {
   'use strict';
   var PACK = 'coast', PI = Math.PI, TAU = Math.PI * 2;
@@ -92,10 +95,11 @@
   function seaCanvas() {
     var o = cv(256, 256); if (!o) return null;
     var g = o.g, r = prng(31337), i, x, y, rad;
-    g.fillStyle = 'rgb(44,176,188)'; g.fillRect(0, 0, 256, 256);
+    /* near-neutral albedo: the colour comes from the vertex gradient (turquoise shallows to cobalt deep water) */
+    g.fillStyle = 'rgb(214,234,236)'; g.fillRect(0, 0, 256, 256);
     for (i = 0; i < 90; i++) {
       x = r() * 256; y = r() * 256; rad = 14 + r() * 40;
-      g.fillStyle = 'rgba(' + (20 + r() * 40 | 0) + ',' + (150 + r() * 50 | 0) + ',' + (170 + r() * 40 | 0) + ',0.35)';
+      g.fillStyle = 'rgba(' + (150 + r() * 40 | 0) + ',' + (190 + r() * 25 | 0) + ',' + (200 + r() * 25 | 0) + ',0.4)';
       g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
     }
     for (i = 0; i < 260; i++) {
@@ -175,7 +179,8 @@
     var rampMap = tex(rampAlbedo(256, h, prng(99)), true, 1, 1);
     var rampNrm = tex(rampNormal(256, h, 2.2), false, 1, 1);
     call(ctx, 'setRampMaps', { map: rampMap, normalMap: rampNrm, normalScale: [0.55, 0.55] });
-    call(ctx, 'recolorRamps', [0xf4ead2, 0xe9d7b2, 0xd9e8e8, 0xf0e2bd], 0.95, 1.15);
+    /* warm sandstone road (it was cream and read as snow) */
+    call(ctx, 'recolorRamps', [0xc98d52, 0xb9793f, 0xd9a86c, 0xa96a3c], 0.95, 1.15);
     var rm = ctx.rampMat;
     setProp(rm, 'roughness', 0.62); setProp(rm, 'metalness', 0.02); setProp(rm, 'envMapIntensity', 1.15);
     call(ctx, 'setRampFx', { macro: 0.2, wear: 0.2, detail: 0.35, scale: 1.0, wet: 0, dust: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.22 });
@@ -189,6 +194,19 @@
       m.scale.set(s * 1.6, s, s * 1.1); m.rotation.y = r() * PI * 2; m.frustumCulled = false;
       return m;
     });
+
+    /* folding courses: a terrain vertex that sits in the flight corridor of a path point within 2600 sideways (less than
+       1200 below it) is lowered under that point, so a ribbon never rises into the racing line. Flat courses are untouched. */
+    function keepUnderCourse(arr) {
+      for (var q = 0; q < arr.length; q += 3) {
+        var x = arr[q], y = arr[q + 1], z = arr[q + 2];
+        for (var a = 0; a < PL; a++) {
+          var dx = AR[a].p[0] - x, dz = AR[a].p[2] - z;
+          if (dx * dx + dz * dz < 6760000 && y > AR[a].p[1] - 1200) y = Math.min(y, AR[a].p[1] - 1500);
+        }
+        arr[q + 1] = y;
+      }
+    }
 
     /* ---------- sea: one ribbon far below the course, columns: under the cliff foot, centre, open water, horizon */
     var rows = [], ri;
@@ -207,12 +225,19 @@
       var a0 = j * LS.length + c, a1 = a0 + LS.length;
       si.push(a0, a1, a0 + 1, a1, a1 + 1, a0 + 1);
     }
+    /* water colour by lateral column: turquoise in the shallows under the cliff, cobalt out at sea, deeper toward the horizon */
+    var SEA_COL = [new T.Color(0x3fdcc6), new T.Color(0x18a4c9), new T.Color(0x0b63ad), new T.Color(0x0a4a8c)];
+    var sc2 = [];
+    for (j = 0; j < R; j++) for (c = 0; c < LS.length; c++) sc2.push(SEA_COL[c].r, SEA_COL[c].g, SEA_COL[c].b);
+    keepUnderCourse(sp);
     var seaGeo = keep(new T.BufferGeometry());
     seaGeo.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
     seaGeo.setAttribute('uv', new T.Float32BufferAttribute(su, 2));
+    seaGeo.setAttribute('color', new T.Float32BufferAttribute(sc2, 3));
     seaGeo.setIndex(si); seaGeo.computeVertexNormals();
     var seaTexture = tex(seaCanvas(), true, 1, 1);
-    var seaMat = keep(new T.MeshStandardMaterial({ color: 0xffffff, map: seaTexture, roughness: 0.2, metalness: 0.0, envMapIntensity: 1.3 })); mats.push(seaMat);
+    /* roughness 0.2 and envMapIntensity 1.3 are kept on purpose: theme_coast_l11.js finds the sea by these values */
+    var seaMat = keep(new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: seaTexture, roughness: 0.2, metalness: 0.0, envMapIntensity: 1.3 })); mats.push(seaMat);
     var seaMesh = new T.Mesh(seaGeo, seaMat); seaMesh.frustumCulled = false; seaMesh.userData.noClear = 1;
     call(ctx, 'add', seaMesh);
 
@@ -227,6 +252,7 @@
       var f0 = j * FL.length + c, f1 = f0 + FL.length;
       fi.push(f0, f1, f0 + 1, f1, f1 + 1, f0 + 1);
     }
+    keepUnderCourse(fp);
     var foamGeo = keep(new T.BufferGeometry());
     foamGeo.setAttribute('position', new T.Float32BufferAttribute(fp, 3));
     foamGeo.setAttribute('uv', new T.Float32BufferAttribute(fu, 2));
@@ -235,9 +261,29 @@
     var foamMesh = new T.Mesh(foamGeo, foamMat); foamMesh.frustumCulled = false; foamMesh.userData.noClear = 1;
     call(ctx, 'add', foamMesh);
 
+    /* second, fainter surf line further out, so the break reads as a set of waves rather than one white edge */
+    var fp2 = [], fu2 = [], fi2 = [], FL2 = [-CX - 1180, -CX - 1040, -CX - 900];
+    for (j = 0; j < R; j++) {
+      var Pf2 = AR[rows[j]], gf2 = seaY(Pf2) + 6;
+      for (c = 0; c < FL2.length; c++) { fp2.push(Pf2.p[0] + Pf2.r[0] * FL2[c], gf2, Pf2.p[2] + Pf2.r[2] * FL2[c]); fu2.push(j * 0.25, c * 0.5); }
+    }
+    for (j = 0; j < R - 1; j++) for (c = 0; c < FL2.length - 1; c++) {
+      var h0 = j * FL2.length + c, h1 = h0 + FL2.length;
+      fi2.push(h0, h1, h0 + 1, h1, h1 + 1, h0 + 1);
+    }
+    keepUnderCourse(fp2);
+    var foamGeo2 = keep(new T.BufferGeometry());
+    foamGeo2.setAttribute('position', new T.Float32BufferAttribute(fp2, 3));
+    foamGeo2.setAttribute('uv', new T.Float32BufferAttribute(fu2, 2));
+    foamGeo2.setIndex(fi2); foamGeo2.computeVertexNormals();
+    var foamMat2 = keep(new T.MeshBasicMaterial({ color: 0xeaf8fb, map: foamTexture, transparent: true, opacity: 0.45, depthWrite: false, side: T.DoubleSide })); mats.push(foamMat2);
+    var foamMesh2 = new T.Mesh(foamGeo2, foamMat2); foamMesh2.frustumCulled = false; foamMesh2.userData.noClear = 1;
+    call(ctx, 'add', foamMesh2);
+
     /* ---------- cliffs: one ribbon, stepped profile per row: talus, layered face, grassy clifftop running to HW */
     var rockTexture = tex(cliffAlbedo(256, fbm(256, prng(555))), true, 1, 1);
-    var STRATA = [0xf0e4c8, 0xdcbc8e, 0xc4915f, 0xa89a88, 0xe6d3a8].map(function (hx) { return new T.Color(hx); });
+    /* strata: cream limestone, ochre, rust sandstone, grey granite and buff, with dark bedding lines between beds */
+    var STRATA = [0xf3e2bd, 0xe2a96a, 0xc2703f, 0x9b9189, 0xead6a4].map(function (hx) { return new T.Color(hx); });
     var GRASS = new T.Color(0x6fae4a), TALUS = new T.Color(0x8c8676), WET = new T.Color(0x2f6f6b);
     var cp = [], cu = [], cc = [], ci = [], prof = { lat: new Float32Array(K), h: new Float32Array(K), top: new Uint8Array(K) };
     function profile(p, jj) {
@@ -271,8 +317,9 @@
         } else if (k < 3) {
           col = TALUS;
         } else {
-          var band = Math.floor((hh + 30 * Math.sin(rows[j] * 0.2)) / 110), sc = STRATA[((band % 5) + 5) % 5];
-          var jit = 0.94 + 0.1 * hash(rows[j] * 7 + k * 3);
+          var yb = (hh + 30 * Math.sin(rows[j] * 0.2)) / 90, band = Math.floor(yb), sc = STRATA[((band % 5) + 5) % 5];
+          var bed = (yb - band) < 0.07 ? 0.7 : 1;   /* thin dark bedding plane at the base of each bed */
+          var jit = (0.94 + 0.1 * hash(rows[j] * 7 + k * 3)) * bed;
           col = new T.Color(sc.r * jit, sc.g * jit, sc.b * jit);
         }
         cc.push(col.r, col.g, col.b);
@@ -282,6 +329,7 @@
       var q0 = j * K + k, q1 = q0 + K;
       ci.push(q0, q1, q0 + 1, q1, q1 + 1, q0 + 1);
     }
+    keepUnderCourse(cp);
     var cliffGeo = keep(new T.BufferGeometry());
     cliffGeo.setAttribute('position', new T.Float32BufferAttribute(cp, 3));
     cliffGeo.setAttribute('uv', new T.Float32BufferAttribute(cu, 2));
@@ -299,7 +347,7 @@
     var TX = new Float64Array(PL), TZ = new Float64Array(PL), ti;
     for (ti = 0; ti < PL; ti++) { TX[ti] = AR[ti].p[0]; TZ[ti] = AR[ti].p[2]; }
     function clearOfCourse(x, z, R) {
-      var lim = (R + 2500) * (R + 2500);
+      var lim = (R + 2600) * (R + 2600);
       for (var q = 0; q < PL; q++) { var dx = TX[q] - x, dz = TZ[q] - z; if (dx * dx + dz * dz < lim) return false; }
       return true;
     }
@@ -315,8 +363,10 @@
           var pi = i0 + Math.floor(rnd() * (i1 - i0 + 1)), pt = AR[Math.min(PL - 1, pi)];
           var lat = it.lat[0] + (it.lat[1] - it.lat[0]) * rnd(), sp2 = it.spread || 300;
           var x = pt.p[0] + pt.r[0] * lat + (rnd() - 0.5) * sp2, z = pt.p[2] + pt.r[2] * lat + (rnd() - 0.5) * sp2;
-          if (!clearOfCourse(x, z, 0)) continue;
           var hgt = it.h[0] + (it.h[1] - it.h[0]) * rnd(), sc = hgt / Math.max(0.01, geo.userData.h);
+          /* clearance is 2600 from the course plus the item's own footprint, so no part of it reaches the racing line */
+          var fr = Math.max(80, hgt * Math.max(1, (geo.userData.w || 1) / Math.max(0.01, geo.userData.h || 1)));   /* footprint radius from the model's own width */
+          if (!clearOfCourse(x, z, fr)) continue;
           var y = (it.y ? it.y(pt) : seaY(pt)) - (it.sink || 0) * hgt;
           dm.position.set(x, y, z); dm.rotation.set((rnd() - 0.5) * (it.tilt || 0), rnd() * TAU, (rnd() - 0.5) * (it.tilt || 0));
           dm.scale.setScalar(sc); dm.updateMatrix();

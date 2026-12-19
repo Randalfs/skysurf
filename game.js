@@ -23,7 +23,7 @@ let rampMeshRef = null;
 const slabMat = new THREE.MeshStandardMaterial({ color: 0x3b2a73, roughness: .75, metalness: .15, side: THREE.DoubleSide });
 const slabPos = [];
 const post = (() => {
-  const DEF = { rays: .6, bloom: .4, bloomThreshold: .75, saturation: 1.1, contrast: 1.05, exposure: 1.15, tint: [1, 1, 1], lift: [0, 0, 0], vignette: .28, grain: .03, aberration: 0, scanlines: 0, speedBlur: .3, tm: 1 };
+  const DEF = { paint: 0, paintScale: 1, paintOutline: 1, rays: .6, bloom: .4, bloomThreshold: .75, saturation: 1.1, contrast: 1.05, exposure: 1.15, tint: [1, 1, 1], lift: [0, 0, 0], vignette: .28, grain: .03, aberration: 0, scanlines: 0, speedBlur: .3, tm: 1 };
   const P = JSON.parse(JSON.stringify(DEF));
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -55,8 +55,36 @@ col+=(hash(uv*res+time)-.5)*grain;
 col*=1.-scan*.45*(.5+.5*sin(uv.y*res.y*3.14159));
 col+=flashC.rgb*flashC.a;col+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
 gl_FragColor=vec4(clamp(col,0.,1.),1.);}`, { tS: { value: null }, tB0: { value: null }, tB1: { value: null }, tB2: { value: null }, tB3: { value: null }, res: { value: new THREE.Vector2(1, 1) }, bloom: { value: 0 }, sat: { value: 1 }, con: { value: 1 }, exposure: { value: 1 }, vig: { value: 0 }, grain: { value: 0 }, aber: { value: 0 }, scan: { value: 0 }, time: { value: 0 }, speed: { value: 0 }, tm: { value: 1 }, tint: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3() }, dst: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, dstN: { value: 0 }, aspect: { value: 1 }, flashC: { value: new THREE.Vector4() }, sunUv: { value: new THREE.Vector2(.5, .5) }, rays: { value: 0 }, rayCol: { value: new THREE.Vector3(1, .85, .6) } });
+
+  const mPaint = mk(`varying vec2 vUv;uniform sampler2D t;uniform vec2 res;uniform float str,sc,outl,time;
+float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+void main(){vec2 px=1./res;float ss=sc*max(res.y/900.,.6);vec2 fp=vUv*res;
+float g=1.5*ss;vec2 e=px*g;
+float l00=lum(texture2D(t,vUv+e*vec2(-1,-1)).rgb),l10=lum(texture2D(t,vUv+e*vec2(0,-1)).rgb),l20=lum(texture2D(t,vUv+e*vec2(1,-1)).rgb);
+float l01=lum(texture2D(t,vUv+e*vec2(-1,0)).rgb),l21=lum(texture2D(t,vUv+e*vec2(1,0)).rgb);
+float l02=lum(texture2D(t,vUv+e*vec2(-1,1)).rgb),l12=lum(texture2D(t,vUv+e*vec2(0,1)).rgb),l22=lum(texture2D(t,vUv+e*vec2(1,1)).rgb);
+float gx=(l20+2.*l21+l22)-(l00+2.*l01+l02),gy=(l02+2.*l12+l22)-(l00+2.*l10+l20);
+float mag=length(vec2(gx,gy));
+float ang=mix(vn(fp/(60.*ss))*6.2832,atan(gy,gx)+1.5708,smoothstep(.04,.25,mag));
+vec2 T=vec2(cos(ang),sin(ang)),N=vec2(-T.y,T.x);
+float R=4.*ss;vec3 best=vec3(0.);float bv=1e9;vec3 c0=texture2D(t,vUv).rgb;
+for(int k=0;k<4;k++){float sx=(k==0||k==2)?-1.:1.,sy=(k<2)?-1.:1.;vec3 m=vec3(0.);float m2=0.;
+for(int i=0;i<2;i++)for(int j=0;j<2;j++){float a=(float(i)+1.)*.5*R,b=(float(j)+1.)*.5*R;vec2 o=(T*sx*a+N*sy*b)*px;vec3 c=texture2D(t,vUv+o).rgb;m+=c;m2+=lum(c)*lum(c);}
+m*=.25;float v=m2*.25-lum(m)*lum(m);if(v<bv){bv=v;best=m;}}
+vec3 col=mix(c0,best,.5+.5*str);
+vec2 q=vec2(dot(fp,T),dot(fp,N));
+float n1=vn(vec2(q.x/(9.*ss),q.y/(2.2*ss)));float n2=vn(vec2(q.x/(9.*ss),(q.y+1.6*ss)/(2.2*ss)));
+float bump=(n1-n2)*2.;
+col*=1.+((n1-.5)*.28+bump*.14)*str;
+col+=vec3(1.,.95,.8)*max(bump,0.)*.05*str;
+float cl=lum(col);col=mix(vec3(cl),col,1.+.28*str);
+col*=1.+((sin(fp.x*1.3/ss)*sin(fp.y*1.3/ss))*.03+(h21(floor(fp/ss))-.5)*.03)*str;
+float ed=smoothstep(.22,.7,mag)*outl*str;col=mix(col,vec3(.03,.06,.2),ed*.75);
+gl_FragColor=vec4(clamp(col,0.,1.),1.);}`, { t: { value: null }, res: { value: new THREE.Vector2(1, 1) }, str: { value: 0 }, sc: { value: 1 }, outl: { value: 1 }, time: { value: 0 } });
   const opt = { type: THREE.HalfFloatType };
-  let rt = null, bl = [], tmp = [], W = 2, H = 2;
+  let rt = null, rtP = null, bl = [], tmp = [], W = 2, H = 2;
   return {
     get rt() { return rt; }, P, U: mComp.uniforms,
     set(o) { for (const k in o) { if (k === 'tint' || k === 'lift') P[k] = o[k].slice(); else P[k] = o[k]; } },
@@ -66,6 +94,7 @@ gl_FragColor=vec4(clamp(col,0.,1.),1.);}`, { tS: { value: null }, tB0: { value: 
       if (rt && nW === W && nH === H) return;
       W = nW; H = nH;
       if (rt) { rt.dispose(); bl.concat(tmp).forEach(t => t.dispose()); }
+      if (rtP) { rtP.dispose(); rtP = null; }
       rt = new THREE.WebGLRenderTarget(W, H, { ...opt, samples: W * H > 2400000 ? 2 : 4 });
       bl = []; tmp = [];
       for (let i = 0; i < 4; i++) { const w = Math.max(2, W >> (i + 1)), h = Math.max(2, H >> (i + 1)); bl.push(new THREE.WebGLRenderTarget(w, h, { ...opt, depthBuffer: false })); tmp.push(new THREE.WebGLRenderTarget(w, h, { ...opt, depthBuffer: false })); }
@@ -86,7 +115,15 @@ gl_FragColor=vec4(clamp(col,0.,1.),1.);}`, { tS: { value: null }, tB0: { value: 
       u.bloom.value = P.bloom; u.sat.value = P.saturation; u.con.value = P.contrast; u.exposure.value = P.exposure; u.vig.value = P.vignette; u.grain.value = P.grain;
       u.aber.value = P.aberration; u.scan.value = P.scanlines; u.time.value = time % 100; u.speed.value = speed * P.speedBlur; u.tm.value = P.tm;
       u.rays.value = P.rays; u.tint.value.set(...P.tint); u.lift.value.set(...P.lift);
-      pass(mComp, null);
+      if (P.paint > 0.001) {
+        if (!rtP) rtP = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+        pass(mComp, rtP);
+        const pu = mPaint.uniforms; pu.t.value = rtP.texture; pu.res.value.set(W, H); pu.str.value = Math.min(1, P.paint); pu.sc.value = P.paintScale; pu.outl.value = P.paintOutline; pu.time.value = time % 100;
+        pass(mPaint, null);
+      } else {
+        if (rtP) { rtP.dispose(); rtP = null; }
+        pass(mComp, null);
+      }
     }
   };
 })();
@@ -989,6 +1026,7 @@ const ctx = {
   setPixelation(k) { pixelK = Math.max(1, k || 1); renderer.setPixelRatio(basePR()); canvas.style.imageRendering = pixelK > 1 ? 'pixelated' : ''; resize(); },
   setTone(exp, type) { post.P.exposure = exp; post.P.tm = { aces: 1, neutral: 2, linear: 0, none: 0 }[type || 'aces']; },
   setPost(o) { post.set(o); },
+  setPaint(o) { o = o || {}; post.set({ paint: o.strength || 0, paintScale: o.strokeScale == null ? 1 : o.strokeScale, paintOutline: o.outline == null ? 1 : o.outline }); },
   setRampFx(o) { const f = rampMat.userData.fx; if (!f) return; if (o.macro !== undefined) f.uMacro.value = o.macro; if (o.wear !== undefined) f.uWear.value = o.wear; if (o.detail !== undefined) f.uDetail.value = o.detail; if (o.scale !== undefined) f.uDScale.value = o.scale; if (o.wet !== undefined) f.uWet.value = o.wet; if (o.wetColor) f.uWetCol.value.setRGB(o.wetColor[0], o.wetColor[1], o.wetColor[2]); if (o.dust !== undefined) f.uDust.value = o.dust; if (o.clearcoat !== undefined) rampMat.clearcoat = o.clearcoat; if (o.clearcoatRoughness !== undefined) rampMat.clearcoatRoughness = o.clearcoatRoughness; if (o.sheen !== undefined) { rampMat.sheen = o.sheen; if (o.sheenColor) rampMat.sheenColor.setRGB(o.sheenColor[0], o.sheenColor[1], o.sheenColor[2]); } if (o.iridescence !== undefined) rampMat.iridescence = o.iridescence; if (o.anisotropy !== undefined) rampMat.anisotropy = o.anisotropy; },
   setGodRays(k, color) { post.set({ rays: k }); if (color) post.U.rayCol.value.set(color[0], color[1], color[2]); },
   addAnimated(fn) { animCbs.push(fn); },
@@ -1025,16 +1063,16 @@ function setTheme(id) {
   activeDispose = null; ctx.reset();
   try { const d = th.apply(ctx); if (typeof d === 'function') activeDispose = d; } catch (e) { console.error('theme ' + id, e); }
   themeId = th.id; localStorage.setItem('skysurf_theme', themeId);
+  if (typeof TrackClear !== 'undefined' && TrackClear) TrackClear.sweep();
   { const f = rampMat.userData.fx; f.uDetOn.value = 0; const fx = window.FloorTex && FloorTex[themeId]; if (fx) { try { const r = floorCache[themeId] || (floorCache[themeId] = fx()); const t = r.detail; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; f.uDetTex.value = t; f.uDetScale.value = r.scale || 1; f.uDetStr.value = r.strength || .8; f.uDetTint.value.setRGB(r.tint[0], r.tint[1], r.tint[2]); f.uDetOn.value = 1; } catch (e) { console.error('floor detail ' + themeId, e); } } }
   if (window.ThemeMusic) ThemeMusic.set(themeId); if (window.Ambience) Ambience.set(themeId); if (window.Loco) Loco.set(themeId);
   const sel = $('themeSel'); if (sel) sel.value = themeId;
   /* merge scenery that stays still into a few big meshes (fewer draw calls) once the theme has settled */
-  if (window.StaticBatch && localStorage.getItem('skysurf_batch') !== '0') StaticBatch.watch(scene, 2200, o => o === rampMeshRef, r => { window.__batchInfo = r; });
+  if (window.StaticBatch && localStorage.getItem('skysurf_batch') !== '0') StaticBatch.watch(scene, 2200, o => o === rampMeshRef || (typeof TrackClear !== 'undefined' && TrackClear && (o.isMesh || o.isInstancedMesh) && !o.userData.tcl), r => { window.__batchInfo = r; });
 }
 
 /* custom maps bend the track through scenery that themes laid out for the straight course: hide anything in the flight corridor */
 const TrackClear = (() => {
-  if (!MAP.build) return null;
   const CELL = 900, grid = new Map(), key = (i, j) => i * 100003 + j;
   const put = (x, y, z, r) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = key(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(x, y, z, r); } };
   for (const t of tris) put(t.cx, t.cy, t.cz, t.r);
@@ -1047,14 +1085,14 @@ const TrackClear = (() => {
         const x = a[n], y = a[n + 1], z = a[n + 2], r = a[n + 3];
         const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1);
         if (dx * dx + dz * dz > (r + M) * (r + M)) continue;
-        if (y0 < y + r + 2200 && y1 > y - r - 500) return true;
+        if (y0 < y + r + 4500 && y1 > y - r - 500) return true;
       }
     }
     return false;
   };
   let prot = null; const box = new THREE.Box3(), sph = new THREE.Sphere(), m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const skip = o => { for (let p = o; p; p = p.parent) if (p.userData && p.userData.noClear) return true; return false; };
-  function snapshot() { prot = new Set(); const free = new Set(); [islandsGroup, cloudsGroup].forEach(g => g.traverse(o => free.add(o))); scene.traverse(o => { if (!free.has(o)) prot.add(o); }); }
+  function snapshot() { prot = new Set(); const free = new Set(); [islandsGroup, cloudsGroup].forEach(g => g.traverse(o => free.add(o))); scene.traverse(o => { if (!free.has(o)) { prot.add(o); o.userData.track = 1; } }); }
   function sweep() {
     if (!prot) return; let hidden = 0;
     scene.updateMatrixWorld();
@@ -1069,7 +1107,21 @@ const TrackClear = (() => {
       }
       if (!o.geometry) return;
       box.setFromObject(o); const sx = box.max.x - box.min.x, sz = box.max.z - box.min.z;
-      if (!isFinite(sx) || Math.max(sx, sz) > 9000) return;
+      if (!isFinite(sx)) return;
+      if (Math.max(sx, sz) > 9000) { /* big flat sheet (sea, ground, glow plane) that a deep course dives through: sink it below the track */
+        if (!hit(box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z)) return;
+        const hy = box.max.y - box.min.y;
+        if (hy > Math.max(sx, sz) * .2) { /* tall backdrop panel (sun, sky wall, cliff band): slide it outward, away from the course, until clear */
+          const c = box.getCenter(new THREE.Vector3()); let best = null, bd = Infinity;
+          for (const q of path) { const d = (q.p[0] - c.x) ** 2 + (q.p[2] - c.z) ** 2; if (d < bd) { bd = d; best = q; } }
+          let ux = c.x - best.p[0], uz = c.z - best.p[2]; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+          for (let k = 0; k < 24; k++) { o.position.x += ux * 2500; o.position.z += uz * 2500; o.updateMatrixWorld(true); box.setFromObject(o); if (!hit(box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z)) break; }
+          hidden++; return;
+        }
+        let low = Infinity; for (const q of path) if (q.p[0] > box.min.x - 2000 && q.p[0] < box.max.x + 2000 && q.p[2] > box.min.z - 2000 && q.p[2] < box.max.z + 2000) low = Math.min(low, q.p[1]);
+        const dy = low - 1400 - box.max.y; if (dy < 0 && isFinite(dy)) { o.position.y += o.parent ? dy / o.parent.getWorldScale(new THREE.Vector3()).y : dy; o.updateMatrixWorld(true); hidden++; }
+        return;
+      }
       if (hit(box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z)) { o.visible = false; hidden++; }
     });
     if (hidden) window.__clearInfo = (window.__clearInfo || 0) + hidden;

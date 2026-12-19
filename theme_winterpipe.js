@@ -20,12 +20,55 @@
   }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
+  /* clearance against EVERY path point (folded courses bring far-apart points close in plan view) */
+  var KEEP_XZ = 2600, KEEP_SCATTER = 2800;
+  function clearAllXZ(AR, x, z, d) {
+    var d2 = d * d;
+    for (var q = 0; q < AR.length; q++) { var dx = AR[q].p[0] - x, dz = AR[q].p[2] - z; if (dx * dx + dz * dz < d2) return false; }
+    return true;
+  }
+  /* NatureKit.scatter hands its instanced meshes to ctx.add: zero the scale of every instance that lands too close to the course */
+  function filterInstances(AR, im) {
+    var m = new window.THREE.Matrix4(), e, i, bad = 0;
+    for (i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, m); e = m.elements;
+      if (!clearAllXZ(AR, e[12], e[14], KEEP_SCATTER)) {
+        e[0] = e[1] = e[2] = e[4] = e[5] = e[6] = e[8] = e[9] = e[10] = 0;
+        im.setMatrixAt(i, m); bad++;
+      }
+    }
+    if (bad) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }
+  }
+  function scatterCtx(ctx, AR) {
+    return { add: function (im) { if (im && im.isInstancedMesh) filterInstances(AR, im); return ctx.add(im); } };
+  }
+
   /* lateral offset of a world point from a path sample (path r is a unit vector) */
   function latOf(x, z, pt) { return (x - pt.p[0]) * pt.r[0] + (z - pt.p[2]) * pt.r[2]; }
   /* valley floor height under the course: 1600 below the run, dropping towards the far edge of the ribbon */
   function gyAt(pt, lat) { return pt.p[1] - GDROP - GSIDE * Math.min(1, Math.abs(lat) / HW); }
   /* yaw that turns a model's +z front towards the course (side = -1 left, +1 right) */
   function facing(pt, side) { return Math.atan2(-side * pt.r[0], -side * pt.r[2]); }
+
+  /* competition halfpipe edge lines: red and blue painted bands running lengthwise near both rims.
+     The ramp UV runs u = across the width (0 = one rim, 1 = the other), v = along the course, so the bands are
+     columns of the texture. Mirrored about the centre: outer red, inner blue, on each side. */
+  var PAINT_RED = [224, 40, 46], PAINT_BLUE = [21, 102, 214];
+  var PAINT_BANDS = [
+    { a: 6, b: 14, c: PAINT_RED },
+    { a: 17, b: 25, c: PAINT_BLUE },
+    { a: 230, b: 238, c: PAINT_BLUE },
+    { a: 241, b: 249, c: PAINT_RED }
+  ];
+  /* coverage of the paint on texel column x (1 inside a band, 0.5 on its feathered edge) */
+  function paintAt(x) {
+    for (var b = 0; b < PAINT_BANDS.length; b++) {
+      var p = PAINT_BANDS[b];
+      if (x >= p.a && x <= p.b) return { c: p.c, f: 1 };
+      if (x === p.a - 1 || x === p.b + 1) return { c: p.c, f: 0.5 };
+    }
+    return null;
+  }
 
   /* groomed corduroy: vertical grooves (height field), turned into an albedo, a normal map and a roughness map */
   function snowMaps() {
@@ -38,11 +81,20 @@
     if (!A || !R || !N) return null;
     var ia = A.g.createImageData(n, n), ir = R.g.createImageData(n, n), inn = N.g.createImageData(n, n);
     var da = ia.data, dr = ir.data, dn = inn.data, sp;
+    var paintCol = new Array(n), px;
+    for (px = 0; px < n; px++) paintCol[px] = paintAt(px);
     for (i = 0; i < n * n; i++) {
       var v = h[i], k = i * 4;
       sp = rnd() < 0.004 ? 255 : 0;
-      da[k] = clamp(226 + v * 22 + sp, 0, 255); da[k + 1] = clamp(236 + v * 14 + sp, 0, 255); da[k + 2] = clamp(248 + v * 7, 0, 255); da[k + 3] = 255;
-      var rg = clamp(150 + (1 - v) * 60, 0, 255); dr[k] = dr[k + 1] = dr[k + 2] = rg; dr[k + 3] = 255;
+      var br = 226 + v * 22 + sp, bg = 236 + v * 14 + sp, bb = 248 + v * 7, rg = 150 + (1 - v) * 60, pc = paintCol[i % n];
+      if (pc) {
+        /* painted lines: slightly glossier than the snow, with a little brush variation and the groove shading kept */
+        var f = pc.f, sh = (0.88 + 0.12 * v) * (0.96 + 0.08 * rnd());
+        br = br * (1 - f) + pc.c[0] * sh * f; bg = bg * (1 - f) + pc.c[1] * sh * f; bb = bb * (1 - f) + pc.c[2] * sh * f;
+        rg = rg * (1 - f) + 110 * f;
+      }
+      da[k] = clamp(br, 0, 255); da[k + 1] = clamp(bg, 0, 255); da[k + 2] = clamp(bb, 0, 255); da[k + 3] = 255;
+      dr[k] = dr[k + 1] = dr[k + 2] = clamp(rg, 0, 255); dr[k + 3] = 255;
     }
     for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
       var xl = h[y * n + ((x - 1 + n) % n)], xr = h[y * n + ((x + 1) % n)];
@@ -89,6 +141,7 @@
       var pt = AR[(rnd() * NP) | 0], side = rnd() < 0.5 ? -1 : 1, lat = side * (15000 + rnd() * 11000);
       var cx = pt.p[0] + pt.r[0] * lat, cz = pt.p[2] + pt.r[2] * lat, base = pt.p[1] - 2600;
       var R = 2600 + rnd() * 2400, H = 2600 + rnd() * 2600;
+      if (!clearAllXZ(AR, cx, cz, KEEP_XZ + R * 1.2)) continue;
       var r0 = [], r1 = [], s, ang, j0, j1;
       for (s = 0; s < S; s++) {
         ang = s / S * PI * 2; j0 = 0.85 + 0.3 * rnd(); j1 = 0.8 + 0.25 * rnd();
@@ -113,7 +166,7 @@
 
   function themeWinterpipe(ctx) {
     var T = ctx.THREE || window.THREE, rnd = ctx.rnd || Math.random, AR = ctx.path || [];
-    var own = [], nat = [], placed = [], i, k;
+    var own = [], nat = [], placed = [], hiddenClouds = [], i, k;
     function keep(o) { own.push(o); return o; }
     function put(o) { call(ctx, 'add', o); placed.push(o); return o; }
 
@@ -149,6 +202,11 @@
       return m;
     });
 
+    var cgs = (ctx.clouds && ctx.clouds.children) || [];
+    for (k = 0; k < cgs.length; k++) {
+      if (!clearAllXZ(AR, cgs[k].position.x, cgs[k].position.z, 3800)) { cgs[k].visible = false; hiddenClouds.push(cgs[k]); }
+    }
+
     if (AR.length > 4) {
       var NP = AR.length, PK = 'winterpipe';
       /* standard PBR material for hand-placed models (vertex colours come from the pack palette) */
@@ -173,7 +231,7 @@
       var fg = keep(new T.BufferGeometry());
       fg.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); fg.setAttribute('color', new T.Float32BufferAttribute(fc, 3)); fg.setIndex(fi); fg.computeVertexNormals();
       var floorMat = keep(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
-      var floorMesh = new T.Mesh(fg, floorMat); floorMesh.userData.noClear = 1; put(floorMesh);
+      var floorMesh = new T.Mesh(fg, floorMat); put(floorMesh);
 
       /* mountains ringing the valley, far beyond the flight corridor */
       var mg = keep(mountainGeometry(T, rnd, AR));
@@ -182,7 +240,7 @@
 
       /* scenery through NatureKit: snowy pines and birches, snow bushes and rocks, flags, banners, light posts */
       var groundY = function (x, z, pt) { return gyAt(pt, latOf(x, z, pt)); };
-      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 7301, chunks: 3, far: 22000, items: [
+      nat.push(NatureKit.scatter(scatterCtx(ctx, AR), { path: AR, seed: 7301, chunks: 2, far: 22000, items: [
         { pack: PACK, ids: ['pine_snow_1', 'pine_snow_3', 'pine_snow_5', 'common_snow_2', 'birch_snow_1'], n: 170, h: [560, 980], lat: [MINLAT, 6200], bias: 1.0, sway: 0.02, jitter: 0.12, spread: 400, tilt: 0.06, y: groundY },
         { pack: PACK, ids: ['bush_snow_1', 'bush_snow_2'], n: 110, h: [80, 150], lat: [MINLAT, 4600], bias: 1.0, sway: 0.03, jitter: 0.1, spread: 300, y: groundY },
         { pack: PACK, ids: ['rock_snow_1', 'rock_snow_3', 'rock_snow_5', 'stump_snow'], n: 80, h: [120, 380], lat: [MINLAT, 7500], bias: 1.1, sway: 0, spread: 400, tilt: 0.1, sink: 0.15, y: groundY },
@@ -195,13 +253,13 @@
       for (k = 0; k < 6; k++) {
         var gi = Math.floor((k + 0.5) * (NP - 30) / 6), gpt = AR[gi], gside = (k % 2) ? 1 : -1, glat = gside * 3700;
         var gx = gpt.p[0] + gpt.r[0] * glat, gz = gpt.p[2] + gpt.r[2] * glat;
-        place(k % 3 === 0 ? 'grandstand_covered' : 'grandstand', gx, gyAt(gpt, glat), gz, 460, facing(gpt, gside));
+        if (clearAllXZ(AR, gx, gz, 3300)) place(k % 3 === 0 ? 'grandstand_covered' : 'grandstand', gx, gyAt(gpt, glat), gz, 460, facing(gpt, gside));
       }
       /* judges towers, one near the start and one near the finish */
       var jt = [[Math.floor(NP * 0.22), -1], [NP - 40, 1]];
       for (k = 0; k < jt.length; k++) {
         var jpt = AR[jt[k][0]], jside = jt[k][1], jlat = jside * 3900;
-        place('judge_tower', jpt.p[0] + jpt.r[0] * jlat, gyAt(jpt, jlat), jpt.p[2] + jpt.r[2] * jlat, 760, facing(jpt, jside));
+        if (clearAllXZ(AR, jpt.p[0] + jpt.r[0] * jlat, jpt.p[2] + jpt.r[2] * jlat, 3300)) place('judge_tower', jpt.p[0] + jpt.r[0] * jlat, gyAt(jpt, jlat), jpt.p[2] + jpt.r[2] * jlat, 760, facing(jpt, jside));
       }
 
       /* ski lift: pylons on both sides, sagging cables between them, a gondola car hanging at mid span */
@@ -217,21 +275,25 @@
         for (k = 0; k < 6; k++) {
           var ti = Math.floor((k + 0.5) * (NP - 30) / 6), tpt = AR[ti], tlat = sd * LAT;
           var tx = tpt.p[0] + tpt.r[0] * tlat, tz = tpt.p[2] + tpt.r[2] * tlat, ty = gyAt(tpt, tlat);
-          towers.push([tx, ty, tz]);
-          tw.push([tx, ty + TOP * 0.95, tz]);
+          if (clearAllXZ(AR, tx, tz, KEEP_SCATTER)) towers.push([tx, ty, tz]);
+          tw.push([tx, ty + TOP * 0.95, tz, clearAllXZ(AR, tx, tz, KEEP_SCATTER)]);
         }
         for (k = 0; k + 1 < tw.length; k++) {
-          var A = tw[k], B = tw[k + 1], SEG = 8, prev = null;
+          var A = tw[k], B = tw[k + 1], SEG = 8, ok2 = A[3] && B[3], sp = [], carP = [];
           for (i = 0; i <= SEG; i++) {
             var t = i / SEG, cx2 = A[0] + (B[0] - A[0]) * t, cz2 = A[2] + (B[2] - A[2]) * t, cy2 = A[1] + (B[1] - A[1]) * t - 220 * Math.sin(PI * t);
-            if (prev) cablePts.push(prev[0], prev[1], prev[2], cx2, cy2, cz2);
-            prev = [cx2, cy2, cz2];
+            sp.push([cx2, cy2, cz2]);
+            if (!clearAllXZ(AR, cx2, cz2, KEEP_SCATTER)) ok2 = false;
           }
           /* two gondola cars per span, hanging below the cable */
           for (i = 0; i < 2; i++) {
-            var tt = i ? 0.7 : 0.3;
-            cars.push([A[0] + (B[0] - A[0]) * tt, A[1] + (B[1] - A[1]) * tt - 220 * Math.sin(PI * tt) - 150, A[2] + (B[2] - A[2]) * tt]);
+            var tt = i ? 0.7 : 0.3, gx2 = A[0] + (B[0] - A[0]) * tt, gz2 = A[2] + (B[2] - A[2]) * tt;
+            carP.push([gx2, A[1] + (B[1] - A[1]) * tt - 220 * Math.sin(PI * tt) - 150, gz2]);
+            if (!clearAllXZ(AR, gx2, gz2, KEEP_SCATTER)) ok2 = false;
           }
+          if (!ok2) continue;
+          for (i = 1; i <= SEG; i++) cablePts.push(sp[i - 1][0], sp[i - 1][1], sp[i - 1][2], sp[i][0], sp[i][1], sp[i][2]);
+          for (i = 0; i < carP.length; i++) cars.push(carP[i]);
         }
       }
       if (towers.length) {
@@ -291,6 +353,8 @@
       nat.length = 0;
       for (var p = 0; p < placed.length; p++) { try { if (placed[p].parent) placed[p].parent.remove(placed[p]); } catch (e) {} }
       placed.length = 0;
+      for (var h = 0; h < hiddenClouds.length; h++) { try { hiddenClouds[h].visible = true; } catch (e) {} }
+      hiddenClouds.length = 0;
       for (var q = 0; q < own.length; q++) { try { own[q].dispose(); } catch (e) {} }
       own.length = 0;
     };
