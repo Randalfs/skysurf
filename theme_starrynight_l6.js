@@ -209,7 +209,7 @@
     ctx.add(dome);
     var cam = ctx.camera;
     ctx.addAnimated(function (t) { U.uT.value = t; if (cam) dome.position.copy(cam.position); });
-    if (typeof ctx.setPaint === 'function') ctx.setPaint({ strength: 0.85, strokeScale: 1.25, outline: 1 });
+    if (false && typeof ctx.setPaint === 'function') ctx.setPaint({ strength: 0.85, strokeScale: 1.25, outline: 1 });
 
     return function () {
       try { if (dome.parent) dome.parent.remove(dome); } catch (e) {}
