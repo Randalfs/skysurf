@@ -18,7 +18,7 @@ function sched(){var now=AC.currentTime,ahead=now+.6;while(t0+horizon*spb<ahead)
 sched();timer=setInterval(sched,200);}
 function stop(quick){if(timer){clearInterval(timer);timer=null;}if(AC&&master){master.gain.cancelScheduledValues(AC.currentTime);master.gain.setTargetAtTime(0,AC.currentTime,quick?.05:.4);}cur=null;}
 
-var FILES={skysurf:'08-sunrise',fortnite:'04-pop',valorant:'02-epic',rust:'07-ballad',rocketleague:'06-dance',csgo:'01-chill',minecraft:'03-dreamy',arcane:'05-dark',thunder:'02-epic',overgrowth:'03-dreamy',chrono:'01-chill',solar:'06-dance',pantry:'05-dark',mushroommoon:'03-dreamy',galaxy:'02-epic',metro:'farbeyond',grandprix:'nogravity',wasteland:'orbit'};
+var FILES={skysurf:'08-sunrise',fortnite:'04-pop',valorant:'02-epic',rust:'07-ballad',rocketleague:'06-dance',csgo:'01-chill',minecraft:'03-dreamy',arcane:'05-dark',thunder:'02-epic',overgrowth:'03-dreamy',chrono:'01-chill',solar:'06-dance',pantry:'05-dark',mushroommoon:'03-dreamy',galaxy:'02-epic',metro:'farbeyond',grandprix:'nogravity',wasteland:'orbit',woodland:'08-sunrise',coast:'04-pop',starrynight:'03-dreamy',chess:'01-chill',winterpipe:'06-dance',glowcave:'stars'};
 var FX=1.6,LOOPX=3.5,fcur=null,fpend=null,flive=[];
 function fvol(){return Math.max(0,Math.min(1,mv));}
 function fadeTo(a,to,sec,kill){var from=a.volume,t0=performance.now();(function st(){var k=Math.min(1,(performance.now()-t0)/(sec*1000));if(a._dead)return;a.volume=Math.max(0,Math.min(1,from+(to-from)*k));if(k<1)setTimeout(st,40);else if(kill){a._dead=true;a.pause();a.src='';flive=flive.filter(function(x){return x!==a;});}})();}
