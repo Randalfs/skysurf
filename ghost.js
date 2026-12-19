@@ -146,7 +146,7 @@
     var stored = lsGet('skysurf_ghost_' + mapId), sd = stored ? decode(stored) : null;
     var best = parseFloat(lsGet('skysurf_best_' + mapId) || '0') || 0;
     /* game.js has already updated skysurf_best_, so compare against the stored ghost's own time */
-    var better = sd ? ms < sd.ms : (!best || rt <= best + 0.0005);
+    var better = sd ? ms < sd.ms : true;   /* no ghost yet: keep the first finished run, then only faster ones */
     if (better && lsSet('skysurf_ghost_' + mapId, data)) { toast('GHOST SAVED'); loadPB(); }
   }
 
