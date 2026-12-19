@@ -674,7 +674,7 @@ function updateStreaks() {
 }
 let menuSkip = 0; const ovEl = $('overlay');
 /* menu open: draw the world every other frame (it sits behind a dark overlay) so the menu's animations stay buttery */
-function frame(now) { requestAnimationFrame(frame); if (window.StaticBatch) StaticBatch.tick(); if (!playing && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); }
+function frame(now) { requestAnimationFrame(frame); if (window.StaticBatch) StaticBatch.tick(); if (!playing && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); Minimap.draw(); }
 let qEma = 16, qCnt = 0, qHold = 0, lastFrameT = performance.now();
 function adaptQuality(dtMs) {
   qEma += (dtMs - qEma) * .06;
@@ -1012,6 +1012,82 @@ function setTheme(id) {
   /* merge scenery that stays still into a few big meshes (fewer draw calls) once the theme has settled */
   if (window.StaticBatch && localStorage.getItem('skysurf_batch') !== '0') StaticBatch.watch(scene, 2200, o => o === rampMeshRef, r => { window.__batchInfo = r; });
 }
+
+/* custom maps bend the track through scenery that themes laid out for the straight course: hide anything in the flight corridor */
+const TrackClear = (() => {
+  if (!MAP.build) return null;
+  const CELL = 900, grid = new Map(), key = (i, j) => i * 100003 + j;
+  const put = (x, y, z, r) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = key(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(x, y, z, r); } };
+  for (const t of tris) put(t.cx, t.cy, t.cz, t.r);
+  for (const q of path) put(q.p[0], q.p[1] + 500, q.p[2], 1000);
+  const hit = (x0, y0, z0, x1, y1, z1) => {
+    const M = 350;
+    for (let i = Math.floor((x0 - M) / CELL); i <= Math.floor((x1 + M) / CELL); i++) for (let j = Math.floor((z0 - M) / CELL); j <= Math.floor((z1 + M) / CELL); j++) {
+      const a = grid.get(key(i, j)); if (!a) continue;
+      for (let n = 0; n < a.length; n += 4) {
+        const x = a[n], y = a[n + 1], z = a[n + 2], r = a[n + 3];
+        const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1);
+        if (dx * dx + dz * dz > (r + M) * (r + M)) continue;
+        if (y0 < y + r + 2200 && y1 > y - r - 500) return true;
+      }
+    }
+    return false;
+  };
+  let prot = null; const box = new THREE.Box3(), sph = new THREE.Sphere(), m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const skip = o => { for (let p = o; p; p = p.parent) if (p.userData && p.userData.noClear) return true; return false; };
+  function snapshot() { prot = new Set(); const free = new Set(); [islandsGroup, cloudsGroup].forEach(g => g.traverse(o => free.add(o))); scene.traverse(o => { if (!free.has(o)) prot.add(o); }); }
+  function sweep() {
+    if (!prot) return; let hidden = 0;
+    scene.updateMatrixWorld();
+    scene.traverse(o => {
+      if (prot.has(o) || o.userData.tcl || !(o.isMesh || o.isPoints || o.isSprite) || o === sky) return;
+      o.userData.tcl = 1; if (skip(o)) return;
+      if (o.isInstancedMesh) {
+        const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); let ch = 0;
+        for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4); sph.copy(g.boundingSphere).applyMatrix4(m4).applyMatrix4(o.matrixWorld); const c = sph.center, r = sph.radius; if (r < 7000 && hit(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r)) { o.setMatrixAt(k, zero); ch = 1; hidden++; } }
+        if (ch) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere && o.computeBoundingSphere(); }
+        return;
+      }
+      if (!o.geometry) return;
+      box.setFromObject(o); const sx = box.max.x - box.min.x, sz = box.max.z - box.min.z;
+      if (!isFinite(sx) || Math.max(sx, sz) > 9000) return;
+      if (hit(box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z)) { o.visible = false; hidden++; }
+    });
+    if (hidden) window.__clearInfo = (window.__clearInfo || 0) + hidden;
+  }
+  setInterval(sweep, 700);
+  return { snapshot, sweep };
+})();
+
+/* minimap: track-up, shows where the course goes next (J toggles) */
+const Minimap = (() => {
+  const S = 180, cv = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = cv.height = S * dpr; cv.id = 'minimap';
+  cv.style.cssText = `position:fixed;left:14px;top:14px;width:${S}px;height:${S}px;border-radius:50%;background:radial-gradient(rgba(10,14,30,.55),rgba(10,14,30,.78));box-shadow:0 0 0 2px rgba(255,255,255,.25),0 6px 20px rgba(0,0,0,.35);pointer-events:none;z-index:5`;
+  document.body.appendChild(cv);
+  const c = cv.getContext('2d'); let on = localStorage.getItem('skysurf_minimap') !== '0', fr = 0;
+  const VIEW = 10000, k = S / 2 / VIEW;
+  function show() { cv.style.display = on && playing ? 'block' : 'none'; }
+  function draw() {
+    show(); if (!on || !playing || (fr++ & 1)) return;
+    const px = pos.x, pz = pos.z, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const P = (x, z) => { const dx = x - px, dz = z - pz; return [S / 2 + (dx * rx + dz * rz) * k, S / 2 - (dx * fx + dz * fz) * k]; };
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, S, S);
+    c.save(); c.beginPath(); c.arc(S / 2, S / 2, S / 2 - 2, 0, 7); c.clip();
+    c.lineCap = c.lineJoin = 'round';
+    const seg = (a, b, w, col) => { c.beginPath(); for (let i = a; i <= b; i++) { const q = path[i].p, v = P(q[0], q[2]); i === a ? c.moveTo(v[0], v[1]) : c.lineTo(v[0], v[1]); } c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+    const ci = Math.max(0, Math.min(curIdx, N - 1));
+    seg(0, N - 1, 5, 'rgba(255,255,255,.18)');
+    seg(0, ci, 5, 'rgba(120,140,170,.35)');
+    seg(ci, Math.min(N - 1, ci + 90), 7, 'rgba(70,230,255,.95)');
+    for (const cp of checkpoints) { const q = path[cp.i].p, v = P(q[0], q[2]); c.beginPath(); c.arc(v[0], v[1], 4, 0, 7); c.fillStyle = cp.i > ci ? '#ffd23f' : 'rgba(255,210,63,.3)'; c.fill(); }
+    { const q = path[FINISH0].p, v = P(q[0], q[2]); c.fillStyle = '#fff'; c.fillRect(v[0] - 5, v[1] - 5, 10, 10); c.fillStyle = '#000'; c.fillRect(v[0] - 5, v[1] - 5, 5, 5); c.fillRect(v[0], v[1], 5, 5); }
+    c.restore();
+    c.beginPath(); c.moveTo(S / 2, S / 2 - 9); c.lineTo(S / 2 + 6, S / 2 + 7); c.lineTo(S / 2, S / 2 + 3); c.lineTo(S / 2 - 6, S / 2 + 7); c.closePath(); c.fillStyle = '#ff3c7a'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke();
+  }
+  addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && document.activeElement.tagName !== 'INPUT') { on = !on; localStorage.setItem('skysurf_minimap', on ? '1' : '0'); show(); } });
+  return { draw };
+})();
 window.__ctx = ctx;
 // settings UI
 {
@@ -1027,7 +1103,7 @@ window.__ctx = ctx;
   const hs = $('handSel'); HL.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; hs.appendChild(o); }); if (!HL.length) $('handBox').style.display = 'none'; hs.addEventListener('change', () => { hSkin = +hs.value; buildKnife(); });
   const hm = $('hmSel'); if (hm) { hm.value = handModel; hm.addEventListener('change', () => { handModel = hm.value; localStorage.setItem('skysurf_handModel', handModel); applyHandModel(); buildKnife(); }); }
   updateEnv();
-  spawnDrones(); buildKnife(); setTheme(themeId);
+  spawnDrones(); buildKnife(); if (TrackClear) TrackClear.snapshot(); setTheme(themeId); if (TrackClear) TrackClear.sweep();
 }
 restartRun();
 window.__render = renderFrame;

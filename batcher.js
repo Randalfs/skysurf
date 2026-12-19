@@ -73,7 +73,7 @@
       if (g0.index || idx.length) out.setIndex(idx);
       out.computeBoundingSphere(); out.computeBoundingBox();
       var mesh = new T.Mesh(out, g[0].material); mesh.renderOrder = g[0].renderOrder; mesh.frustumCulled = g[0].frustumCulled; mesh.castShadow = g[0].castShadow; mesh.receiveShadow = g[0].receiveShadow; mesh.matrixAutoUpdate = false; mesh.userData.batched = true;
-      scene.add(mesh); merged.push(mesh); made++;
+      mesh.userData.noClear = 1; scene.add(mesh); merged.push(mesh); made++;
       g.forEach(function (o) { hideTracked(o); removed++; });
     });
     return { candidates: before, merged: removed, into: made };

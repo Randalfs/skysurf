@@ -77,7 +77,7 @@
   function mkGhost(data, color, label) {
     if (!geo) mkGeo();
     var mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false });
-    var root = new THREE.Group(), pivot = new THREE.Group(); root.add(pivot);
+    var root = new THREE.Group(), pivot = new THREE.Group(); root.userData.noClear = 1; root.add(pivot);
     var body = new THREE.Mesh(geo.body, mat); body.position.y = 0; pivot.add(body);
     var head = new THREE.Mesh(geo.head, mat); head.position.y = 34; pivot.add(head);
     var visor = new THREE.Mesh(geo.visor, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false })); visor.position.set(0, 35, -9); pivot.add(visor);
