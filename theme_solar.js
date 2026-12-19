@@ -220,7 +220,7 @@
     call(ctx, 'streakColor', 0xffa030);
     call(ctx, 'setHud', { font: '"Orbitron","Eurostile","Trebuchet MS",sans-serif', accent: '#ffb02e', accent2: '#ff4a14', text: '#fff0d8' });
     call(ctx, 'setPost', { bloom: 0.62, bloomThreshold: 0.95, saturation: 1.1, contrast: 1.12, exposure: 0.92, tint: [1.06, 0.97, 0.88], lift: [0.03, 0.006, 0.0],
-      vignette: 0.5, grain: 0.04, aberration: 0.003, speedBlur: 0.25, rays: 1.2, distortion: 0.6, heat: 0.6, haze: 0.6, wobble: 0.6 });
+      vignette: 0.5, grain: 0.04, aberration: 0.003, speedBlur: 0.25, rays: 1.2 });
     call(ctx, 'setGodRays', 1.25, [1.0, 0.62, 0.26]);
     call(ctx, 'setPixelation', 1);
     setProp(ctx.fog, 'near', 3200); setProp(ctx.fog, 'far', 24000);
@@ -270,7 +270,7 @@
         ' gl_FragColor=vec4(col,1.0);}'
     }));
     var rockMat = keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, envMapIntensity: 1.2, emissive: 0x3a0d02, emissiveIntensity: 0.35 }));
-    try { rockMat.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= 0.4 + 0.8*smoothstep(-0.2,0.8,-vNormal.y);'); }; } catch (e) {}
+    try { rockMat.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= 0.4 + 0.8*smoothstep(-0.2,0.8,-inverseTransformDirection(normal, viewMatrix).y);'); }; } catch (e) {}
 
     // island variants
     var vars = [], vi;
@@ -305,7 +305,7 @@
       uniforms: { uT: uT }, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide,
       vertexShader: 'varying vec2 vP; void main(){ vP=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: 'uniform float uT; varying vec2 vP;' + GL_NOISE +
-        'void main(){ vec2 p=vP; float r=length(p); float a=atan(p.y,p.x); float R=0.26; float t=uT;' +
+        'void main(){ vec2 p=vP; float r=length(p); if(r>=1.0){ gl_FragColor=vec4(0.0); return; } float a=atan(p.y,p.x); float R=0.26; float t=uT;' +
         ' vec3 col=vec3(0.0);' +
         ' if(r<R){ float x=r/R; float mu=sqrt(max(1.0-x*x,0.0)); vec2 q=p/R;' +
         '  float g1=fbm(q*3.5+vec2(t*0.035,0.0)); float g2=fbm(q*9.0-vec2(0.0,t*0.06)+g1*2.0); float cell=fbm(q*20.0+g2*3.0+t*0.05);' +

@@ -154,19 +154,19 @@
     /* volcano on the horizon, lateral +12000 */
     var vx = A[0] + RA[0] * 12000, vz = A[2] + RA[2] * 12000, vcy = A[1] + LAVA_DY + 1900;
     var cone = new T.Mesh(new T.ConeGeometry(2600, 4200, 12, 1, false),
-      new T.MeshLambertMaterial({ color: 0x1c0d0a, emissive: 0x220500 }));
+      new T.MeshLambertMaterial({ color: 0x1c0d0a, emissive: 0x220500, fog: false }));
     cone.position.set(vx, vcy, vz);
     G.add(cone);
-    var crater = new T.Mesh(new T.TorusGeometry(620, 140, 8, 24), new T.MeshBasicMaterial({ color: 0xff5a14 }));
+    var crater = new T.Mesh(new T.TorusGeometry(620, 140, 8, 24), new T.MeshBasicMaterial({ color: 0xff5a14, fog: false }));
     crater.rotation.x = Math.PI / 2; crater.position.set(vx, vcy + 2100 - 60, vz);
     G.add(crater);
     /* cracked molten planet low in the sky, lateral -16000, with a glowing ring */
     var px = A[0] - RA[0] * 16000, pz = A[2] - RA[2] * 16000, py = A[1] + 5200;
     var planet = new T.Mesh(new T.SphereGeometry(3800, 20, 14),
-      new T.MeshLambertMaterial({ color: 0x2a0d08, emissive: 0x3d0c02 }));
+      new T.MeshLambertMaterial({ color: 0x2a0d08, emissive: 0x3d0c02, fog: false }));
     planet.position.set(px, py, pz);
     G.add(planet);
-    var ring = new T.Mesh(new T.TorusGeometry(6200, 260, 6, 40), new T.MeshBasicMaterial({ color: 0xff7a2a }));
+    var ring = new T.Mesh(new T.TorusGeometry(6200, 260, 6, 40), new T.MeshBasicMaterial({ color: 0xff7a2a, fog: false }));
     ring.position.set(px, py, pz); ring.rotation.set(1.1, 0, 0.2);
     G.add(ring);
 

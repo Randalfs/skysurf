@@ -99,6 +99,7 @@
 
     function pathYAt(x, z) { var best = 1e30, by = 0, i; for (i = 0; i < PL; i++) { var q = path[i].p, d = (q[0] - x) * (q[0] - x) + (q[2] - z) * (q[2] - z); if (d < best) { best = d; by = q[1]; } } return by; }
     var wy = path.length ? path[0].p[1] - DROP : -DROP, frame = 0, cam = ctx.camera, sunRef = ctx.sun;
+    var _sd = new T.Vector3(); /* per-frame scratch vector (avoids a clone every frame) */
 
     /* ----- moon (follows camera, sits where the sun light comes from) ----- */
     var moonMat = keep(new T.MeshBasicMaterial({ map: glowTex(), color: new T.Color(1.6, 1.8, 2.2), transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
@@ -241,7 +242,7 @@
       rimLampM.uniforms.uT.value = t; botLampM.uniforms.uT.value = t;
       if (graveLampM) graveLampM.uniforms.uT.value = t;
       wMat.uniforms.uT.value = t; fMat.uniforms.uT.value = t; lMat.uniforms.uT.value = t; fMat.uniforms.uCam.value.set(cx, 0, cz); fMat.uniforms.uWY.value = wy;
-      if (sunRef) { var d = sunRef.position.clone().sub(sunRef.target ? sunRef.target.position : new T.Vector3()).normalize(); wMat.uniforms.uMoon.value.copy(d); moon.position.copy(cam.position).addScaledVector(d, 15000); moon.lookAt(cam.position); }
+      if (sunRef) { _sd.copy(sunRef.position); if (sunRef.target) _sd.sub(sunRef.target.position); _sd.normalize(); wMat.uniforms.uMoon.value.copy(_sd); moon.position.copy(cam.position).addScaledVector(_sd, 15000); moon.lookAt(cam.position); }
       if (ctx.fog && ctx.fog.color) wMat.uniforms.uFog.value.copy(ctx.fog.color);
       if (nat) nat.update(cam, t);
       for (var u = 0; u < updaters.length; u++) updaters[u].userData.update(t, dt);

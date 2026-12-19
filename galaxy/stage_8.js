@@ -116,7 +116,7 @@
       dark: new T.MeshStandardMaterial({ color: 0x17191f, roughness: 0.6, metalness: 0.5 }),
       accent: new T.MeshStandardMaterial({ color: 0xa3202a, roughness: 0.4, metalness: 0.4, emissive: 0x3a0606, emissiveIntensity: 0.5 }),
       exhaust: new T.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }),
-      planet: new T.MeshStandardMaterial({ color: 0xb8643a, roughness: 0.85, metalness: 0.0, emissive: 0x3a1206, emissiveIntensity: 0.5 }),
+      planet: new T.MeshStandardMaterial({ color: 0xb8643a, roughness: 0.85, metalness: 0.0, emissive: 0x3a1206, emissiveIntensity: 0.5, fog: false }),
       ringMat: new T.MeshBasicMaterial({ color: 0xffb27a, transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false, fog: false }),
       glow: new T.MeshBasicMaterial({ color: 0xff6a2a, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, fog: false })
     };
@@ -235,7 +235,9 @@
 
     /* moon with a faint glow, a little further along the horizon */
     var mq = lateralPoint(i0, 19000 * shipSide * -1);
-    var moon = new T.Mesh(new T.SphereGeometry(900, 20, 14), mats.dark);
+    /* own fog-free copy: mats.dark is also the ship's hull material, which must stay fogged */
+    var moonMat = mats.dark.clone(); moonMat.fog = false; disposables.push(moonMat);
+    var moon = new T.Mesh(new T.SphereGeometry(900, 20, 14), moonMat);
     moon.position.set(mq.x, mq.pt.p[1] + 5200, mq.z);
     g.add(moon);
     disposables.push(moon.geometry);

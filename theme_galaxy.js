@@ -76,8 +76,9 @@
     var disposables = [], groups = [], ranges = [], built = [], k, i;
     var dead = false;
     function keep(o) { disposables.push(o); return o; }
-    var N = (ctx.path || []).length, gs = null;
-    try { gs = window.__g && window.__g.state; } catch (e) {}
+    var N = (ctx.path || []).length;
+    /* window.__g is assigned after setTheme() runs on a fresh load, so resolve the state accessor lazily */
+    function gst() { try { var g = window.__g; return g && g.state ? g.state() : null; } catch (e) { return null; } }
     var skyU = null;
     try { ctx.scene.traverse(function (o) { if (!skyU && o.material && o.material.uniforms && o.material.uniforms.top && o.material.uniforms.bot) skyU = o.material.uniforms; }); } catch (e) {}
 
@@ -108,7 +109,7 @@
 
     /* ---- stage groups */
     var total = 0;
-    try { total = gs ? gs().FINISH0 : 0; } catch (e) {}
+    try { var st0 = gst(); total = st0 && st0.FINISH0 > 0 ? st0.FINISH0 : 0; } catch (e) {}
     if (!(total > 0)) total = Math.max(1, N - 1);
     var span = Math.min(total, N - 1) / NS, ov = span * 0.04;
     for (i = 0; i < NS; i++) {
@@ -176,6 +177,7 @@
 
     /* ---- per-frame */
     var stage = -1, tStart = -1e9, lastT = 0, fading = false, lastVis = '';
+    var probeT = -1e9, probeP = 0; /* run progress, sampled at 10 Hz (state() allocates an object per call) */
     function setVis(s) {
       for (var q = 0; q < NS; q++) groups[q].visible = (q === s || q === s + 1 || (fading && q === s - 1) || (fading && q === stage && false));
     }
@@ -187,8 +189,8 @@
     call(ctx, 'addAnimated', function (t, dt) {
       if (dead) return; dt = dt || 0.016;
       var p = 0, s;
-      try { var st = gs(); p = st.FINISH0 > 0 ? st.curIdx / st.FINISH0 : 0; } catch (e) {}
-      p = p < 0 ? 0 : p > 1 ? 1 : p; s = Math.min(NS - 1, (p * NS) | 0);
+      if (t - probeT >= 0.1) { probeT = t; var st = gst(); probeP = st && st.FINISH0 > 0 ? st.curIdx / st.FINISH0 : 0; }
+      p = probeP; p = p < 0 ? 0 : p > 1 ? 1 : p; s = Math.min(NS - 1, (p * NS) | 0);
       if (s !== stage) setStage(s, t);
       var k = (t - tStart) / FADE;
       if (k < 1) {
@@ -201,7 +203,7 @@
         cur.vx = lerp(from.vx, tgt.vx, e); cur.vy = lerp(from.vy, tgt.vy, e); cur.vz = lerp(from.vz, tgt.vz, e); cur.sway = lerp(from.sway, tgt.sway, e);
         apply();
       } else if (fading) {
-        fading = false; setVis(stage); for (var q = 0; q < NS; q++) { cur.tint[0] = tgt.tint[0]; cur.tint[1] = tgt.tint[1]; cur.tint[2] = tgt.tint[2]; }
+        fading = false; setVis(stage); cur.tint[0] = tgt.tint[0]; cur.tint[1] = tgt.tint[1]; cur.tint[2] = tgt.tint[2];
         cur.fogN = tgt.fogN; cur.fogF = tgt.fogF; cur.hInt = tgt.hInt; cur.sunI = tgt.sunI; cur.bloom = tgt.bloom; cur.sat = tgt.sat; cur.con = tgt.con; cur.exp = tgt.exp;
         cur.pSize = tgt.pSize; cur.pCount = tgt.pCount; cur.pSpeed = tgt.pSpeed; cur.vx = tgt.vx; cur.vy = tgt.vy; cur.vz = tgt.vz; cur.sway = tgt.sway;
         apply(); call(ctx, 'setSky', [cur.sTop.r, cur.sTop.g, cur.sTop.b], [cur.sMid.r, cur.sMid.g, cur.sMid.b], [cur.sBot.r, cur.sBot.g, cur.sBot.b], 0.9);

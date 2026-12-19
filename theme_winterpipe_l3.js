@@ -121,10 +121,11 @@
     var mist = new T.InstancedMesh(mistGeo, mistMat, MI), mistData = [];
     for (k = 0; k < MI; k++) {
       var mPt = AR[Math.floor(rnd() * NP * 0.95)], mf = fwdOf(mPt), mSide = rnd() < 0.5 ? -1 : 1;
-      var mLat = mSide * (3800 + rnd() * 5500), mgy = gyAt(mPt, mLat);
+      var mS = 2600 + rnd() * 1800;
+      var mLat = mSide * (2700 + mS / 2 + 200 + rnd() * 5500), mgy = gyAt(mPt, mLat);
       mistData.push({
         x: mPt.p[0] + mPt.r[0] * mLat, z: mPt.p[2] + mPt.r[2] * mLat, y: mgy + 60, rx: mPt.r[0], rz: mPt.r[2],
-        s: 2600 + rnd() * 1800, rot: rnd() * PI, ph: rnd() * 6.283
+        s: mS, rot: rnd() * PI, ph: rnd() * 6.283
       });
     }
     mist.frustumCulled = false; put(mist);

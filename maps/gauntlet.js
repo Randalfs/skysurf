@@ -41,7 +41,7 @@
     if (i >= 270 && i < 300) return 0;
     var k;
     if (i < 172) { k = Math.floor((i - 98) / 12); return k % 2 ? 1 : -1; }
-    if (i >= 300 && i < 340) { k = Math.floor((i - 300) / 10); return k % 2 ? 1 : -1; }
+    if (i >= 302 && i < 340) { k = Math.floor((i - 302) / 10); return k % 2 ? 1 : -1; }
     if (i >= 348 && i < 428) { var p = SPIRAL(); for (var j = 0; j < p.length; j++) if (i >= p[j].i0 && i < p[j].i0 + p[j].len) return p[j].s; }
     return 0;
   }

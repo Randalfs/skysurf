@@ -123,7 +123,7 @@
     if (tx) {
       call(ctx, 'setRampMaps', { map: tx.col.c, normalMap: tx.nor.c || tx.nor, roughnessMap: tx.ro.c, normalScale: [1.1, 1.1] });
       if (rm) {
-        var et = tex(tx.em);
+        var et = keep(tex(tx.em));
         try { var b = rm.map; if (b && b.repeat) et.repeat.copy(b.repeat); if (b && b.offset) et.offset.copy(b.offset); rm.emissiveMap = et; if (rm.emissive) rm.emissive.setHex(0xffffff); rm.emissiveIntensity = 1.8; rm.needsUpdate = true; } catch (e) {}
         undo = function () { try { rm.emissiveMap = null; rm.needsUpdate = true; } catch (e) {} };
       }

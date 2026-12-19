@@ -4,21 +4,29 @@
   var cfg = window.SKYSURF_LB || {}; SB_URL = cfg.url || SB_URL; SB_KEY = cfg.key || SB_KEY;
   var online = !!(SB_URL && SB_KEY), TOP = 10;
   var BAD = /(fuck|shit|cunt|nigg|fagg|bitch|rape|nazi|hitler|whore|slut|dick|cock|pussy|retard)/;
-  function clean(n) { return (n || '').toUpperCase().replace(/[^A-Z0-9 _.\-]/g, '').trim().slice(0, 12); }
-  function bad(n) { return BAD.test(n.toLowerCase().replace(/[01345@$7]/g, function (c) { return { 0: 'o', 1: 'l', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', '$': 's' }[c]; })); }
+  function clean(n) { return (n || '').toUpperCase().replace(/[^A-Z0-9 _.\-]/g, '').slice(0, 12).trim(); }
+  function bad(n) { return BAD.test(n.toLowerCase().replace(/[01345@$7]/g, function (c) { return { 0: 'o', 1: 'l', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', '$': 's' }[c]; }).replace(/[^a-z]/g, '')); }
   function fmt(ms) { var t = ms / 1000, m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function hdr() { var h = { apikey: SB_KEY, 'Content-Type': 'application/json' }; if (SB_KEY.indexOf('sb_') !== 0) h.Authorization = 'Bearer ' + SB_KEY; return h; }
   function localGet(map) { try { return JSON.parse(localStorage.getItem('skysurf_lb_' + map) || '[]'); } catch (e) { return []; } }
+  /* resolves { rows, live }; live is false when the worldwide board could not be read (local fallback) */
   function getBoard(map) {
-    if (!online) return Promise.resolve(localGet(map));
+    if (!online) return Promise.resolve({ rows: localGet(map), live: false });
     return fetch(SB_URL + '/rest/v1/scores?map=eq.' + encodeURIComponent(map) + '&select=name,time_ms,theme&order=time_ms.asc&limit=' + TOP, { headers: hdr() })
-      .then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return localGet(map); });
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (rows) { return { rows: rows, live: true }; })
+      .catch(function () { return { rows: localGet(map), live: false }; });
   }
   function submit(map, name, ms, theme) {
     if (!online) { var b = localGet(map); b.push({ name: name, time_ms: ms, theme: theme }); b.sort(function (a, c) { return a.time_ms - c.time_ms; }); localStorage.setItem('skysurf_lb_' + map, JSON.stringify(b.slice(0, TOP))); return Promise.resolve(); }
     return fetch(SB_URL + '/rest/v1/rpc/submit_score', { method: 'POST', headers: hdr(), body: JSON.stringify({ p_map: map, p_name: name, p_time_ms: ms, p_theme: theme }) })
-      .then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error((j && j.message) || 'rejected'); }); });
+      .then(function (r) {
+        if (r.ok) return;
+        return r.text().then(function (t) {
+          var j = null; try { j = JSON.parse(t); } catch (e) {}
+          throw new Error((j && j.message) || (r.status >= 500 ? 'SERVER ERROR, TRY AGAIN' : 'REJECTED'));
+        });
+      });
   }
   /* ghosts (see ghost.js / supabase_ghosts.sql): all failures are silent so nothing breaks before the SQL is run */
   function fetchGhost(map) {
@@ -55,21 +63,27 @@
     var p = panel(); p.style.display = 'flex'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
     p.querySelector('#lbT').textContent = 'TOP 10 · ' + mapName; p.querySelector('#lbS').textContent = online ? 'WORLDWIDE' : 'LOCAL (leaderboard server not configured)';
     p.querySelector('#lbE').style.display = 'none'; p.querySelector('#lbL').innerHTML = 'loading…';
-    getBoard(map).then(function (rows) {
+    getBoard(map).then(function (res) {
+      var rows = res.rows;
       render(map, mapName, rows, -1);
+      if (online && !res.live) p.querySelector('#lbS').textContent = 'WORLDWIDE UNAVAILABLE (SHOWING LOCAL)';
       if (ms == null) return;
       var rank = rows.filter(function (r) { return r.time_ms <= ms; }).length;
-      if (rank >= TOP) { p.querySelector('#lbS').textContent = 'YOUR TIME ' + fmt(ms) + ' — NOT IN THE TOP 10'; return; }
+      if (res.live && rank >= TOP) { p.querySelector('#lbS').textContent = 'YOUR TIME ' + fmt(ms) + ' — NOT IN THE TOP 10'; return; }
       var ent = p.querySelector('#lbE'), inp = p.querySelector('#lbN'), msg = p.querySelector('#lbM'), ok = p.querySelector('#lbOk'); ent.style.display = 'block'; msg.textContent = ''; ok.disabled = false;
-      p.querySelector('#lbS').textContent = 'YOUR TIME ' + fmt(ms) + ' · RANK #' + (rank + 1);
+      p.querySelector('#lbS').textContent = res.live ? 'YOUR TIME ' + fmt(ms) + ' · RANK #' + (rank + 1) : 'YOUR TIME ' + fmt(ms) + ' · RANK UNKNOWN (WORLDWIDE OFFLINE)';
       inp.value = localStorage.getItem('skysurf_name') || ''; setTimeout(function () { inp.focus(); inp.select(); }, 50);
       var done = false;
       function go() {
         if (done) return; var n = clean(inp.value);
         if (!n) { msg.textContent = 'TYPE A NAME'; return; } if (bad(n)) { msg.textContent = 'NAME NOT ALLOWED'; return; }
         done = true; ok.disabled = true; localStorage.setItem('skysurf_name', n); msg.textContent = 'SAVING…';
-        submit(map, n, ms, theme).then(function () { ent.style.display = 'none'; return getBoard(map).then(function (r2) { var k = r2.findIndex(function (r) { return r.name === n && r.time_ms === ms; }); render(map, mapName, r2, k); maybeUploadGhost(map, n, ms, r2); p.querySelector('#lbS').textContent = 'SCORE SAVED'; }); })
-          .catch(function (e) { done = false; ok.disabled = false; msg.textContent = (e && e.message || 'COULD NOT SAVE').toUpperCase().slice(0, 40); });
+        submit(map, n, ms, theme).then(function () {
+          ent.style.display = 'none'; p.querySelector('#lbS').textContent = 'SCORE SAVED';
+          /* the score is already stored: a failed board refresh must not re-enable OK (that would resubmit the run) */
+          return getBoard(map).then(function (r2) { var k = r2.rows.findIndex(function (r) { return r.name === n && r.time_ms === ms; }); render(map, mapName, r2.rows, k); maybeUploadGhost(map, n, ms, r2.rows); })
+            .catch(function () {});
+        }, function (e) { done = false; ok.disabled = false; msg.textContent = (e && e.message || 'COULD NOT SAVE').toUpperCase().slice(0, 40); });
       }
       ok.onclick = go; inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
     });

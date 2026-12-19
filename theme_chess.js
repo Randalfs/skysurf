@@ -7,7 +7,7 @@
   'use strict';
   var PI = Math.PI;
   var TILE = 1400;          /* one texture repeat of the marble = 2 squares of 700 */
-  var HW = 16000;           /* half width of the floor ribbon */
+  var HW = 32000;           /* half width of the floor ribbon (edge sits at the fog far plane, so it fades out instead of showing a line) */
   var FLOOR_OFF = -2300;    /* floor ribbon height relative to the path point */
   var BOARD_TOP = -1750;    /* top of a floating board relative to the path point */
   var BOARD_HALF = 2800;    /* board = 8 x 8 squares of 700 */
@@ -142,7 +142,7 @@
     var albT = null, rampMap = null, rampNrm = null;
     if (alb) {
       albT = keep(new T.CanvasTexture(alb.c)); albT.wrapS = albT.wrapT = T.RepeatWrapping; albT.colorSpace = T.SRGBColorSpace; albT.anisotropy = 8;
-      rampMap = keep(new T.CanvasTexture(alb.c)); rampMap.wrapS = rampMap.wrapT = T.RepeatWrapping; rampMap.colorSpace = T.SRGBColorSpace; rampMap.anisotropy = 8;
+      rampMap = albT;   /* same albedo image: share one GPU texture instead of uploading it twice */
       if (nrm) { rampNrm = keep(new T.CanvasTexture(nrm.c)); rampNrm.wrapS = rampNrm.wrapT = T.RepeatWrapping; rampNrm.anisotropy = 8; }
       ctx.setRampMaps({ map: rampMap, normalMap: rampNrm || undefined, normalScale: [0.5, 0.5] });
     }
@@ -274,7 +274,7 @@
     /* scattered giants and pawns standing on the floor ribbon, clear of the boards and the track */
     var KIND_W = [0.36, 0.12, 0.14, 0.14, 0.1, 0.14];
     function kindPick() { var r = rnd(), acc = 0; for (var q = 0; q < KIND_W.length; q++) { acc += KIND_W[q]; if (r < acc) return KIND[q]; } return 'pawn'; }
-    var nScatter = 46, placedCount = 0;
+    var nScatter = 46, placedCount = 0, scatterXZ = [];
     for (k = 0; k < nScatter * 3 && placedCount < nScatter; k++) {
       var pi = (rnd() * NP) | 0, P2 = path_[pi], sg = rnd() < 0.5 ? -1 : 1, la = 3000 + rnd() * 2800;
       var x = P2.p[0] + P2.r[0] * sg * la, z = P2.p[2] + P2.r[2] * sg * la;
@@ -285,6 +285,7 @@
       var t = kindPick(), col2 = rnd() < 0.5 ? W : B;
       var H = 900 + rnd() * 600;
       place(t, col2, x, P2.p[1] + FLOOR_OFF, z, rnd() * PI * 2, H, rnd() < 0.08);
+      scatterXZ.push({ x: x, z: z });
       placedCount++;
     }
     /* three colossal kings on the floor: the points of interest of the grand board */
@@ -295,6 +296,9 @@
       if (!clearOf(gx, gz, 3800)) continue;
       var okg = true;
       for (j = 0; j < boards.length; j++) { var bb = boards[j]; if (Math.abs(bb.x - gx) < BOARD_HALF + 1500 && Math.abs(bb.z - gz) < BOARD_HALF + 1500) { okg = false; break; } }
+      if (!okg) continue;
+      /* a giant (about 1600 units tall) must also stay clear of the scattered pieces */
+      for (j = 0; j < scatterXZ.length; j++) { var sx = scatterXZ[j]; if (Math.abs(sx.x - gx) < 1000 && Math.abs(sx.z - gz) < 1000) { okg = false; break; } }
       if (!okg) continue;
       place(giants % 2 ? 'queen' : 'king', giants % 2 ? B : W, gx, G0.p[1] + FLOOR_OFF, gz, rnd() * PI * 2, 1600, false);
       giants++;

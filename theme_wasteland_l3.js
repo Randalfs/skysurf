@@ -271,7 +271,7 @@
       }
 
       /* neon pulse on two tower faces */
-      var neonTex = canvasTex(512, 128, neonDraw, true);
+      var neonTex = canvasTex(768, 192, neonDraw, true);
       if (neonTex) {
         [0, 3].forEach(function (ti, n) {
           var tw = towers[ti]; if (!tw) return;
@@ -345,7 +345,7 @@
     return function () {
       alive = false;
       anims.length = 0;
-      objs.forEach(function (o) { if (o.parent) o.parent.remove(o); });
+      objs.forEach(function (o) { if (o.parent) o.parent.remove(o); if (o.isInstancedMesh && o.dispose) o.dispose(); });
       objs.length = 0;
       made.geo.forEach(function (g) { try { g.dispose(); } catch (e) {} });
       made.mat.forEach(function (m) { try { m.dispose(); } catch (e) {} });

@@ -121,7 +121,7 @@
       wim.frustumCulled = false;
       for (q = 0; q < nW; q++) {
         var s = W[q * 6 + 2] > 0;
-        dummy.position.set(W[q * 6], W[q * 6 + 1], s ? 151 : -151);
+        dummy.position.set(W[q * 6], W[q * 6 + 1], s ? 160 : -160);
         dummy.rotation.set(0, s ? 0 : PI, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
         wim.setMatrixAt(q, dummy.matrix);
         tc.setRGB(1, 0.85, 0.5); wim.setColorAt(q, tc);

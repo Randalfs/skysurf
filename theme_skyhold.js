@@ -124,7 +124,24 @@
       ctx.add(floorMesh); keep(fg); keep(floorMesh.material);
     }
     if (window.NatureKit && window.NaturePacks && NaturePacks[PACK] && AR && AR.length > 4) {
-      var groundY = function (x, z, pt) { return (pt ? pt.p[1] : G) - 1730; };
+      /* props stand on the drawn valley ribbon (same wobble, same 0.25 fs grid as the mesh above), not a flat plane */
+      var rowIdx = new Map(), ribLast = Math.floor((AR.length - 1) / 3) * 3, pq;
+      for (pq = 0; pq < AR.length; pq++) rowIdx.set(AR[pq], pq);
+      var ribAt = function (P, fq, s) { return P.p[1] - 1600 - Math.abs(s) * 600 + (Math.sin(fq * 0.37 + s * 5) + Math.sin(fq * 0.11 - s * 9)) * 180; };
+      var ribRow = function (P, fq, x, z) {
+        var fs = ((x - P.p[0]) * P.r[0] + (z - P.p[2]) * P.r[2]) / HW; fs = fs < -1 ? -1 : fs > 1 ? 1 : fs;
+        var g = Math.min(0.75, -1 + Math.floor((fs + 1) * 4) / 4), t = Math.min(1, Math.max(0, (fs - g) * 4));
+        return ribAt(P, fq, g) + (ribAt(P, fq, g + 0.25) - ribAt(P, fq, g)) * t;
+      };
+      var ribbonY = function (x, z, idx) {
+        var a = Math.floor(idx / 3) * 3, b = Math.min(a + 3, ribLast), t = b > a ? Math.min(1, Math.max(0, (idx - a) / (b - a))) : 0;
+        return ribRow(AR[a], a, x, z) + (ribRow(AR[b], b, x, z) - ribRow(AR[a], a, x, z)) * t;
+      };
+      var groundY = function (x, z, pt) {
+        if (!pt) return G - 1730;
+        var idx = rowIdx.get(pt);
+        return idx === undefined ? pt.p[1] - 1730 : ribbonY(x, z, idx) - 8;
+      };
       var floatY = function (x, z, pt) { return pt.p[1] + hY(x, z, 250, 1100); };
       nat.push(NatureKit.scatter(ctx, { path: AR, seed: 5101, chunks: 4, far: 22000, items: [
         /* forests and orchards on the valley floor */
@@ -146,8 +163,12 @@
         idxT = Math.floor(tRnd() * AR.length); var pt = AR[idxT];
         side = tRnd() < 0.5 ? -1 : 1; lat = side * (2900 + tRnd() * 2100);
         tx = pt.p[0] + pt.r[0] * lat; tz = pt.p[2] + pt.r[2] * lat;
-        tg = new T.Group(); tg.position.set(tx, pt.p[1] - 1760, tz); ry = tRnd() * PI * 2; tg.rotation.y = ry;
-        parts = tId[k % 2]; H = 900 + tRnd() * 500; sc = H / 3.4; acc = 0;
+        tg = new T.Group(); tg.position.set(tx, ribbonY(tx, tz, idxT) - 8, tz); ry = tRnd() * PI * 2; tg.rotation.y = ry;
+        parts = tId[k % 2]; H = 900 + tRnd() * 500; acc = 0;
+        /* scale from the summed part heights of this stack, so H is the real stack height */
+        var tSum = 0, tp;
+        for (tp = 0; tp < parts.length; tp++) { var tg0 = NatureKit.geometry(PACK, parts[tp]); if (tg0 && tg0.userData) tSum += tg0.userData.h; }
+        sc = tSum > 0 ? H / tSum : H / 3.4;
         for (i = 0; i < parts.length; i++) {
           var geo = NatureKit.geometry(PACK, parts[i]); if (!geo) continue;
           var mesh = new T.Mesh(geo, towerMat); mesh.position.y = acc * sc; mesh.scale.setScalar(sc); mesh.frustumCulled = true; tg.add(mesh);

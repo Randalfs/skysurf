@@ -290,7 +290,7 @@
     var uT = { value: 0 };
 
     /* ---------- sky, fog, lights, post ---------- */
-    call(ctx, 'setSky', [0.012, 0.02, 0.05], [0.07, 0.1, 0.19], [0.17, 0.22, 0.34], 0.12);
+    call(ctx, 'setSky', [0.012, 0.02, 0.05], [0.16, 0.2, 0.32], [0.28, 0.34, 0.5], 0.12);
     call(ctx, 'setEnv', 1.4);
     setProp(ctx.fog, 'near', 2200); setProp(ctx.fog, 'far', 21000);
     var baseFog = new T.Color(); try { baseFog.copy(fogCol); } catch (e) { baseFog.setRGB(0.07, 0.1, 0.19); }
@@ -328,7 +328,7 @@
     var walls = [], seaMat = null, seaMesh = null, wallTex = [], p = ctx.path, NP = p ? p.length : 0, k;
     var wallVS = 'varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }';
     var wallFS = 'uniform sampler2D uMap; uniform vec3 uFl; uniform vec3 uGl; uniform vec3 uCam; uniform vec3 uFog; uniform float uOp; varying vec2 vUv; varying vec3 vW;' +
-      'void main(){ vec4 t=texture2D(uMap,vUv); float lum=t.r; vec3 col=mix(vec3(0.012,0.02,0.045),vec3(0.17,0.21,0.33),lum);' +
+      'void main(){ vec4 t=texture2D(uMap,vUv); float lum=t.r; vec3 col=mix(vec3(0.06,0.08,0.13),vec3(0.17,0.21,0.33),lum);' +
       ' col+=vec3(0.30,0.36,0.55)*smoothstep(0.55,1.0,lum)*0.35;' +
       ' vec2 d=(vUv-uGl.xy)*vec2(1.0,2.2); float gl=exp(-dot(d,d)*uGl.z);' +
       ' float f=uFl.x; col+=vec3(0.45,0.7,1.7)*f*(0.25+lum*1.3)*(gl*1.8+0.15);' +
@@ -366,7 +366,7 @@
         vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
         fragmentShader: 'uniform sampler2D uMap; uniform float uT; uniform float uFl; uniform vec3 uCam; uniform vec3 uFog; varying vec3 vW;' +
           'void main(){ vec2 uv=vW.xz/17000.0; float n=texture2D(uMap,uv+vec2(uT*0.0018,0.0)).r*0.6+texture2D(uMap,uv*2.7-vec2(0.0,uT*0.0035)).r*0.4;' +
-          ' vec3 col=mix(vec3(0.01,0.016,0.035),vec3(0.13,0.17,0.27),n*n*1.6); col+=vec3(0.4,0.6,1.5)*uFl*(0.1+n*1.1);' +
+          ' vec3 col=mix(vec3(0.05,0.065,0.1),vec3(0.13,0.17,0.27),n*n*1.6); col+=vec3(0.4,0.6,1.5)*uFl*(0.1+n*1.1);' +
           ' float dist=length(vW.xz-uCam.xz); col=mix(col,uFog,smoothstep(4000.0,24000.0,dist)); gl_FragColor=vec4(col,1.0); }', fog: false }));
       seaMesh = new T.Mesh(keep(new T.PlaneGeometry(90000, 90000, 1, 1)), seaMat); seaMesh.rotation.x = -PI / 2;
       seaMesh.renderOrder = -6; seaMesh.frustumCulled = false; seaMesh.position.y = minY - 2800; call(ctx, 'add', seaMesh);

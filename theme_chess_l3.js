@@ -104,7 +104,7 @@
     /* ---------- 1. distant horizon silhouettes: fog does the aerial perspective ---------- */
     var rookGeo = keep(lathe(ROOK)), spireGeo = keep(lathe(SPIRE));
     var silMat = keep(new T.MeshBasicMaterial({ color: 0xffffff, fog: true }));
-    var rookM = [], spireM = [], rookC = [], spireC = [], SIL_COLS = ['#c4d2e4', '#d3d6dc', '#e2d6c0', '#bcc9da'];
+    var rookM = [], spireM = [], rookC = [], spireC = [], SIL_COLS = ['#8fa3bd', '#9aa0aa', '#a89a7e', '#7f93ad'];   /* darker than the fog so the silhouettes still read after fog */
     var tmpP = new T.Vector3(), tmpS = new T.Vector3(), tmpQ = new T.Quaternion(), tmpM = new T.Matrix4();
     function silhouette(list, cols, geoH, H, W, s, ni) {
       tmpP.set(s.x, PY[ni] + FLOOR_OFF, s.z);

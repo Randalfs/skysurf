@@ -88,7 +88,7 @@
       if (b && b.offset) t.offset.copy(b.offset);
       m.emissiveMap = t; if (m.emissive) m.emissive.setHex(hexCol); m.emissiveIntensity = intensity; m.needsUpdate = true;
     } catch (e) {}
-    return function () { try { m.emissiveMap = null; m.needsUpdate = true; } catch (e) {} };
+    return function () { try { m.emissiveMap = null; m.needsUpdate = true; } catch (e) {} try { t.dispose(); } catch (e) {} };
   }
   function rampSet(ctx, col, nor, rough, ns) {
     call(ctx, 'setRampMaps', { map: col.c || col, normalMap: nor && (nor.c || nor), roughnessMap: rough && (rough.c || rough), normalScale: ns || [1, 1] });

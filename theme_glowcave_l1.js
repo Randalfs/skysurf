@@ -39,7 +39,9 @@
   function prng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   function rgb(hex, mul) {
     mul = mul == null ? 1 : mul;
-    return [((hex >> 16) & 255) / 255 * mul, ((hex >> 8) & 255) / 255 * mul, (hex & 255) / 255 * mul];
+    /* THREE.Color converts sRGB hex to linear (renderer runs with ColorManagement + SRGB output) */
+    var c = new window.THREE.Color(hex);
+    return [c.r * mul, c.g * mul, c.b * mul];
   }
   function cv(w, h) {
     try { var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); return g ? { c: c, g: g } : null; } catch (e) { return null; }
@@ -361,7 +363,7 @@
       for (j = 0; j < pb.list.length; j++) im.setMatrixAt(j, pb.list[j]);
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
       im.castShadow = false; im.receiveShadow = false;
-      add(im);
+      keep(im); add(im);
     }
 
     /* glow halos: one Points object, additive, pulsing gently */

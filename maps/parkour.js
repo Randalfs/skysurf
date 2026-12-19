@@ -17,7 +17,7 @@
     if (o.snap) p.u1 = Math.ceil(p.u1);
     lay.pads.push(p); lay.ycp.push([p.u0, y], [p.u1, y]); u = p.u1; return p;
   }
-  function cp(p, extra) { lay.cps.push({ i: Math.floor(p.u0) + 1 + (extra || 0), s: lay.cps.length % 2 ? 1 : -1 }); }
+  function cp(p, extra, sg) { lay.cps.push({ i: Math.floor(p.u0) + 1 + (extra || 0), s: sg != null ? sg : (lay.cps.length % 2 ? 1 : -1) }); }
   // surf room: pipe warm-up then alternating ramps. returns end index
   function surf(o) {
     const i0 = Math.round(u), P = o.P, Lr = o.L, ov = o.ov, n = o.n, ro = { w: o.w, ang: o.ang, g: 40 };
@@ -48,7 +48,7 @@
   // 3. rest room + checkpoint 1
   const rest1 = pad(1360, 640, 200, -10, 0, PADCOL.rest, { tag: 'rest1' }); cp(rest1);
   // 4. descending staircase: 11 pads, 65 lower each, zig-zag +-100
-  for (let k = 0; k < 11; k++) pad(300, 400, k ? 140 : 150, -65, k % 2 ? 100 : -100, PADCOL.stair, { tag: 'stair' });
+  for (let k = 0; k < 11; k++) { const stp = pad(300, 400, k ? 140 : 150, -65, k % 2 ? 100 : -100, PADCOL.stair, { tag: 'stair' }); if (k === 5) cp(stp); }
   // 5. narrow beams
   for (let k = 0; k < 5; k++) pad(800, 110, k ? 230 : 200, -30, k % 2 ? 110 : -110, PADCOL.beam, { tag: 'beam', th: 60 });
   // 6. rest + checkpoint 2 (end snapped to an index so the surf room starts flush)
@@ -61,7 +61,7 @@
   // 8. runway landing pad (below + far) + checkpoint 3
   const run = pad(3500, 1400, 380, -250, 0, PADCOL.run, { tag: 'runway' }); lay.thcp.push([run.u0, .5]); cp(run);
   // 9. zig-zag room: 11 pads alternating +-200
-  for (let k = 0; k < 11; k++) pad(260, 300, k ? 260 : 220, -15, k % 2 ? 200 : -200, k % 2 ? PADCOL.zig1 : PADCOL.zig0, { tag: 'zig' });
+  for (let k = 0; k < 11; k++) { const zgp = pad(260, 300, k ? 260 : 220, -15, k % 2 ? 200 : -200, k % 2 ? PADCOL.zig1 : PADCOL.zig0, { tag: 'zig' }); if (k === 5) cp(zgp, 0, 1); } // k=5 sits at lat +200 (x 50..350): spawn must use +1 (+92) to land on the pad
   // 10. rest + checkpoint 4
   const rest3 = pad(1360, 700, 230, -20, 0, PADCOL.rest, { tag: 'rest3', snap: true }); cp(rest3);
   // 11. wall-surf room B (steeper)
@@ -119,7 +119,7 @@
     for (const p of lay.pads) {
       const hw = p.w / 2, th = p.th, yb = p.y - th;
       const a = at(p.u0, p.lat - hw, p.y), b = at(p.u0, p.lat + hw, p.y), c = at(p.u1, p.lat + hw, p.y), d = at(p.u1, p.lat - hw, p.y);
-      api.platform([a, b, c, d], p.col);
+      sideQuad(a, b, c, d, new THREE.Color(p.col)); // top merged into the single pad geometry (same collision tris as api.platform)
       const a2 = [a[0], yb, a[2]], b2 = [b[0], yb, b[2]], c2 = [c[0], yb, c[2]], d2 = [d[0], yb, d[2]];
       const base = new THREE.Color(p.col), dark = base.clone().multiplyScalar(.45), darker = base.clone().multiplyScalar(.3);
       sideQuad(a, b, b2, a2, dark); sideQuad(b, c, c2, b2, dark); sideQuad(c, d, d2, c2, dark); sideQuad(d, a, a2, d2, dark);

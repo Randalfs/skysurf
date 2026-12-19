@@ -80,11 +80,18 @@
       return { i: bi, d: Math.sqrt(best) };
     }
     /* ground under (x,z): the base ribbon formula on the nearest sampled row */
-    function groundAt(x, z, q) {
-      var fq = Math.min(PL - 1, 3 * Math.round(q / 3)), P0 = AR[fq];
+    /* the drawn floor is linear between sampled rows 3 apart, so blend the two rows that bracket q */
+    function rowGround(x, z, fq) {
+      var P0 = AR[fq];
       var rl = Math.sqrt(P0.r[0] * P0.r[0] + P0.r[2] * P0.r[2]) || 1;
       var fs = Math.max(-1, Math.min(1, ((x - P0.p[0]) * P0.r[0] + (z - P0.p[2]) * P0.r[2]) / rl / HW));
       return P0.p[1] - 1600 - Math.abs(fs) * 600 + (Math.sin(fq * 0.37 + fs * 5) + Math.sin(fq * 0.11 - fs * 9)) * 120;
+    }
+    function groundAt(x, z, q) {
+      var last = 3 * Math.floor((PL - 1) / 3), a = Math.min(last, 3 * Math.floor(q / 3)), b = a + 3, t;
+      if (b > last) return rowGround(x, z, a);
+      t = Math.max(0, Math.min(1, (q - a) / 3));
+      return rowGround(x, z, a) * (1 - t) + rowGround(x, z, b) * t;
     }
     /* half-width / world height ratio per model, so each item's canopy is checked against the track too */
     var WH = {};
@@ -128,10 +135,10 @@
               var x = cx + ox, z = cz + oz;
               var hr = HR[id], h = (hr[0] + rnd() * (hr[1] - hr[0])) * hm;
               /* 2500 clear of the track measured from the item's canopy edge, not just its centre */
-              var rad = WH[id] * h, nr = nearest(x, z);
-              if (nr.d < TRACK_CLEAR + rad) continue;
+              var crad = WH[id] * h, nr = nearest(x, z);
+              if (nr.d < TRACK_CLEAR + crad) continue;
               var qp = AR[nr.i], latI = (x - qp.p[0]) * qp.r[0] + (z - qp.p[2]) * qp.r[2];
-              if (latI > 0 && Math.abs(latI - sL) < STREAM_BAND) continue;     /* keep out of the stream */
+              if (latI > 0 && Math.abs(latI - streamLat(nr.i)) < STREAM_BAND) continue;     /* keep out of the stream */
               if (Math.abs(latI) > LAT1 + 400) continue;
               var y = groundAt(x, z, nr.i) - (SINK[id] || 0) * h;
               place(id, x, y, z, h, rnd() * 2 * PI, 0, nr.i);

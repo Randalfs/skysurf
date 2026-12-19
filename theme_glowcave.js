@@ -138,14 +138,28 @@
   }
   /* unit stalagmite: base radius 1 at y=0, tip 0.12 at y=1, lumpy outline so repeats do not look stamped */
   function stalGeo(T, seed) {
-    var g = new T.CylinderGeometry(0.12, 1, 1, 8, 6, false), p = g.attributes.position, r = prng(seed), i, x, y, z, f;
+    var g = new T.CylinderGeometry(0.12, 1, 1, 8, 6, false), p = g.attributes.position, r = prng(seed), i, x, y, z, f, key, v, keys = [], memo = {};
     g.translate(0, 0.5, 0);
     for (i = 0; i < p.count; i++) {
       x = p.getX(i); y = p.getY(i); z = p.getZ(i);
-      f = 1 + (r() - 0.5) * 0.35 * (1 - y * 0.5);
-      p.setXYZ(i, x * f + (r() - 0.5) * 0.08 * (1 - y), y, z * f + (r() - 0.5) * 0.08 * (1 - y));
+      /* duplicated seam vertices (same position) share one random draw, so the lumps stay welded */
+      key = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+      if (!memo[key]) memo[key] = [r(), r(), r()];
+      v = memo[key]; keys.push(key);
+      f = 1 + (v[0] - 0.5) * 0.35 * (1 - y * 0.5);
+      p.setXYZ(i, x * f + (v[1] - 0.5) * 0.08 * (1 - y), y, z * f + (v[2] - 0.5) * 0.08 * (1 - y));
     }
     g.computeVertexNormals();
+    /* average normals across coincident seam vertices so the shading does not split along the seam */
+    var nrm = g.attributes.normal, acc = {}, a, len;
+    for (i = 0; i < nrm.count; i++) {
+      a = acc[keys[i]] || (acc[keys[i]] = [0, 0, 0]);
+      a[0] += nrm.getX(i); a[1] += nrm.getY(i); a[2] += nrm.getZ(i);
+    }
+    for (i = 0; i < nrm.count; i++) {
+      a = acc[keys[i]]; len = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1;
+      nrm.setXYZ(i, a[0] / len, a[1] / len, a[2] / len);
+    }
     return g;
   }
   /* mine cart, built directly in world units (about 250 x 380 units), wheels on the sides */
@@ -266,7 +280,7 @@
         teal = rnd() < 0.55;
         put(bin(teal ? 'crT' : 'crA', gCrystal, teal ? matCT : matCA), x, y - 0.05 * h, z, rx, ry, rz, w, h / CRYSTAL_H, w, 0.85 + rnd() * 0.15);
         cgPos.push(x, y + h * 0.7, z);
-        ccol = teal ? 0x5ff0e0 : 0xffb050; cgCol.push(((ccol >> 16) & 255) / 255, ((ccol >> 8) & 255) / 255, (ccol & 255) / 255);
+        ccol = teal ? 0x5ff0e0 : 0xffb050; var ccC = new T.Color(ccol); cgCol.push(ccC.r, ccC.g, ccC.b);
       }
     }
 
@@ -275,17 +289,20 @@
 
       /* ---------- cave floor: a ribbon 1600 below the course, so the scenery stands on ground */
       var fp = [], fc = [], fi = [], nr = 0, fcol = new T.Color(0x4f6f69), step = 3, q, fs, P, L, sh, a2, b2;
+      /* the ribbon runs out past HW to the fog distance, and its outer edge fades into the fog colour (no hard edge) */
+      var fsList = [-2.25, -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 2.25], NC = fsList.length, fogC = (ctx.fog && ctx.fog.color) || fcol;
       for (q = 0; q < AR.length; q += step) {
         P = AR[q];
-        for (fs = -1; fs <= 1.0001; fs += 0.25) {
-          L = fs * HW;
+        for (var fk = 0; fk < NC; fk++) {
+          fs = fsList[fk]; L = fs * HW;
           fp.push(P.p[0] + P.r[0] * L, groundY(P, L), P.p[2] + P.r[2] * L);
           sh = 0.82 + 0.18 * Math.sin(q * 0.5 + fs * 7);
-          fc.push(fcol.r * sh, fcol.g * sh, fcol.b * sh);
+          if (Math.abs(fs) > 1) fc.push(fogC.r, fogC.g, fogC.b);
+          else fc.push(fcol.r * sh, fcol.g * sh, fcol.b * sh);
         }
         nr++;
       }
-      for (a2 = 0; a2 < nr - 1; a2++) for (b2 = 0; b2 < 8; b2++) { var i0 = a2 * 9 + b2, i1 = i0 + 9; fi.push(i0, i1, i0 + 1, i1, i1 + 1, i0 + 1); }
+      for (a2 = 0; a2 < nr - 1; a2++) for (b2 = 0; b2 < NC - 1; b2++) { var i0 = a2 * NC + b2, i1 = i0 + NC; fi.push(i0, i1, i0 + 1, i1, i1 + 1, i0 + 1); }
       var fg = keep(new T.BufferGeometry());
       fg.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); fg.setAttribute('color', new T.Float32BufferAttribute(fc, 3)); fg.setIndex(fi); fg.computeVertexNormals();
       var floorMesh = keep(new T.Mesh(fg, matFloor)); floorMesh.userData.noClear = 1;
@@ -354,6 +371,13 @@
       if (sL) {
         var yL = groundY(sL.pt, sL.L) + 30;
         var lakeG = keep(new T.CircleGeometry(Rl, 48)), lake = keep(new T.Mesh(lakeG, matWater));
+        /* the cave floor slopes across the lake: lift each vertex onto the floor (+30) so water neither sinks nor hovers */
+        var lakePos = lakeG.attributes.position;
+        for (var lv = 0; lv < lakePos.count; lv++) {
+          var lwx = sL.x + lakePos.getX(lv), lwz = sL.z - lakePos.getY(lv);
+          lakePos.setZ(lv, groundY(sL.pt, latOf(sL.pt, lwx, lwz)) + 30 - yL);
+        }
+        lakePos.needsUpdate = true; lakeG.computeVertexNormals();
         lake.rotation.x = -PI / 2; lake.position.set(sL.x, yL, sL.z); root.add(lake);
         var shoreIds = ['rockLargeC', 'rockA', 'rockB', 'qRock4'];
         for (i = 0; i < 18 && packOK; i++) {
@@ -430,7 +454,8 @@
       }
       mg = keep(new T.BufferGeometry());
       mg.setAttribute('position', new T.BufferAttribute(mpos, 3)); mg.setAttribute('color', new T.BufferAttribute(moteCols, 3));
-      motes = keep(new T.PointsMaterial({ size: 30, map: mt, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true, fog: false }));
+      /* fixed pixel size: a mote passing the camera stays a soft speck instead of a screen-filling flash */
+      motes = keep(new T.PointsMaterial({ size: 14, map: mt, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: false, fog: false }));
       var pts = new T.Points(mg, motes); pts.frustumCulled = false; ctx.add(pts);
     }
     var origin = { x: 0, y: 0, z: 0 };

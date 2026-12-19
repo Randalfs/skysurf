@@ -99,9 +99,9 @@
       var c0 = mix(dark, rock, rnd() * 0.5), c1 = mix(rock, snow, 0.45 + rnd() * 0.3);
       for (s = 0; s < S; s++) {
         var s2 = (s + 1) % S;
-        tri(r0[s], r0[s2], r1[s2], c0, c0, c1);
-        tri(r0[s], r1[s2], r1[s], c0, c1, c1);
-        tri(r1[s], r1[s2], apex, c1, c1, snow);
+        tri(r0[s], r1[s2], r0[s2], c0, c1, c0);
+        tri(r0[s], r1[s], r1[s2], c0, c1, c1);
+        tri(r1[s], apex, r1[s2], c1, snow, c1);
       }
     }
     var g = new T.BufferGeometry();

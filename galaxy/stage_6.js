@@ -166,8 +166,8 @@
       /* ---- flying cars: static lanes between the cities, low over the cloud sea */
       var carN = 90, iCar = new T.InstancedMesh(gCar, mCar, carN);
       for (i = 0; i < carN; i++) {
-        var pc = path[i0 + Math.floor(rnd() * n)].p, lc = lateralOf(path, i0 + ((rnd() * n) | 0));
-        var sc = rnd() < 0.5 ? -1 : 1, lc2 = 2800 + rnd() * 3500;
+        var ci = i0 + Math.floor(rnd() * n), pc = path[ci].p, lc = lateralOf(path, ci);
+        var sc = rnd() < 0.5 ? -1 : 1, lc2 = 3000 + rnd() * 3500;
         dm.position.set(pc[0] + lc[0] * lc2 * sc, seaY + 500 + rnd() * 1600, pc[2] + lc[2] * lc2 * sc);
         dm.rotation.set(0, Math.atan2(lc[0], lc[2]) + (rnd() < 0.5 ? 0 : Math.PI), 0);
         dm.scale.set(70, 40, 180); dm.updateMatrix(); iCar.setMatrixAt(i, dm.matrix);

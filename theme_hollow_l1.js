@@ -19,7 +19,7 @@
     };
   };
 
-  var PI = Math.PI, PACK = 'hollow', TRACK_CLEAR = 2500, MARGIN = 100, LAT0 = 4000, LAT1 = 12000, LAT_STEP = 800, CULL = 20000;
+  var PI = Math.PI, PACK = 'hollow', TRACK_CLEAR = 2500, MARGIN = 100, LAT0 = 4000, LAT1 = 12000, LAT_STEP = 800, CULL = 26000;
   var PAL = {
     hl_stone: { colormap: '#b4b1cf' }, hl_stone2: { colormap: '#8c89a8' }, hl_iron: { colormap: '#2f3140' }, hl_wood: { colormap: '#6b5a4e' },
     hl_lant: { colormap: '#ffe39a' }, hl_fire: { colormap: '#ffb347' }, hl_pump: { colormap: '#ff9a3c' },
@@ -163,7 +163,7 @@
     for (var k = 0; k < COUNT; k++) {
       var pieces = LANDMARKS[k](rnd), R = 0, pi, spot = null;
       for (pi = 0; pi < pieces.length; pi++) {
-        var pc = pieces[pi], rr = Math.sqrt(pc.x * pc.x + pc.z * pc.z) + Math.max(pc.W, pc.D) * 0.5;
+        var pc = pieces[pi], rr = Math.sqrt(pc.x * pc.x + pc.z * pc.z) + (pc.rz ? Math.max(pc.H, pc.W, pc.D) : Math.max(pc.W, pc.D) * 0.5);
         if (rr > R) R = rr;
       }
       /* place on the course at an even spacing along its length; try both sides and push outward until the track is clear */

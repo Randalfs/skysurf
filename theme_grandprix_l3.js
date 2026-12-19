@@ -227,7 +227,8 @@
       if (!alive) return;
       placeSky();
 
-      flocks.forEach(function (fl) {
+      for (var fk = 0; fk < flocks.length; fk++) {
+        var fl = flocks[fk];
         for (var j = 0; j < fl.n; j++) {
           var an = fl.a0[j] + fl.s * t * fl.w[j], rr = fl.rad[j];
           dummy.position.set(fl.x + Math.cos(an) * rr, fl.y + Math.sin(t * 0.9 + fl.bob[j]) * 70, fl.z + Math.sin(an) * rr);
@@ -236,13 +237,14 @@
           dummy.updateMatrix(); fl.m.setMatrixAt(j, dummy.matrix);
         }
         fl.m.instanceMatrix.needsUpdate = true;
-      });
+      }
 
-      blimps.forEach(function (bl) {
+      for (var bk = 0; bk < blimps.length; bk++) {
+        var bl = blimps[bk];
         var an = bl.a0 + bl.s * t * bl.w;
         bl.g.position.set(bl.x + Math.cos(an) * bl.rad, bl.y, bl.z + Math.sin(an) * bl.rad);
         bl.g.rotation.set(0, -(Math.PI / 2 + an) + (bl.s > 0 ? 0 : Math.PI), 0);
-      });
+      }
 
       for (var nd2 = 0; nd2 < dustP.length; nd2++) {
         var dp = dustP[nd2];

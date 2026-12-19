@@ -75,11 +75,11 @@
     var hm = function (x, z) { var f = Math.sin(x * 0.00731 + z * 0.00413) * 43758.5453; f -= Math.floor(f); return (f - 0.5) * 400; };
 
     /* index of the nearest course point, or -1 if ANY course point is closer than MIN_SIDE */
-    function clearIdx(x, z) {
-      var best = Infinity, bi = -1;
+    function clearIdx(x, z, minR) {
+      var best = Infinity, bi = -1, lim2 = minR ? minR * minR : MIN2;
       for (var k = 0; k < PL; k++) {
         var dx = PX[k] - x, dz = PZ[k] - z, d = dx * dx + dz * dz;
-        if (d < MIN2) return -1;
+        if (d < lim2) return -1;
         if (d < best) { best = d; bi = k; }
       }
       return bi;
@@ -89,7 +89,10 @@
     function place(e, cx, cz, a) {
       var c = Math.cos(a), s = Math.sin(a), dx = e[1], dz = e[2];
       var wx = cx + c * dx - s * dz, wz = cz + s * dx + c * dz;
-      var ni = clearIdx(wx, wz);
+      /* the model's footprint (half its larger side, at its scale) must also clear the course by MIN_SIDE */
+      var pk = packOf(e[0]), gg = NK.geometry(pk, e[0]), fp = 0;
+      if (gg && gg.userData) fp = 0.5 * Math.max(gg.userData.w || 0, gg.userData.h || 0) * e[4] * (pk === 'hollow' ? 1000 : 1);
+      var ni = clearIdx(wx, wz, MIN_SIDE + fp);
       if (ni < 0) return false;
       recs.push({ id: e[0], x: wx, y: PY[ni] - GROUND_DROP + hm(wx, wz), z: wz, yaw: a + e[3], sc: e[4], hex: e[5] });
       return true;

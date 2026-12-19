@@ -48,6 +48,12 @@
     /* base-theme boards (BoxGeometry, width 5600) and layer-1 landmarks (tagged chessL1) already sit in the scene */
     var boardsXZ = [], lmSpheres = [];
     if (ctx.scene) ctx.scene.children.forEach(function (c) {
+      if (c.isInstancedMesh) {
+        /* base-theme pieces and giants: one ~900 radius blocker per instance */
+        var tmpM = new T.Matrix4();
+        for (var q = 0; q < c.count; q++) { c.getMatrixAt(q, tmpM); lmSpheres.push({ x: tmpM.elements[12], z: tmpM.elements[14], r: 900 }); }
+        return;
+      }
       if (!c.isMesh || !c.geometry) return;
       if (c.userData && c.userData.chessL1) {
         c.geometry.computeBoundingSphere();

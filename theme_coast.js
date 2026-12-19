@@ -217,7 +217,7 @@
     call(ctx, 'add', seaMesh);
 
     /* foam strip where the surf meets the cliff foot, texture scrolls for a moving edge */
-    var fp = [], fu = [], fi = [], FL = [-CX - 420, -CX - 90, -CX + 30];
+    var fp = [], fu = [], fi = [], FL = [-CX - 700, -CX - 530, -CX - 380];   /* middle column sits on the waterline where the talus crosses sea level */
     var foamTexture = tex(foamCanvas(), true, 1, 1);
     for (j = 0; j < R; j++) {
       var Pf = AR[rows[j]], gf = seaY(Pf) + 8;
@@ -377,11 +377,16 @@
       halo = new T.Mesh(keep(new T.SphereGeometry(70, 12, 8)), haloMat);
       lamp.position.y = acc * lsc + 40; halo.position.y = acc * lsc + 40;
       lhGroup.add(lamp); lhGroup.add(halo);
-      var lpt = AR[LI];
-      lhGroup.position.set(lpt.p[0] + lpt.r[0] * -5600, clifftop(lpt) - 20, lpt.p[2] + lpt.r[2] * -5600);
+      var lpt = AR[LI], lhOK = false, lhX = 0, lhZ = 0, lo;
+      /* step the lateral offset outward until the spot is clear of the course; if none is clear, leave the lighthouse out */
+      for (lo = -5600; lo >= -9000 && !lhOK; lo -= 400) {
+        lhX = lpt.p[0] + lpt.r[0] * lo; lhZ = lpt.p[2] + lpt.r[2] * lo;
+        lhOK = clearOfCourse(lhX, lhZ, 0);
+      }
+      lhGroup.position.set(lhX, clifftop(lpt) - 20, lhZ);
       lhGroup.rotation.y = rnd() * TAU;
       lhGroup.traverse(function (o) { o.userData.noClear = 1; });
-      call(ctx, 'add', lhGroup);
+      if (lhOK) call(ctx, 'add', lhGroup);
     }
 
     /* ---------- gulls: a flock of 16 circling sideways of the course, one instanced draw call */
@@ -396,7 +401,8 @@
           gpt = AR[Math.floor(rnd() * PL)]; side = rnd() < 0.5 ? -1 : 1; glat = (4500 + rnd() * 2600) * side;
           gx = gpt.p[0] + gpt.r[0] * glat; gz = gpt.p[2] + gpt.r[2] * glat;
         } while (!clearOfCourse(gx, gz, 900) && ++tries < 40);   /* orbit radius is at most 800 */
-        gAnch.push({ x: gx, y: gpt.p[1] + 250 + rnd() * 500, z: gz, R: 420 + rnd() * 380, ph: rnd() * TAU, sp: 0.18 + rnd() * 0.12, s: 2.0 + rnd() * 0.8, fl: 7 + rnd() * 4 });
+        /* no clear spot after 40 tries: this gull stays hidden (zero scale) so its orbit never crosses the racing line */
+        gAnch.push({ x: gx, y: gpt.p[1] + 250 + rnd() * 500, z: gz, R: 420 + rnd() * 380, ph: rnd() * TAU, sp: 0.18 + rnd() * 0.12, s: 2.0 + rnd() * 0.8, fl: 7 + rnd() * 4, off: !clearOfCourse(gx, gz, 900) });
       }
       call(ctx, 'add', gullMesh);
       var gDummy = new T.Object3D();
@@ -406,7 +412,8 @@
           gDummy.position.set(G.x + Math.cos(a2) * G.R, G.y + Math.sin(t * 0.6 + G.ph) * 30, G.z + Math.sin(a2) * G.R);
           gDummy.rotation.set(0, PI - a2, 0);
           var flap = 0.75 + 0.5 * Math.abs(Math.sin(t * G.fl + G.ph));
-          gDummy.scale.set(G.s, G.s * flap, G.s);
+          var gk = G.off ? 0 : 1;
+          gDummy.scale.set(G.s * gk, G.s * flap * gk, G.s * gk);
           gDummy.updateMatrix();
           gullMesh.setMatrixAt(q, gDummy.matrix);
         }

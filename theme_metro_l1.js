@@ -18,7 +18,7 @@
     var path = ctx.path, PL = path.length;
     if (PL < 12) return null;
 
-    var PACK = 'metro', KEY = 'hero_l1', BASE_DROP = 2200, CLEAR = 2500, FAR = 28000, CH = 4, ATT = 160;
+    var PACK = 'metro', KEY = 'hero_l1', BASE_DROP = 2200, CLEAR = 2500, FAR = 30000, CH = 4, ATT = 160;
     var A = 'metro_skyscraper-a', B = 'metro_skyscraper-b', C = 'metro_skyscraper-c', D = 'metro_skyscraper-d', E = 'metro_skyscraper-e';
     var HI = 'metro_h', CHIM = 'metro_chimney_large', TANK = 'metro_detail_tank_large', WT = 'metro_water_tower';
     var CONT = 'metro_shipping_container_a', ROLL = 'metro_rollershutter';

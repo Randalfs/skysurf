@@ -70,8 +70,12 @@
   function rowGround(AR, fq, x, z) {
     var P = AR[fq], dx = x - P.p[0], dz = z - P.p[2];
     var fs = clamp((dx * P.r[0] + dz * P.r[2]) / HW, -1, 1);
-    var j = (Math.sin(fq * 0.37 + fs * 5) + Math.sin(fq * 0.11 - fs * 9)) * 180;
-    return P.p[1] - 1600 - Math.abs(fs) * 600 + j;
+    /* the mesh only has vertices on a 0.25 fs grid and is linear between them: evaluate it the same way */
+    var g = Math.min(0.75, -1 + Math.floor((fs + 1) * 4) / 4), t = clamp((fs - g) * 4, 0, 1);
+    return lerp(ribAt(P, fq, g), ribAt(P, fq, g + 0.25), t);
+  }
+  function ribAt(P, fq, s) {
+    return P.p[1] - 1600 - Math.abs(s) * 600 + (Math.sin(fq * 0.37 + s * 5) + Math.sin(fq * 0.11 - s * 9)) * 180;
   }
   function groundAt(AR, PL, x, z, idx) {
     var a = Math.floor(idx / 3) * 3, last = Math.floor((PL - 1) / 3) * 3, b = Math.min(a + 3, last), t = b > a ? (idx - a) / (b - a) : 0;

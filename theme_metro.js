@@ -100,7 +100,7 @@
       var rollPal = { rollershutter_window_01: 0x5d6376, rollershutter_window_01_graffiti: 0x8a4fa0, cement_bag: 0xc2b48f };
       var yBelow = function (d) { return function (x, z, pt) { return pt.p[1] - d; }; };
       /* lateral limits: every item keeps its footprint at >= ~2500 units from the centre line (tall towers at 3800+) */
-      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 5101, chunks: 4, far: 26000, items: [
+      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 5101, chunks: 4, far: 30000, items: [
         { pack: 'metro', palette: coolPal, palKey: 'cool', ids: ['metro_skyscraper-a'], n: 22, h: [2000, 2800], lat: [3800, 7000], spread: 100, bias: 1.0, jitter: 0.2, sway: 0, tint: GLOW, y: yBelow(2200) },
         { pack: 'metro', palette: coolPal, palKey: 'cool', ids: towers, n: 40, h: [2600, 5000], lat: [3800, 7000], spread: 100, bias: 1.0, jitter: 0.2, sway: 0, tint: GLOW, y: yBelow(2200) },
         { pack: 'metro', palette: magPal, palKey: 'mag', ids: towers, n: 22, h: [2600, 5000], lat: [3800, 7000], spread: 100, bias: 1.0, jitter: 0.15, sway: 0, tint: GLOW, y: yBelow(2200) },

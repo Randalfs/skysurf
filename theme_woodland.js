@@ -120,11 +120,24 @@
       return { d: Math.sqrt(best), i: bi };
     }
     /* ground under (x,z) using the ribbon formula on the sampled row nearest to course point q */
-    function floorAtRow(x, z, q) {
-      var fq = Math.min(AR.length - 1, 3 * Math.round(q / 3)), P0 = AR[fq];
+    function floorOnRow(x, z, fq) {
+      var P0 = AR[fq];
       var rl = Math.sqrt(P0.r[0] * P0.r[0] + P0.r[2] * P0.r[2]) || 1;
       var fs = Math.max(-1, Math.min(1, ((x - P0.p[0]) * P0.r[0] + (z - P0.p[2]) * P0.r[2]) / rl / 16000));
       return floorY(P0, fs, (Math.sin(fq * 0.37 + fs * 5) + Math.sin(fq * 0.11 - fs * 9)) * 120);
+    }
+    /* the drawn floor is linear between sampled rows 3 apart, so blend the two rows that bracket q */
+    function floorAtRow(x, z, q) {
+      var last = 3 * Math.floor((AR.length - 1) / 3), a = Math.min(last, 3 * Math.floor(q / 3)), b = a + 3, t;
+      if (b > last) return floorOnRow(x, z, a);
+      t = Math.max(0, Math.min(1, (q - a) / 3));
+      return floorOnRow(x, z, a) * (1 - t) + floorOnRow(x, z, b) * t;
+    }
+    /* true if a point at lateral offset lat from row i lies in the stream ribbon (streamLat +- 330) */
+    function inStream(x, z, i) {
+      var Q = AR[i], rl = Math.sqrt(Q.r[0] * Q.r[0] + Q.r[2] * Q.r[2]) || 1;
+      var lat = ((x - Q.p[0]) * Q.r[0] + (z - Q.p[2]) * Q.r[2]) / rl, sL = 5200 + 700 * Math.sin(i * 0.031);
+      return lat > 0 && Math.abs(lat - sL) < 330;
     }
     var floorMesh = null, streamMesh = null, hillMeshes = [];
 
@@ -215,7 +228,7 @@
             z = pt.p[2] + pt.r[2] * lat + (rs() - 0.5) * it.spread;
             hgt = it.h[0] + rs() * (it.h[1] - it.h[0]);
             var nc = nearestCourse(x, z), rad = modelReach(g) / Math.max(0.01, g.userData.h) * hgt;
-            if (nc.d >= 2500 + rad) hit = nc;
+            if (nc.d >= 2500 + rad && !inStream(x, z, nc.i)) hit = nc;
           }
           if (!hit) continue;
           dmS.position.set(x, floorAtRow(x, z, hit.i) - 50 - (it.sink || 0) * hgt, z);

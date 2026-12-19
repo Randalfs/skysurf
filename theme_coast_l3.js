@@ -118,8 +118,9 @@
             pt = AR[Math.floor(rnd() * PL)]; lat = 12000 + rnd() * 12000;
             x = pt.p[0] + pt.r[0] * lat; z = pt.p[2] + pt.r[2] * lat;
           } while (!clearOfCourse(x, z, 340) && ++tries < 40);   /* islets are at most ~340 wide */
+          var clr = clearOfCourse(x, z, 340);   /* no clear spot in 40 tries: hide this islet (zero scale) rather than put it on the course */
           var hgt = 260 + rnd() * 340, sc = hgt / Math.max(0.01, geo.userData.h);
-          dm.position.set(x, seaY(pt) - 0.2 * hgt, z); dm.rotation.set(0, rnd() * TAU, 0); dm.scale.setScalar(sc); dm.updateMatrix();
+          dm.position.set(x, seaY(pt) - 0.2 * hgt, z); dm.rotation.set(0, rnd() * TAU, 0); dm.scale.setScalar(clr ? sc : 0); dm.updateMatrix();
           im.setMatrixAt(q, dm.matrix);
         }
         im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false;

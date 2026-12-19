@@ -98,10 +98,10 @@
     /* 4) hero backdrop: a huge frozen planet with a ring, low on the horizon, far out (lat 22000+) */
     var mid = i0 + Math.floor(span * 0.5), hq = lateralPoint(mid, 24000 * (rnd() < 0.5 ? -1 : 1));
     var planetR = 9000;
-    var planet = new T.Mesh(new T.SphereGeometry(planetR, 48, 32), new T.MeshStandardMaterial({ color: 0xa9e6ff, emissive: 0x1b7fb8, emissiveIntensity: 0.35, roughness: 0.6, metalness: 0.0, flatShading: false }));
+    var planet = new T.Mesh(new T.SphereGeometry(planetR, 48, 32), new T.MeshStandardMaterial({ color: 0xa9e6ff, emissive: 0x1b7fb8, emissiveIntensity: 0.35, roughness: 0.6, metalness: 0.0, flatShading: false, fog: false }));
     planet.position.set(hq.x, hq.pt.p[1] + 9000, hq.z);
     g.add(planet);
-    var ring = new T.Mesh(new T.TorusGeometry(planetR * 1.55, 900, 8, 72), new T.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x9fe8ff, emissiveIntensity: 0.4, roughness: 0.4 }));
+    var ring = new T.Mesh(new T.TorusGeometry(planetR * 1.55, 900, 8, 72), new T.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x9fe8ff, emissiveIntensity: 0.4, roughness: 0.4, fog: false }));
     ring.position.copy(planet.position);
     ring.rotation.set(1.05, 0.2, 0.3);
     g.add(ring);

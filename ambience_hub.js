@@ -20,7 +20,7 @@
   function level() { return Math.max(0, Math.min(1, (lvM * .55 + lvS * .45))); }
   function resume() { if (ac && ac.state === 'suspended') ac.resume(); }
   ['pointerdown', 'keydown'].forEach(function (ev) { addEventListener(ev, resume, { passive: true }); });
-  function killCur() { var m = cur, b = bus; cur = null; if (!m) return; try { m.mod.stop(); } catch (e) {} setTimeout(function () { try { m.out.disconnect(); } catch (e) {} }, 1800); try { m.out.gain.setTargetAtTime(0, ac.currentTime, .5); } catch (e) {} }
+  function killCur() { var m = cur; cur = null; if (!m) return; try { m.out.gain.setTargetAtTime(0, ac.currentTime, .5); } catch (e) {} setTimeout(function () { try { m.mod.stop(); } catch (e) {} try { m.out.disconnect(); } catch (e) {} }, 1800); }
   A.set = function (id) {
     if (id === curId) return; curId = id; if (!ensure()) return; killCur();
     var mod = A.mods[id]; if (!mod || id === 'bayou' || id === 'andes') { return; }

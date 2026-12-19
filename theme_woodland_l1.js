@@ -147,6 +147,13 @@
     var rnd = prng(8282), ims = [], mats = [], lands = [], fr = 0, pondGeo = null, pondMat = null;
     var eu = new T.Euler(), qu = new T.Quaternion(), sc = new T.Vector3(), ps = new T.Vector3(), mtx = new T.Matrix4();
 
+    /* one lambert material per tint for the whole build, shared by every landmark bucket and disposed once */
+    var tintMats = {};
+    function tintMat(key) {
+      if (!tintMats[key]) { tintMats[key] = new T.MeshLambertMaterial({ vertexColors: true, color: TINT[key] != null ? TINT[key] : 0xffffff }); mats.push(tintMats[key]); }
+      return tintMats[key];
+    }
+
     /* nearest course point to (x,z), plus the lowest course point within reach: used for clearance and the ceiling */
     function scan(x, z, reach) {
       var best = 1e18, bi = 0, minY = 1e18, q, lim = reach * reach;
@@ -158,12 +165,25 @@
       return { d: Math.sqrt(best), i: bi, minY: minY };
     }
     /* valley floor height under (x,z), using the base theme's floor formula (same sample grid and jitter) */
-    function groundAt(x, z, i) {
-      var fq = Math.min(PL - 1, 3 * Math.round(i / 3)), P0 = PATH[fq];
+    /* floor height on one sampled row's own frame (the floor mesh is drawn between rows, so blend the two rows that bracket i) */
+    function rowFloor(x, z, fq) {
+      var P0 = PATH[fq];
       var rx = P0.r[0], rz = P0.r[2], rl = Math.sqrt(rx * rx + rz * rz) || 1;
       var lat = ((x - P0.p[0]) * rx + (z - P0.p[2]) * rz) / rl, fs = Math.max(-1, Math.min(1, lat / HW));
       var j = (Math.sin(fq * 0.37 + fs * 5) + Math.sin(fq * 0.11 - fs * 9)) * 120;
-      return P0.p[1] - FLOOR_DROP - Math.abs(fs) * FLOOR_RISE + j - SINK;
+      return P0.p[1] - FLOOR_DROP - Math.abs(fs) * FLOOR_RISE + j;
+    }
+    function groundAt(x, z, i) {
+      var last = 3 * Math.floor((PL - 1) / 3), a = Math.min(last, 3 * Math.floor(i / 3)), b = a + 3, t;
+      if (b > last) return rowFloor(x, z, a) - SINK;
+      t = Math.max(0, Math.min(1, (i - a) / 3));
+      return rowFloor(x, z, a) * (1 - t) + rowFloor(x, z, b) * t - SINK;
+    }
+    /* does a footprint of radius rad at (x,z) touch the stream ribbon the base theme draws 5200 (+-700) to the positive side */
+    function touchesStream(x, z, i, rad) {
+      var Q = PATH[i], rx = Q.r[0], rz = Q.r[2], rl = Math.sqrt(rx * rx + rz * rz) || 1;
+      var c = ((x - Q.p[0]) * rx + (z - Q.p[2]) * rz) / rl, sL = 5200 + 700 * Math.sin(i * 0.031);
+      return c + rad > sL - 330 && c - rad < sL + 330;
     }
 
     for (var k = 0; k < COUNT; k++) {
@@ -194,6 +214,7 @@
             var cx = pt0.p[0] + rx * sides[si] * lat, cz = pt0.p[2] + rz * sides[si] * lat;
             var sn = scan(cx, cz, TRACK_CLEAR + rawR + CEIL_REACH);
             if (sn.d < TRACK_CLEAR + rawR + MARGIN) continue;
+            if (touchesStream(cx, cz, sn.i, rawR)) continue;
             var baseY = groundAt(cx, cz, sn.i), avail = (sn.minY - CEIL_GAP) - baseY;
             if (avail < 300) continue;
             S = Math.min(1, avail / rawTop);
@@ -227,7 +248,7 @@
       }
 
       for (var b = 0; b < order.length; b++) {
-        var bk = buckets[order[b]], m = new T.MeshLambertMaterial({ vertexColors: true, color: TINT[bk.tint] != null ? TINT[bk.tint] : 0xffffff }), n;
+        var bk = buckets[order[b]], m = tintMat(bk.tint), n;
         var im = new T.InstancedMesh(bk.g, m, bk.mats.length);
         for (n = 0; n < bk.mats.length; n++) im.setMatrixAt(n, bk.mats[n]);
         im.instanceMatrix.needsUpdate = true;
@@ -235,7 +256,7 @@
         im.castShadow = false; im.receiveShadow = false;
         im.matrixAutoUpdate = false; im.updateMatrix();
         ctx.add(im);
-        ims.push(im); mats.push(m); lm.ims.push(im);
+        ims.push(im); lm.ims.push(im);
       }
       lands.push(lm);
     }

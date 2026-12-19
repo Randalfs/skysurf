@@ -4,7 +4,7 @@
    Meshes are grouped by material + attribute layout + spatial cell (so frustum culling still works), baked into world
    space and drawn as one mesh per group. Originals are only hidden (themes still own and dispose them); undo() restores. */
 (function () {
-  var T = window.THREE, SB = {}, merged = [], hidden = [], pending = null, CELL = 7000, MAXV = 400000;
+  var T = window.THREE, SB = {}, merged = [], hidden = [], pending = null, CELL = 1200, MAXV = 400000;
   function visibleChain(o) { for (var p = o; p; p = p.parent) if (!p.visible) return false; return true; }
   function sig(g) { var k = Object.keys(g.attributes).sort(); return k.map(function (n) { var a = g.attributes[n]; return n + a.itemSize + (a.normalized ? 'n' : '') + a.array.constructor.name; }).join(',') + (g.index ? '|i' : '|n'); }
   function unsafeMaterial(m) {

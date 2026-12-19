@@ -2,7 +2,7 @@
    Standalone; reads window.__g / window.__ctx. Load after leaderboard.js and game.js. Key H toggles ghosts. */
 (function () {
   'use strict';
-  var HZ = 20, MAXS = HZ * 300 + 2, MAXCHARS = 60000, HDR = 22;
+  var HZ = 20, MAXS = HZ * 300 + 2, MAXCHARS = 120000, HDR = 22;  /* MAXCHARS matches the supabase_ghosts.sql limit */
   function fmtT(ms) { var t = ms / 1000, m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
 
   /* ---------- codec: header + int16 deltas (dx,dy,dz,dyaw*100), base64 ---------- */

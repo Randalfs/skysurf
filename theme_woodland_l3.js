@@ -155,6 +155,7 @@
     var FLOCKS = 3, PER = 9, NB = FLOCKS * PER, br = prng(6363);
     var birdMat = keep(new T.MeshBasicMaterial({ color: 0x2b2f2a, side: T.DoubleSide, fog: true }));
     var birds = new T.InstancedMesh(keep(birdGeometry(T)), birdMat, NB);
+    birds.instanceMatrix.setUsage(T.DynamicDrawUsage);
     birds.frustumCulled = false; birds.castShadow = false; birds.receiveShadow = false;
     var flockC = [], flockSide = [], flockOK = [];
     for (k = 0; k < FLOCKS; k++) {

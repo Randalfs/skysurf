@@ -183,7 +183,7 @@
         { pack: G, ids: ['m_Fly_Agaric_Group_1', 'm_Bay_Bolete_Group_1'], n: 22, h: [1400, 2600], lat: [LAT_MIN + 300, 9000], bias: 1.0, spread: 400, jitter: 0.12, sway: 0.01, palette: { Mushooms_MAT: FUN }, palKey: 'fun', tint: TINT_GLOW, y: floorLow },
         { pack: G, ids: ['m_Amethyst_Deceiver_Group_1', 'm_Inky_Cap_Group_1'], n: 20, h: [1300, 2200], lat: [LAT_MIN + 300, 8000], bias: 1.0, spread: 400, jitter: 0.12, sway: 0.01, palette: { Mushooms_MAT: FUN2 }, palKey: 'fun2', tint: TINT_GLOW, y: floorLow }
       ];
-      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 6661, chunks: 4, far: 16000, items: items }));
+      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 6661, chunks: 4, far: 26000, items: items }));
       call(ctx, 'addAnimated', function (t) { for (var ni = 0; ni < nat.length; ni++) nat[ni].update(ctx.camera, t); });
     }
 

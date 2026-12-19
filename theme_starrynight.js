@@ -4,8 +4,8 @@
    Style only: no specific painting is copied pixel-for-pixel.
    Built only from CC0 assets: Kenney Fantasy Town Kit (houses, church parts, fences) and Quaternius Ultimate
    Nature Pack (cypress/pine shapes, wheat, flowers, bushes, rocks). Models live in nature/pack_starrynight.js,
-   drawn through NatureKit (instanced, chunk-culled). Base scatter lateral ranges start near 2900 units; the layers
-   check every placed instance against the course, and nothing casts shadows. */
+   drawn through NatureKit (instanced, chunk-culled). Base scatter lateral ranges start at 2700 units plus the item
+   spread (kept clear of the course); the layers check every placed instance against the course, and nothing casts shadows. */
 (function () {
   'use strict';
   var PACK = 'starrynight', PI = Math.PI, HW = 16000;
@@ -81,7 +81,7 @@
   }
 
   /* sky dome: domain-warped brushstroke swirl in deep blues, yellow stars, crescent moon. Follows the camera, never occludes. */
-  var SKY_VS = 'varying vec3 vDir;\nvoid main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }\n';
+  var SKY_VS = 'varying vec3 vDir;\nvoid main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }\n';
   var SKY_FS = [
     'uniform float uT; uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot;',
     'varying vec3 vDir;',
@@ -130,6 +130,8 @@
     /* ---------- look: luminous night painting, warm moon glow, clear visibility */
     var topC = [0.16, 0.34, 0.72], midC = [0.40, 0.60, 0.92], botC = [0.92, 0.84, 0.52];
     call(ctx, 'setSky', topC, midC, botC, 1.15);
+    /* fog follows the painted horizon (brush blue, about 60 percent of the way from the sky mid tone) so distant scenery fades into it */
+    if (ctx.fog && ctx.fog.color) ctx.fog.color.setRGB(0.32, 0.48, 0.75);
     call(ctx, 'setEnv', 1.0);
     call(ctx, 'setLights', { hemi: 1.25, sun: 1.45, sunColor: 0xfff0c0, hemiSky: 0x9cc8ff, hemiGround: 0xd2b35e });
     call(ctx, 'setTone', 1.1, 'aces');
@@ -145,7 +147,13 @@
 
     /* ---------- ramps: impasto brush albedo + derived normal map, PBR-ish paint surface */
     var rm = ctx.rampMat, brushC = brushCanvas(4242), normC = brushC ? normalFromCanvas(brushC) : null;
-    if (brushC && normC) call(ctx, 'setRampMaps', { map: brushC, normalMap: normC, normalScale: [0.9, 0.9] });
+    if (brushC && normC) {
+      var prevMap = rm && rm.map, prevNrm = rm && rm.normalMap;
+      call(ctx, 'setRampMaps', { map: brushC, normalMap: normC, normalScale: [0.9, 0.9] });
+      /* setRampMaps uploads fresh CanvasTextures; own them here so the disposer frees them on theme switch */
+      if (rm && rm.map && rm.map !== prevMap) keep(rm.map);
+      if (rm && rm.normalMap && rm.normalMap !== prevNrm) keep(rm.normalMap);
+    }
     setProp(rm, 'roughness', 0.72); setProp(rm, 'metalness', 0.0); setProp(rm, 'envMapIntensity', 1.0);
     call(ctx, 'setRampFx', { macro: 0.3, wear: 0.12, detail: 0.35, scale: 1.0, wet: 0, dust: 0.0, clearcoat: 0.15, clearcoatRoughness: 0.5 });
     var sl = ctx.slabMat; if (sl) { setHex(sl, 0x6a5a3a); setProp(sl, 'roughness', 0.85); setProp(sl, 'metalness', 0); }
@@ -158,10 +166,11 @@
       uMid: { value: new T.Vector3(midC[0], midC[1], midC[2]) },
       uBot: { value: new T.Vector3(botC[0], botC[1], botC[2]) }
     };
-    var skyMat = keep(new T.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: T.BackSide, depthWrite: false, depthTest: false, fog: false }));
+    /* depth-tested at the far plane (SKY_VS writes z = w), drawn last among opaques: covered pixels fail early and skip the fbm work */
+    var skyMat = keep(new T.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: T.BackSide, depthWrite: false, depthTest: true, depthFunc: T.LessEqualDepth, fog: false }));
     var skyGeo = keep(new T.SphereGeometry(R, 48, 24));
     var dome = new T.Mesh(skyGeo, skyMat);
-    dome.frustumCulled = false; dome.renderOrder = -1000; dome.userData.noClear = 1;
+    dome.frustumCulled = false; dome.renderOrder = 1000; dome.userData.noClear = 1;
     call(ctx, 'add', dome);
     var camRef = ctx.camera;
     call(ctx, 'addAnimated', function (t) {
@@ -221,18 +230,22 @@
         var lat = (x - pt.p[0]) * pt.r[0] + (z - pt.p[2]) * pt.r[2];
         return pt.p[1] - 1600 - Math.min(600, Math.abs(lat / HW) * 600) + hY(x, z, -40, 60);
       };
-      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 7301, chunks: 4, far: 22000, items: [
-        /* flame-like cypresses, tinted to a deep painted green */
-        { pack: PACK, ids: ['PineTree_2', 'PineTree_3', 'PineTree_4'], n: 120, h: [520, 900], lat: [2900, 5200], bias: 1.0, sway: 0.03, jitter: 0.15, spread: 400, tilt: 0.06, tint: 0x3f6b3f, y: groundY },
+      /* two scatter passes so the draw count stays low: big drifts use 2 chunks, small props 1 chunk (about 28 InstancedMesh draws) */
+      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 7301, chunks: 2, far: 22000, items: [
+        /* flame-like cypresses, tinted to a deep painted green (lat0 >= 2700 + 0.71 * spread keeps them clear of the course) */
+        { pack: PACK, ids: ['PineTree_2', 'PineTree_3', 'PineTree_4'], n: 120, h: [520, 900], lat: [3000, 5200], bias: 1.0, sway: 0.03, jitter: 0.15, spread: 400, tilt: 0.06, tint: 0x3f6b3f, y: groundY },
         /* olive and orchard trees */
-        { pack: PACK, ids: ['CommonTree_4', 'tree-high'], n: 90, h: [420, 700], lat: [3000, 6000], bias: 1.0, sway: 0.03, jitter: 0.12, spread: 500, tint: 0x9fb766, y: groundY },
+        { pack: PACK, ids: ['CommonTree_4', 'tree-high'], n: 90, h: [420, 700], lat: [3060, 6000], bias: 1.0, sway: 0.03, jitter: 0.12, spread: 500, tint: 0x9fb766, y: groundY },
         /* sunflower fields: yellow flower patches in dense drifts */
-        { pack: PACK, ids: ['Flowers', 'Corn_1'], n: 260, h: [110, 190], lat: [3300, 5000], bias: 0.8, sway: 0.05, jitter: 0.1, spread: 900, tint: 0xffd23a, y: groundY },
+        { pack: PACK, ids: ['Flowers', 'Corn_1'], n: 260, h: [110, 190], lat: [3340, 5000], bias: 0.8, sway: 0.05, jitter: 0.1, spread: 900, tint: 0xffd23a, y: groundY },
         /* wheat fields: golden stalks, wider spread */
-        { pack: PACK, ids: ['Wheat'], n: 320, h: [130, 170], lat: [3500, 6200], bias: 0.7, sway: 0.06, jitter: 0.12, spread: 1200, tint: 0xe6b84a, y: groundY },
-        /* grass, bushes and rocks along the lanes */
+        { pack: PACK, ids: ['Wheat'], n: 320, h: [130, 170], lat: [3560, 6200], bias: 0.7, sway: 0.06, jitter: 0.12, spread: 1200, tint: 0xe6b84a, y: groundY },
+        /* grass and bushes along the lanes */
         { pack: PACK, ids: ['Grass'], n: 200, h: [60, 100], lat: [3300, 4800], bias: 1.0, sway: 0.06, spread: 800, tint: 0xa9c35a, y: groundY },
-        { pack: PACK, ids: ['Bush_1'], n: 70, h: [110, 170], lat: [3000, 5000], bias: 1.0, sway: 0.02, jitter: 0.1, spread: 500, tint: 0x6f9a48, y: groundY },
+        { pack: PACK, ids: ['Bush_1'], n: 70, h: [110, 170], lat: [3060, 5000], bias: 1.0, sway: 0.02, jitter: 0.1, spread: 500, tint: 0x6f9a48, y: groundY }
+      ] }));
+      nat.push(NatureKit.scatter(ctx, { path: AR, seed: 7302, chunks: 1, far: 22000, items: [
+        /* rocks and stumps */
         { pack: PACK, ids: ['Rock_1', 'Rock_4', 'TreeStump'], n: 40, h: [120, 240], lat: [3300, 6000], bias: 1.0, sway: 0, spread: 600, tilt: 0.1, sink: 0.2, y: groundY },
         /* the village: painted cottages with a church spire, clustered together as a point of interest */
         { pack: PACK, ids: ['cottage-a', 'cottage-b'], n: 9, h: [380, 460], lat: [3600, 4600], bias: 1.0, sway: 0, spread: 1100, tilt: 0.03, y: groundY },

@@ -8,6 +8,7 @@ create table if not exists public.scores (
   created_at timestamptz not null default now()
 );
 create index if not exists scores_map_time on public.scores (map, time_ms);
+create index if not exists scores_created_at on public.scores (created_at);
 
 alter table public.scores enable row level security;
 -- anyone may read; nobody may write directly (only through submit_score)
@@ -16,7 +17,7 @@ create policy "read scores" on public.scores for select using (true);
 
 -- minimum believable time per map (ms): reject anything faster. Tune these after real runs.
 create table if not exists public.map_floor (map text primary key, min_ms integer not null);
-insert into public.map_floor values ('pipe', 15000), ('sunset', 15000), ('neon', 15000) on conflict do nothing;
+insert into public.map_floor values ('pipe', 15000), ('sunset', 15000), ('neon', 15000), ('flow', 15000), ('parkour', 15000), ('gauntlet', 15000) on conflict do nothing;
 alter table public.map_floor enable row level security;
 
 create or replace function public.submit_score(p_map text, p_name text, p_time_ms integer, p_theme text default null)
@@ -26,7 +27,7 @@ begin
   clean := upper(regexp_replace(coalesce(p_name,''), '[^A-Za-z0-9 _.-]', '', 'g'));
   clean := btrim(clean);
   if char_length(clean) < 1 or char_length(clean) > 12 then raise exception 'bad name'; end if;
-  norm := translate(lower(clean), '013457@$', 'oleastas');
+  norm := regexp_replace(translate(lower(clean), '013457@$', 'oleastas'), '[^a-z]', '', 'g');
   if norm ~ '(fuck|shit|cunt|nigg|fagg|bitch|rape|nazi|hitler|whore|slut|dick|cock|pussy|retard)' then raise exception 'name not allowed'; end if;
   select min_ms into floor_ms from map_floor where map = p_map;
   if floor_ms is null then raise exception 'unknown map'; end if;

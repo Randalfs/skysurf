@@ -21,7 +21,7 @@
     return function () { try { if (typeof d1 === 'function') d1(); } catch (e) {} try { if (typeof d2 === 'function') d2(); } catch (e) {} };
   };
 
-  var PACK = 'glowcave', PI = Math.PI, DROP = 1600, HW = 16000, CLR = 2600, LAT0 = 2700, LAT1 = 7000, CELL = 2700, CULL = 22000, CHUNKS = 3, SCENE_NEED = 3050;
+  var PACK = 'glowcave', PI = Math.PI, DROP = 1600, HW = 16000, CLR = 2600, LAT0 = 2700, LAT1 = 7000, CELL = 2700, CULL = 36000, CHUNKS = 3, SCENE_NEED = 3050;
   var WOOD = [0.95, 0.78, 0.6], STONE = [0.92, 0.9, 0.86], STONE2 = [0.72, 0.8, 0.78], TEAL = [0.55, 1, 0.92], AMBER = [1, 0.8, 0.5];
   var WARM = [1, 0.92, 0.82], COOL = [0.82, 1, 0.96], BOLE = [1, 0.86, 0.72], WHITE = [1, 1, 1];
 

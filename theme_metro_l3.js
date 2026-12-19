@@ -190,7 +190,7 @@
       birdIM = new T.InstancedMesh(birdGeo, birdMat, birdOff.length);
       birdIM.frustumCulled = false;
       birdIM.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      add(birdIM);
+      add(birdIM); keep(birdIM);
     }
 
     /* ---------- rain + rising embers: one Points, scattered in clear space beside the run */

@@ -37,8 +37,10 @@
       info = pathInfo(P, idx);
       side = R() < 0.5 ? -1 : 1;
       lat = o.lat[0] + Math.pow(R(), o.bias || 1) * (o.lat[1] - o.lat[0]);
-      x = info.p[0] + info.rx * lat * side + (R() - 0.5) * (o.spread || 400);
-      z = info.p[2] + info.rz * lat * side + (R() - 0.5) * (o.spread || 400);
+      /* jitter along the track direction (perpendicular to the lateral vector) so the lateral distance stays >= lat */
+      var jit = (R() - 0.5) * (o.spread || 400);
+      x = info.p[0] + info.rx * lat * side - info.rz * jit;
+      z = info.p[2] + info.rz * lat * side + info.rx * jit;
       gy = (typeof ctx.groundY === 'function') ? ctx.groundY(x, z) : info.p[1] - 40;
       h = o.h[0] + R() * (o.h[1] - o.h[0]);
       if (o.packed) { sx = sy = sz = h / o.geoH; }

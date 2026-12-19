@@ -2,7 +2,7 @@
    Speed rules: one InstancedMesh per (model, chunk) so the GPU frustum-culls whole chunks, chunks beyond the fog
    are hidden, no shadows, cheap Lambert materials, wind sway done in the vertex shader (no per-frame CPU per tree). */
 (function () {
-  var T = window.THREE, NK = {}, decoded = {}, geoCache = {}, texCache = {}, uT = { value: 0 }, BASE = (window.NATURE_BASE || 'nature/');
+  var T = window.THREE, NK = {}, decoded = {}, geoCache = {}, texCache = {}, texRefs = {}, uT = { value: 0 }, BASE = (window.NATURE_BASE || 'nature/');
   function prng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
   function pack(name) {
     if (decoded[name]) return decoded[name];
@@ -43,7 +43,8 @@
     if (g.userData.tex) {
       var tex = texCache[g.userData.tex];
       if (!tex) { tex = texCache[g.userData.tex] = new T.TextureLoader().load(BASE + 'tex/' + g.userData.tex + '.jpg'); tex.colorSpace = T.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; }
-      mat = new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide, color: o.tint || 0xffffff });
+      texRefs[g.userData.tex] = (texRefs[g.userData.tex] || 0) + 1;
+      mat = new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide, color: o.tint || 0xffffff }); mat.userData.texKey = g.userData.tex;
     } else mat = new T.MeshLambertMaterial({ vertexColors: true, color: o.tint || 0xffffff, side: o.side2 ? T.DoubleSide : T.FrontSide });
     return windify(mat, sway);
   }
@@ -84,7 +85,13 @@
         uT.value = t;
         if ((fr++ % 12) === 0 && cam) { var p = cam.position; groups.forEach(function (gp) { gp.m.visible = gp.c.distanceTo(p) - gp.r < far; }); }
       },
-      dispose: function () { groups.forEach(function (gp) { if (gp.m.parent) gp.m.parent.remove(gp.m); gp.m.dispose(); }); made.forEach(function (m) { m.dispose(); }); }
+      dispose: function () {
+        groups.forEach(function (gp) { if (gp.m.parent) gp.m.parent.remove(gp.m); gp.m.dispose(); });
+        made.forEach(function (m) {
+          var k = m.userData.texKey; m.dispose();
+          if (k != null && texRefs[k] && --texRefs[k] <= 0) { delete texRefs[k]; if (texCache[k]) { texCache[k].dispose(); delete texCache[k]; } }
+        });
+      }
     };
   };
   window.NatureKit = NK;
