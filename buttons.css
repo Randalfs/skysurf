@@ -1,0 +1,55 @@
+/* Premium control buttons: sound, fullscreen, phone/PC switch, touch controls */
+:root {
+  --bc-glass: linear-gradient(180deg, rgba(34, 40, 62, .78), rgba(14, 17, 30, .82));
+  --bc-edge: rgba(255, 255, 255, .16);
+  --bc-hi: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -1px 0 rgba(0, 0, 0, .35);
+  --bc-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .25);
+  --bc-accent: #5ee7ff;
+  --bc-text: #eef3ff;
+}
+.bc-ico { width: 20px; height: 20px; display: block; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; flex: none; }
+
+/* sound + fullscreen */
+#muteBtn, #fsBtn {
+  width: 44px !important; height: 44px !important; border-radius: 14px !important; padding: 0 !important;
+  background: var(--bc-glass) !important; border: 1px solid var(--bc-edge) !important; box-shadow: var(--bc-hi), var(--bc-shadow) !important;
+  color: var(--bc-text) !important; font-size: 0 !important; display: flex !important; align-items: center; justify-content: center;
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  transition: transform .12s ease, background .2s, color .2s, border-color .2s; cursor: pointer;
+}
+#muteBtn:hover, #fsBtn:hover { border-color: rgba(94, 231, 255, .55) !important; color: #fff !important; }
+#muteBtn:active, #fsBtn:active { transform: scale(.94); }
+#muteBtn.off { color: #ff7a8a !important; border-color: rgba(255, 122, 138, .45) !important; }
+
+/* phone / PC segmented switch */
+#inpSw {
+  top: auto !important; bottom: max(8px, env(safe-area-inset-bottom)) !important; left: max(10px, env(safe-area-inset-left)) !important; right: auto !important; transform: none !important; height: auto !important; width: auto !important;
+  display: inline-flex; gap: 2px; padding: 3px !important; border-radius: 999px !important;
+  background: var(--bc-glass) !important; border: 1px solid var(--bc-edge) !important; box-shadow: var(--bc-hi), var(--bc-shadow);
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); font-size: 0 !important; cursor: pointer;
+}
+#inpSw .seg { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; color: rgba(238, 243, 255, .6);
+  font: 700 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: .1em; text-transform: uppercase; transition: background .2s, color .2s; }
+#inpSw .seg .bc-ico { width: 15px; height: 15px; }
+#inpSw .seg.on { background: linear-gradient(180deg, #7defff, #2fc6e8); color: #062430; box-shadow: 0 2px 10px rgba(94, 231, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .5); }
+
+/* touch controls */
+#tc .b {
+  border-radius: 18px !important; background: var(--bc-glass) !important; border: 1px solid var(--bc-edge) !important;
+  box-shadow: var(--bc-hi), var(--bc-shadow) !important; color: var(--bc-text) !important;
+  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  flex-direction: column; gap: 4px; font: 700 9px/1 system-ui, -apple-system, sans-serif !important; letter-spacing: .12em !important;
+  transition: transform .1s ease, background .15s, border-color .15s;
+}
+#tc .b.sm { width: 60px !important; height: 60px !important; }
+#tc .b.dn { transform: scale(.92); background: linear-gradient(180deg, rgba(94, 231, 255, .55), rgba(30, 150, 190, .6)) !important; border-color: rgba(94, 231, 255, .8) !important; }
+#tc .b .bc-ico { width: 22px; height: 22px; }
+#tc .pause { width: 44px !important; height: 44px !important; border-radius: 14px !important; }
+#tc .pause .lbl { display: none; }
+/* sensitivity: one segmented pill */
+#tc .sdn, #tc .sup { width: 54px !important; height: 46px !important; bottom: 30px !important; }
+#tc .sdn { border-radius: 16px 4px 4px 16px !important; }
+#tc .sup { border-radius: 4px 16px 16px 4px !important; left: max(74px, calc(env(safe-area-inset-left) + 56px)) !important; }
+#tc .sens-cap { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 82px; width: 110px; text-align: center;
+  color: rgba(238, 243, 255, .55); font: 700 9px system-ui; letter-spacing: .18em; text-shadow: 0 1px 3px #000; pointer-events: none; }
+#tc .hint { padding: 6px 12px; border-radius: 999px; background: rgba(10, 14, 28, .55); backdrop-filter: blur(8px); letter-spacing: .04em; }

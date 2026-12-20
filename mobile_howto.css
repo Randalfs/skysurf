@@ -42,16 +42,3 @@ html.touch #howTo kbd {
 }
 
 /* PHONE / PC switch chip (created by touch.js): keep a 44px tap target and stay on screen */
-html.touch #inpSw {
-  min-height: 44px !important;
-  max-width: calc(100vw - 24px);
-  padding: 0 16px !important;
-  font-size: 12px !important;
-  line-height: 1.2 !important;
-  white-space: normal;
-  text-align: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: env(safe-area-inset-top);
-}

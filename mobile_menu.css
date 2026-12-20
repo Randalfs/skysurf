@@ -12,7 +12,6 @@ html.touch .mw-strip{touch-action:pan-x!important}
 html.touch #muteBtn{top:6px!important;right:6px!important;width:36px!important;height:36px!important;font-size:16px!important}
 html.touch #fsBtn{top:6px!important;right:48px!important;width:36px!important;height:36px!important;font-size:16px!important}
 /* phone/PC switch from touch.js: keep it out of the way, at the top centre, small */
-html.touch body>#inpSw{top:6px!important;left:8px!important;right:auto!important;transform:none!important;font-size:10px!important;padding:6px 10px!important;white-space:nowrap}
 
 /* map chips: two-line (name + difficulty / best), 44px+ tall */
 html.touch #maps .map{min-height:44px;padding:6px 8px;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;font-size:13px;line-height:1.05;letter-spacing:.3px;border-radius:8px;white-space:nowrap}
