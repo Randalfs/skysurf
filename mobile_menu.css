@@ -1,109 +1,74 @@
-/* Phone layout for the MAIN MENU (#overlay). Everything is scoped under html.touch,
-   so desktop is untouched. Goal: the whole menu fits one screen, no vertical scrolling.
-   Landscape (844x390, 932x430, 667x375): three columns - actions | maps | tabbed panel.
-   Portrait (375x812, 390x844): one column - logo, PLAY, 3-up action row, 3-col map grid, tabbed panel. */
+/* Phone main menu: difficulty first, then only those maps; loadout/settings in a separate sheet.
+   One screen, never wider or taller than the viewport. */
+html.touch, html.touch body { width: 100%; max-width: 100vw; overflow: hidden !important; }
+html.touch #overlay { position: fixed !important; inset: 0 !important; overflow: hidden !important; display: flex; align-items: stretch !important; justify-content: stretch !important; padding: 0 !important; }
+html.touch #overlay[style*="none"] { display: none !important; }
+html.touch #overlay .mn-shell { display: block !important; width: 100% !important; max-width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; grid-template-columns: none !important; }
+html.touch #overlay * { box-sizing: border-box; }
+html.touch #overlay button, html.touch #overlay select { touch-action: manipulation; }
 
-/* ---------- shared: no scrolling, bigger touch targets ---------- */
-html.touch #overlay{overflow:hidden!important;align-items:stretch!important;justify-content:stretch!important;-webkit-tap-highlight-color:transparent}
-html.touch #overlay .mn-shell{width:100%!important;max-width:none!important;max-height:none!important;height:100%;margin:0;overflow:hidden}
-html.touch #overlay button,html.touch #overlay select,html.touch #overlay input{touch-action:manipulation}
-html.touch #overlay input[type=range]{touch-action:pan-x;height:24px}
-html.touch .mw-strip{touch-action:pan-x!important}
-html.touch #muteBtn{top:6px!important;right:6px!important;width:36px!important;height:36px!important;font-size:16px!important}
-html.touch #fsBtn{top:6px!important;right:48px!important;width:36px!important;height:36px!important;font-size:16px!important}
-/* phone/PC switch from touch.js: keep it out of the way, at the top centre, small */
+/* left section becomes the whole screen */
+html.touch .mn-left { position: absolute !important; inset: 0 !important; display: flex !important; flex-direction: column; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) !important;
+  width: 100% !important; max-width: 100vw !important; height: 100% !important; overflow: hidden !important; animation: none !important; }
+html.touch .mn-logo { display: flex; align-items: baseline; gap: 10px; margin: 0 !important; padding-right: 110px; min-height: 40px; }
+html.touch .mn-logo h1 { font-size: clamp(22px, 6vmin, 32px) !important; margin: 0 !important; line-height: 1 !important; }
+html.touch .mn-tag, html.touch .mn-label { display: none !important; }
 
-/* map chips: two-line (name + difficulty / best), 44px+ tall */
-html.touch #maps .map{min-height:44px;padding:6px 8px;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;font-size:13px;line-height:1.05;letter-spacing:.3px;border-radius:8px;white-space:nowrap}
-html.touch #maps .map small{font-size:10px;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html.touch #maps .map:hover,html.touch #maps .map:active{transform:none}
+/* difficulty chips */
+html.touch .pm-diff { display: flex; gap: 6px; width: 100%; }
+html.touch .pm-diff button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.05); color: rgba(238,243,255,.7); font: 800 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.touch .pm-diff button.on { background: linear-gradient(180deg, #7defff, #2fc6e8); color: #062430; border-color: transparent; box-shadow: 0 3px 12px rgba(94,231,255,.4); }
 
-/* PLAY */
-html.touch #overlay #go{margin:0!important;position:relative!important;left:auto!important;bottom:auto!important;width:auto!important;min-width:0!important;min-height:52px;padding:8px 14px!important;align-items:center;box-shadow:0 6px 18px rgba(255,228,94,.22)}
-html.touch #overlay #go span{font-size:28px;line-height:1}
-html.touch #overlay #go small{display:none}
+/* maps of the chosen difficulty */
+html.touch #maps { flex: 1 1 auto; min-height: 0; display: grid !important; grid-template-columns: repeat(var(--pm-cols, 2), minmax(0, 1fr)) !important; grid-auto-rows: minmax(0, 1fr);
+  gap: 8px !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; overflow: hidden !important; }
+html.touch #maps .map { display: flex !important; flex-direction: column; justify-content: center; min-width: 0 !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: 110px;
+  margin: 0 !important; padding: 8px 12px !important; border-radius: 14px !important; font-size: clamp(14px, 4.2vmin, 20px) !important; line-height: 1.05 !important; overflow: hidden; white-space: normal !important; }
+html.touch #maps .map small { display: block; margin-top: 4px; font-size: 11px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.touch #maps .map.pm-hide { display: none !important; }
 
-/* action buttons */
-html.touch .mn-row .mn-ghost{min-height:44px;padding:8px 6px;font-size:13px;white-space:nowrap}
-html.touch .mn-tag,html.touch .mn-keys,html.touch .mn-note{display:none!important}
-html.touch .mn-label{margin:0;font-size:10px;letter-spacing:2px;align-self:end}
+/* bottom bar: PLAY + icon buttons */
+html.touch .pm-bar { display: flex; gap: 8px; align-items: stretch; width: 100%; flex: none; }
+html.touch #overlay #go { position: static !important; flex: 1 1 auto; min-width: 0; width: auto !important; margin: 0 !important; min-height: 52px; padding: 0 18px !important;
+  display: flex !important; align-items: center; justify-content: center; border-radius: 16px !important; box-shadow: 0 6px 20px rgba(0,0,0,.35) !important; }
+html.touch #overlay #go span { font-size: 26px !important; line-height: 1 !important; }
+html.touch #overlay #go small { display: none !important; }
+html.touch .pm-bar .pm-ic { flex: none; width: 52px; min-height: 52px; padding: 0 !important; margin: 0 !important; border-radius: 16px !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: linear-gradient(180deg, rgba(34,40,62,.78), rgba(14,17,30,.82)) !important; border: 1px solid rgba(255,255,255,.16) !important; color: #eef3ff !important; font: 700 8px/1 system-ui !important; letter-spacing: .08em; text-transform: uppercase; }
+html.touch .pm-bar .pm-ic .bc-ico { width: 20px; height: 20px; }
+html.touch .mn-left > .mn-row { display: none !important; }
 
-/* ---------- right panel: tabs + compact panes (shared) ---------- */
-html.touch .mn-right{position:relative;overflow:hidden!important;max-height:none!important;padding:4px 12px 4px!important;border-radius:12px;animation:none;display:flex;flex-direction:column;min-height:0}
-html.touch .mn-tabs{margin:0 -4px 4px!important;flex:0 0 auto}
-html.touch .mn-tabs button{min-height:44px;padding:8px 2px;font-size:10.5px;letter-spacing:1px}
-html.touch .mn-pane{overflow:hidden;gap:0}
-html.touch .mn-pane.on{animation:none}
-html.touch .mn-pane.on>*{animation:none}
-/* loadout: world carousel on top, the four selects in a 2-column grid under it */
-html.touch .mn-pane.on[data-pane="loadout"]{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;align-content:start}
-html.touch #themeBox{grid-column:1/-1}
-html.touch .mw-box{padding:0 0 2px!important}
-html.touch .mw-head{margin-bottom:2px!important;gap:8px}
-html.touch .mw-head>span{width:auto!important;font-size:11px;letter-spacing:1px;text-transform:uppercase}
-html.touch .mw-head>b{font-size:13px}
-html.touch .mw-nav button{width:44px;height:44px;font-size:22px}
-html.touch .mw-strip{gap:8px;padding:2px 2px 4px}
-html.touch .mw-card{flex-basis:118px}
-html.touch .mw-card i{font-size:11px;padding:4px 6px 5px}
-html.touch .mn-field{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:2px 0!important;border-bottom:0!important;font-size:13px}
-html.touch .mn-field>span{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;line-height:1.2}
-html.touch .mn-field select{grid-column:auto;min-height:44px;padding:8px 24px 8px 8px!important;font-size:13px!important;border-radius:8px}
-html.touch #knifeBox,html.touch #knifeBox2,html.touch #hmBox,html.touch #handBox{min-width:0}
-/* video */
-html.touch .mn-pane[data-pane="video"]{gap:6px}
-html.touch .mn-check{display:flex!important;flex-direction:row;justify-content:space-between;align-items:center;min-height:44px;padding:0 2px!important}
-html.touch .mn-check>span{font-size:13px}
-html.touch .mn-check i{grid-column:auto;flex:0 0 auto}
-/* audio: one compact row per slider */
-html.touch .mn-pane[data-pane="audio"]{gap:2px}
-html.touch .mn-field.vrow,html.touch #sens{display:grid!important;grid-template-columns:84px 1fr 38px;align-items:center;column-gap:10px;flex-direction:initial;min-height:36px;padding:0!important}
-html.touch .mn-field.vrow>span,html.touch #sens>span{font-size:12px;letter-spacing:.5px;text-transform:none;white-space:nowrap}
-html.touch .mn-field input[type=range]{height:24px;background-clip:content-box}
-html.touch .mn-field input[type=range]::-webkit-slider-thumb{width:22px;height:22px}
-html.touch .mn-field output{font-size:12px;min-width:0}
-/* controls: sensitivity only (keyboard legend hidden on phone) */
-html.touch .mn-pane[data-pane="controls"]{gap:0;padding-top:4px}
-/* how to surf */
+/* loadout / settings sheet */
+html.touch .mn-right { position: fixed !important; inset: 0 !important; z-index: 80; display: none !important; flex-direction: column; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important;
+  margin: 0 !important; border-radius: 0 !important; border: 0 !important; padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) !important;
+  background: rgba(10, 12, 24, .97) !important; overflow: hidden !important; animation: none !important; }
+html.touch.pm-sheet .mn-right { display: flex !important; }
+html.touch .mn-right .mn-tabs { margin: 0 52px 8px 0 !important; flex: none; }
+html.touch .mn-right .mn-tabs button { padding: 10px 2px !important; font-size: 11px !important; }
+html.touch .mn-right .mn-pane { animation: none !important; flex: 1 1 auto; min-height: 0; overflow: hidden !important; }
+html.touch .mn-right .mn-pane.on { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; align-content: start; }
+html.touch .mn-right .mn-pane > * { min-width: 0; margin: 0 !important; }
+html.touch .mn-right #themeBox { grid-column: 1 / -1; }
+html.touch .mn-right #mwStrip { max-height: 26vh; }
+html.touch .mn-right #mwStrip img, html.touch .mn-right #mwStrip canvas { max-height: 18vh; object-fit: cover; }
+html.touch .mn-right .mn-field span { font-size: 10px !important; }
+html.touch .mn-right select { width: 100% !important; min-height: 40px; font-size: 14px !important; }
+html.touch .pm-close { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(34,40,62,.9), rgba(14,17,30,.9)); border: 1px solid rgba(255,255,255,.18); color: #fff; font: 700 22px/1 system-ui; z-index: 2; }
+html.touch.pm-sheet #muteBtn, html.touch.pm-sheet #fsBtn, html.touch.pm-sheet #inpSw { display: none !important; }
 
-/* ---------- landscape: actions | maps | tabs, all in one screen ---------- */
-@media (orientation:landscape){
-  html.touch #overlay .mn-shell{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1.5fr);grid-template-rows:auto auto auto auto 1fr;gap:8px 12px;padding:46px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
-  html.touch .mn-left{display:contents}
-  html.touch .mn-logo{grid-column:1;grid-row:1;align-self:end}
-  html.touch .mn-logo h1{font-size:28px;line-height:1}
-  html.touch .mn-label{grid-column:2;grid-row:1;align-self:end}
-  html.touch #maps{grid-column:2;grid-row:2 / 6;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;align-content:start;gap:6px;min-height:0;overflow:hidden}
-  html.touch #go{grid-column:1;grid-row:2}
-  html.touch .mn-row{display:flex;flex-direction:column;gap:6px;margin:0}
-  html.touch .mn-row:nth-last-child(2){grid-column:1;grid-row:3}
-  html.touch .mn-row:last-child{grid-column:1;grid-row:4}
-  html.touch .mn-right{grid-column:3;grid-row:1 / 6}
-  html.touch .mn-pane.on[data-pane="loadout"]{grid-template-columns:1fr 1fr;gap:3px 8px}
-  html.touch .mn-field select{font-size:12.5px!important}
-}
+/* top-right icons and the phone/PC switch stay in the header row */
+html.touch #muteBtn { top: max(8px, env(safe-area-inset-top)) !important; right: max(12px, env(safe-area-inset-right)) !important; width: 40px !important; height: 40px !important; }
+html.touch #fsBtn { top: max(8px, env(safe-area-inset-top)) !important; right: calc(max(12px, env(safe-area-inset-right)) + 48px) !important; width: 40px !important; height: 40px !important; }
+html.touch #inpSw { top: max(10px, env(safe-area-inset-top)) !important; bottom: auto !important; left: 50% !important; transform: translateX(-50%) !important; }
 
-/* short landscape phones (375-420px tall): smaller carousel cards and tighter fields */
-@media (orientation:landscape) and (max-height:420px){
-  html.touch .mw-card{flex-basis:100px}
-  html.touch .mw-card i{padding:3px 6px 4px;font-size:10.5px}
-  html.touch .mn-field{padding:0!important}
-  html.touch .mn-field select{min-height:44px}
-}
-
-/* ---------- portrait: single column, the map grid is 3-up, actions in one row ---------- */
-@media (orientation:portrait){
-  html.touch #overlay .mn-shell{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:min-content;align-content:start;gap:8px;padding:46px 10px 10px}
-  html.touch .mn-left{display:contents}
-  html.touch .mn-logo{grid-column:1/-1;text-align:center;align-self:center}
-  html.touch .mn-logo h1{font-size:34px;line-height:1}
-  html.touch .mn-label{grid-column:1/-1}
-  html.touch #maps{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-height:0;overflow:hidden}
-  html.touch #maps .map{min-height:44px}
-  html.touch #go{grid-column:1/-1}
-  html.touch .mn-row{display:contents}
-  html.touch .mn-row .mn-ghost{min-height:44px;width:100%}
-  html.touch .mn-right{grid-column:1/-1;flex:none;height:auto;max-height:none}
-  html.touch .mn-pane.on[data-pane="loadout"]{grid-template-columns:1fr 1fr;gap:4px 8px}
-  html.touch .mn-field select{font-size:13px!important}
+/* portrait: 2 columns of maps, a bit more room */
+@media (orientation: portrait) {
+  html.touch .mn-logo { padding-right: 0; flex-direction: column; align-items: flex-start; padding-top: 48px; }
+  html.touch #inpSw { left: max(14px, env(safe-area-inset-left)) !important; transform: none !important; }
+  html.touch .pm-diff { flex-wrap: wrap; }
+  html.touch .pm-diff button { flex: 1 1 28%; }
+  html.touch .mn-right .mn-pane.on { grid-template-columns: 1fr; }
 }
