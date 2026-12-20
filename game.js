@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 let qScale = 1, qMode = localStorage.getItem('skysurf_q') || 'auto', pixelK = 1;
-const basePR = () => Math.min(devicePixelRatio, 2) * qScale / pixelK;
+const basePR = () => Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.25 : 2) * qScale / pixelK;
 renderer.setPixelRatio(basePR());
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -684,7 +684,7 @@ window.__mapInfo = () => ({ id: MAP.id, name: MAP.name });
 $('go').addEventListener('click', () => {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} }
-  setTimeout(() => { if (document.pointerLockElement !== canvas && !playing) { freeMode = true; playing = true; $('overlay').style.display = 'none'; canvas.style.cursor = 'none'; document.body.style.cursor = 'none'; toast('POINTER LOCK BLOCKED: free-mouse mode (ESC to pause)'); } }, 450);
+  setTimeout(() => { if (document.pointerLockElement !== canvas && !playing) { freeMode = true; playing = true; $('overlay').style.display = 'none'; canvas.style.cursor = 'none'; document.body.style.cursor = 'none'; if (!matchMedia('(pointer: coarse)').matches) toast('POINTER LOCK BLOCKED: free-mouse mode (ESC to pause)'); } }, 450);
 });
 addEventListener('blur', () => { for (const k in K) K[k] = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) for (const k in K) K[k] = false; });
@@ -1180,5 +1180,5 @@ restartRun();
 window.__render = renderFrame;
 requestAnimationFrame(frame);
 
-window.__vm = vm; window.__g = { sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G, W, ANG };
+window.__vm = vm; window.__g = { sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: () => { freeMode = false; playing = false; $('overlay').style.display = 'flex'; for (const k in K) K[k] = false; try { document.exitPointerLock(); } catch (e) {} }, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G, W, ANG };
 })();
