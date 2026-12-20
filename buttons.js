@@ -47,7 +47,7 @@
   function fsGuard() {
     var b = document.getElementById('fsBtn'); if (!b || b._a2) return; b._a2 = true;
     if (STANDALONE) { b.style.setProperty('display', 'none', 'important'); return; }
-    if (IOS) { b.style.setProperty('display', 'flex', 'important'); b.addEventListener('click', function (e) { e.stopImmediatePropagation(); e.preventDefault(); a2hs(); }, true); }
+    if (IOS) { b.style.setProperty('display', 'flex', 'important'); b.addEventListener('click', function (e) { e.stopImmediatePropagation(); e.preventDefault(); if (window.Install) Install.show(); else a2hs(); }, true); }
   }
   function all() { mute(); fs(); fsGuard(); sw(); tc(); }
   function start() {
