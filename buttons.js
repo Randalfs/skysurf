@@ -32,7 +32,24 @@
     Object.keys(map).forEach(function (k) { var el = t.querySelector('.' + k); if (el) el.innerHTML = ico(map[k][0]) + (map[k][1] ? '<span class="lbl">' + map[k][1] + '</span>' : ''); });
     if (t.querySelector('.sdn') && !t.querySelector('.sens-cap')) { var c = document.createElement('div'); c.className = 'sens-cap'; c.textContent = 'STEERING'; t.appendChild(c); }
   }
-  function all() { mute(); fs(); sw(); tc(); }
+
+  /* iPhone Safari cannot go fullscreen: the fullscreen button explains Add to Home Screen instead */
+  var IOS = /iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && !document.documentElement.requestFullscreen);
+  var STANDALONE = (navigator.standalone === true) || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  function a2hs() {
+    if (document.getElementById('a2hs')) return;
+    var d = document.createElement('div'); d.id = 'a2hs';
+    d.innerHTML = '<div class="a2-card"><b>Play fullscreen</b><p>iPhone Safari can’t go fullscreen. Add Skysurf to your Home Screen and open it from there: no browser bars.</p>' +
+      '<ol><li>Tap <span class="a2-share"></span> <b>Share</b> in Safari’s toolbar</li><li>Choose <b>Add to Home Screen</b></li><li>Open <b>Skysurf</b> from your Home Screen</li></ol><button type="button">Got it</button></div>';
+    d.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'BUTTON' || e.target === d) d.remove(); });
+    document.body.appendChild(d);
+  }
+  function fsGuard() {
+    var b = document.getElementById('fsBtn'); if (!b || b._a2) return; b._a2 = true;
+    if (STANDALONE) { b.style.setProperty('display', 'none', 'important'); return; }
+    if (IOS) { b.style.setProperty('display', 'flex', 'important'); b.addEventListener('click', function (e) { e.stopImmediatePropagation(); e.preventDefault(); a2hs(); }, true); }
+  }
+  function all() { mute(); fs(); fsGuard(); sw(); tc(); }
   function start() {
     all();
     var m = document.getElementById('muteBtn'); if (m) new MutationObserver(mute).observe(m, { attributes: true, attributeFilter: ['class'], childList: true });

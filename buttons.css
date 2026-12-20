@@ -53,3 +53,12 @@
 #tc .sens-cap { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 82px; width: 110px; text-align: center;
   color: rgba(238, 243, 255, .55); font: 700 9px system-ui; letter-spacing: .18em; text-shadow: 0 1px 3px #000; pointer-events: none; }
 #tc .hint { padding: 6px 12px; border-radius: 999px; background: rgba(10, 14, 28, .55); backdrop-filter: blur(8px); letter-spacing: .04em; }
+
+#a2hs { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 14, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 16px; }
+#a2hs .a2-card { width: min(420px, 100%); max-height: 100%; overflow: hidden; padding: 18px 20px; border-radius: 20px; background: linear-gradient(180deg, rgba(34,40,62,.96), rgba(14,17,30,.97)); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 20px 60px rgba(0,0,0,.5); color: #eef3ff; font: 14px/1.4 system-ui, -apple-system, sans-serif; }
+#a2hs .a2-card > b { font-size: 17px; letter-spacing: .02em; }
+#a2hs p { margin: 6px 0 10px; color: rgba(238,243,255,.75); }
+#a2hs ol { margin: 0 0 14px; padding-left: 20px; } #a2hs li { margin: 4px 0; }
+#a2hs .a2-share { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; background: #5ee7ff; -webkit-mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m8 7 4-4 4 4'/%3E%3Cpath d='M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m8 7 4-4 4 4'/%3E%3Cpath d='M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7'/%3E%3C/svg%3E") center/contain no-repeat; }
+#a2hs button { width: 100%; min-height: 44px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #7defff, #2fc6e8); color: #062430; font: 800 13px system-ui; letter-spacing: .1em; text-transform: uppercase; }
