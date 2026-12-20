@@ -1,0 +1,57 @@
+/* Phone-only fit for the How-to panel, the Controls help list and the PHONE/PC switch.
+   Every rule is scoped under html.touch so desktop is unchanged.
+   Load after the inline <style> (and after touch.js) with: <link rel="stylesheet" href="mobile_howto.css"> */
+
+/* How to surf: compact, no scrolling */
+/* No overflow:hidden here: it would silently clip the text instead of fitting it. */
+html.touch #howTo {
+  gap: 8px;
+}
+html.touch #howTo p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(238, 240, 246, .85);
+}
+html.touch #howTo .m-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+}
+html.touch #howTo .m-steps > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font: 500 12px/1.25 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: rgba(238, 240, 246, .8);
+}
+html.touch #howTo kbd {
+  flex: 0 0 auto;
+  min-width: 58px;
+  margin: 0;
+  padding: 8px 6px;
+  border-radius: 8px;
+  font: 700 11px/1 system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-align: center;
+  color: #fff;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-bottom-width: 2px;
+}
+
+/* PHONE / PC switch chip (created by touch.js): keep a 44px tap target and stay on screen */
+html.touch #inpSw {
+  min-height: 44px !important;
+  max-width: calc(100vw - 24px);
+  padding: 0 16px !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  white-space: normal;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: env(safe-area-inset-top);
+}

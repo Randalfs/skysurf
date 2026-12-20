@@ -8,7 +8,7 @@
   function addSwitch() {
     var b = document.createElement('button'); b.id = 'inpSw';
     b.textContent = mode === 'touch' ? '📱 PHONE CONTROLS · tap for PC' : '🖱 PC CONTROLS · tap for phone';
-    b.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:70;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(10,14,28,.75);color:#fff;font:700 12px system-ui;letter-spacing:.05em';
+    b.style.cssText = 'position:fixed;left:max(10px,env(safe-area-inset-left));bottom:8px;z-index:70;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(10,14,28,.75);color:#fff;font:700 12px system-ui;letter-spacing:.05em';
     b.addEventListener('click', function (e) { e.stopPropagation(); try { localStorage.setItem('skysurf_input', mode === 'touch' ? 'pc' : 'touch'); } catch (x) {} location.href = location.pathname; });
     document.body.appendChild(b);
     setInterval(function () { var ov = document.getElementById('overlay'); b.style.display = ov && ov.style.display !== 'none' ? '' : 'none'; }, 300);

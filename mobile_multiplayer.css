@@ -1,0 +1,93 @@
+/* SKYSURF phone layout for multiplayer: lobby / room panel, round standings HUD, countdown, results.
+   Everything is scoped under html.touch (set by touch.js on phones), so desktop is unchanged.
+   Selectors are more specific than multiplayer.js's injected rules, so load order does not matter.
+   Goal: no scrolling anywhere. Landscape = two columns, portrait = one column, nothing overflows. */
+
+/* ---------- panel shell ---------- */
+html.touch #mpPanel{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));overflow:hidden;touch-action:none}
+html.touch #mpPanel .mp-box{width:min(960px,100%);max-height:100%;max-height:100dvh;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);gap:8px 16px;align-content:center;align-items:start;padding:10px 14px;border-radius:12px;box-sizing:border-box}
+
+/* ---------- type, tap targets (>=44px) ---------- */
+html.touch #mpPanel .mp-h{grid-column:1/-1;margin:0;font-size:24px;line-height:1.05;letter-spacing:1px}
+html.touch #mpPanel .mp-sub{display:none}
+html.touch #mpPanel .mp-code{margin:0;font-size:28px;line-height:1.1;letter-spacing:6px}
+html.touch #mpPanel .mp-st{margin:0;font-size:12px;line-height:1.3}
+html.touch #mpPanel .mp-row{margin:0;gap:8px;align-items:stretch}
+html.touch #mpPanel .mp-row>*{min-height:44px;min-width:0}
+html.touch #mpPanel .mp-box input,
+html.touch #mpPanel .mp-box select{min-height:44px;font-size:15px;padding:8px 10px;min-width:0}
+html.touch #mpPanel .mp-box input[type=text]{font-size:16px}
+html.touch #mpPanel .mp-box select{padding-right:22px}
+html.touch #mpPanel .mp-btn{min-height:44px;padding:10px 12px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.touch #mpPanel .mp-note{margin:0;font-size:12px;line-height:1.4}
+
+/* player list: compact tiles, several per row, no scroll */
+html.touch #mpPanel .mp-list{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;align-content:start;overflow:hidden;border-radius:8px;max-height:calc(100dvh - 90px)}
+html.touch #mpPanel .mp-p,
+html.touch #mpPanel .mp-p:nth-child(even){height:30px;padding:0 8px;font-size:12px;align-items:center;gap:6px;min-width:0;border-radius:6px;background:rgba(255,255,255,.06)}
+html.touch #mpPanel .mp-p b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.touch #mpPanel .mp-p i{flex:none;font-size:9px;letter-spacing:1px}
+
+/* ---------- landscape: two columns (controls left, list right) ---------- */
+@media (orientation:landscape){
+  html.touch #mpPanel .mp-box{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px}
+  html.touch #mpPanel .mp-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+  /* room view */
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-h{grid-column:1/-1;grid-row:1}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-code{grid-column:1;grid-row:2}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-st{grid-column:1;grid-row:3}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-list{grid-column:2;grid-row:2/7;align-self:stretch}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-row:has(#mpLen){grid-column:1;grid-row:4}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-row:has(#mpStart){grid-column:1;grid-row:5}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-note{grid-column:1;grid-row:4;align-self:center}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-row:has(#mpLeave){grid-column:1;grid-row:6}
+  html.touch #mpPanel .mp-box:has(#mpLeave):not(:has(#mpStart))>.mp-row:has(#mpLeave){grid-row:5}
+
+  /* lobby view */
+  html.touch #mpPanel .mp-box:has(#mpCreate)>.mp-row:has(#mpName){grid-column:1;grid-row:2}
+  html.touch #mpPanel .mp-box:has(#mpCreate)>.mp-row:has(#mpCreate){grid-column:1;grid-row:3}
+  html.touch #mpPanel .mp-box:has(#mpCreate)>.mp-row:has(#mpJoinCode){grid-column:1;grid-row:4}
+  html.touch #mpPanel .mp-box:has(#mpCreate)>.mp-row:last-child{grid-column:1;grid-row:5}
+  html.touch #mpPanel .mp-box:has(#mpCreate)>.mp-note{grid-column:2;grid-row:2/6;align-self:center;font-size:13px;padding:0 6px}
+}
+
+/* portrait phones (375x812, 390x844): one column, stacked, still no scroll */
+@media (orientation:portrait){
+  html.touch #mpPanel .mp-box{grid-template-columns:minmax(0,1fr);gap:8px}
+  html.touch #mpPanel .mp-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:calc(100dvh - 300px)}
+  html.touch #mpPanel .mp-row:has(#mpLen){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  html.touch #mpPanel .mp-row:has(#mpLen) select{font-size:13px;padding:8px 20px 8px 8px}
+  html.touch #mpPanel .mp-row:has(#mpLeave){display:grid;grid-template-columns:1fr 1fr}
+  html.touch #mpPanel .mp-row:has(#mpCreate){display:grid;grid-template-columns:1fr 1fr}
+  html.touch #mpPanel .mp-row:has(#mpJoinCode){display:grid;grid-template-columns:minmax(0,1fr) auto}
+  html.touch #mpPanel .mp-row:has(#mpJoinCode) .mp-btn{min-width:96px}
+  html.touch #mpPanel .mp-box:has(#mpCreate) .mp-note{font-size:12px}
+}
+
+/* ---------- round standings HUD: small, top-left corner, never over the track's centre ---------- */
+html.touch #mpHud{top:max(6px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));transform:none;min-width:0;width:158px;padding:5px 8px;border-radius:8px;background:rgba(10,10,26,.5);font-size:11px;line-height:1.25}
+html.touch #mpHud .t{font-size:18px;text-align:left;letter-spacing:1px;line-height:1.1}
+html.touch #mpHud .l{font-size:8px;text-align:left;letter-spacing:1.5px;line-height:1.3;margin-bottom:2px}
+html.touch #mpHud .r{margin-top:1px;gap:8px;font-size:11px;white-space:nowrap}
+html.touch #mpHud .r span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+html.touch #mpHud .r span:first-child{flex:1}
+/* top 3 plus your own row only */
+html.touch #mpHud .r:nth-child(n+6):not(.me){display:none}
+
+/* ---------- round countdown: fit short landscape screens ---------- */
+/* !important is required: multiplayer.js sets an inline font-size on the 4+ second countdown digit */
+html.touch #mpBig .n{font-size:min(26vh,28vw)!important}
+html.touch #mpBig .s{font-size:13px;margin-top:4px;letter-spacing:2px}
+
+/* ---------- results overlay: all standings on one screen, two columns ---------- */
+html.touch #mpRes{padding:6px}
+html.touch #mpRes .box{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-content:center;width:min(640px,96vw);max-height:100%;overflow:hidden;box-sizing:border-box;padding:10px 14px;min-width:0}
+html.touch #mpRes h2{grid-column:1/-1;margin:0 0 2px;font-size:24px;line-height:1.05}
+html.touch #mpRes .r{min-width:0;padding:3px 2px;font-size:12px;line-height:1.3;border-bottom:1px solid rgba(255,255,255,.08)}
+html.touch #mpRes .r span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.touch #mpRes .r span:first-child{flex:1}
+html.touch #mpRes .f{grid-column:1/-1;margin-top:6px;font-size:10px;line-height:1.3;letter-spacing:1px}
+@media (orientation:landscape){
+  html.touch #mpRes .box{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
+}

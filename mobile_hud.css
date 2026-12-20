@@ -1,0 +1,159 @@
+/* mobile_hud.css: in-game HUD for phones (landscape). Everything is scoped under html.touch,
+   so desktop is untouched. Load after the inline <style> block (needs !important only where
+   game.js sets inline styles, e.g. #minimap, #syncw). */
+
+/* ---------- top row: timer centred, personal best just below it (hidden when empty) */
+html.touch #timer {
+  top: max(4px, env(safe-area-inset-top));
+  font-size: 24px;
+  letter-spacing: 1px;
+  line-height: 1;
+  white-space: nowrap;
+}
+html.touch #best {
+  top: calc(max(4px, env(safe-area-inset-top)) + 26px);
+  font-size: 10px;
+  letter-spacing: 1px;
+  line-height: 1;
+  white-space: nowrap;
+}
+html.touch #best:empty { display: none; }
+
+/* crosshair stays a dot, slightly smaller */
+html.touch #cross { width: 4px; height: 4px; margin: -2px; }
+
+/* toast / checkpoint text: under the timer, readable but not covering the track */
+html.touch #toast {
+  top: 20%;
+  font-size: 20px;
+  letter-spacing: 1px;
+  max-width: 80vw;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* speed readout: bottom centre, above the sync bar */
+html.touch #speed {
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 14px);
+  transform: translateX(-50%);
+}
+html.touch #speed b { font-size: 40px; line-height: .9; }
+html.touch #speed span { font-size: 9px; letter-spacing: 2px; }
+
+/* state label (AIRBORNE / SURFING / GROUND): sits above the speed readout */
+html.touch #state {
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px);
+  font-size: 11px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+
+/* progress bar + sync bar: thin, along the bottom, away from the touch buttons */
+html.touch #bar {
+  bottom: max(4px, env(safe-area-inset-bottom));
+  width: min(44vw, 320px);
+  height: 5px;
+}
+html.touch #syncw {
+  bottom: calc(max(4px, env(safe-area-inset-bottom)) + 9px) !important;
+  margin-left: calc(min(44vw, 320px) / -2);
+  width: min(44vw, 320px);
+  height: 3px;
+}
+
+/* name of the current world / weapon skin: top-right under the pause button */
+html.touch #wname {
+  right: max(12px, calc(env(safe-area-inset-right) + 6px));
+  bottom: auto;
+  top: calc(max(4px, env(safe-area-inset-top)) + 46px);
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-align: right;
+  max-width: 46vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* finish card (#fin, index.html): scale to short landscape screens so it never needs scrolling */
+html.touch #fin h2 { font-size: clamp(40px, 13vh, 64px); }
+html.touch #fin div { font-size: clamp(24px, 8vh, 36px); }
+html.touch #fin p { font-size: 13px; }
+
+/* minimap: game.js sets inline width/height/top/left, so !important is needed */
+html.touch #minimap {
+  width: 112px !important;
+  height: 112px !important;
+  left: max(8px, env(safe-area-inset-left)) !important;
+  top: max(8px, env(safe-area-inset-top)) !important;
+}
+
+/* multiplayer HUD: keep it compact, under the timer instead of over it */
+html.touch #mpHud {
+  top: calc(max(4px, env(safe-area-inset-top)) + 40px);
+  min-width: 150px;
+  padding: 4px 8px;
+  font-size: 10px;
+}
+html.touch #mpHud .t { font-size: 16px; letter-spacing: 1px; }
+html.touch #mpHud .l { font-size: 8px; letter-spacing: 2px; }
+
+/* generic in-game toasts from other scripts (multiplayer.js, ghost.js).
+   Browsers serialise inline styles as "z-index: 99998", so match both parts separately. */
+html.touch body > div[style*="z-index"][style*="99998"] {
+  font-size: 12px !important;
+  padding: 4px 10px !important;
+  max-width: 80vw;
+  white-space: nowrap;
+}
+
+/* ---------- touch buttons (touch.js builds #tc) ---------- */
+/* keep a 44px+ tap target everywhere, compact on short landscape screens */
+html.touch #tc .b {
+  min-width: 44px;
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+}
+html.touch #tc .sm {
+  width: 50px;
+  height: 50px;
+  font-size: 10px;
+}
+html.touch #tc .pause {
+  top: max(6px, env(safe-area-inset-top));
+  right: max(92px, calc(env(safe-area-inset-right) + 84px));
+  width: 52px;
+  height: 44px;
+  font-size: 13px;
+}
+html.touch #tc .resp {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 4px);
+  width: 56px;
+  height: 56px;
+}
+html.touch #tc .rest {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 68px);
+  width: 56px;
+  height: 56px;
+}
+/* touch.js puts inline left/bottom on these two, so !important is needed to win */
+html.touch #tc .sdn {
+  left: max(12px, env(safe-area-inset-left)) !important;
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 4px) !important;
+}
+html.touch #tc .sup {
+  left: max(70px, calc(env(safe-area-inset-left) + 58px)) !important;
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 4px) !important;
+}
+/* steering hint: small, centred above the speed readout, fades out on its own */
+html.touch #tc .hint {
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 104px);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* desktop key hints never show on touch */
+html.touch #help,
+html.touch .help,
+html.touch .keys { display: none !important; }

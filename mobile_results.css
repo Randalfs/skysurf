@@ -1,0 +1,148 @@
+/* Phone results screen: finish card (#fin) + leaderboard / score entry (#lb) + ghost toast.
+   Everything is scoped under html.touch, so desktop is untouched.
+   Landscape: leaderboard card on the left, results card on the right, no scrolling.
+   Portrait: leaderboard on top, results sheet at the bottom, no scrolling.
+   Load after index.html styles; mobile_results.js adds the RESTART / MENU buttons. */
+
+/* ---------- results card (#fin) ---------- */
+html.touch #fin {
+  top: 50%; right: 2.5vw; left: auto; bottom: auto;
+  width: min(38vw, 330px); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px);
+  transform: translateY(-50%); z-index: 70;
+  flex-direction: column; justify-content: center; align-items: stretch; gap: 6px;
+  padding: 14px 16px; box-sizing: border-box; overflow: hidden;
+  background: rgba(16, 14, 32, .92); border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .5); font-style: italic;
+  pointer-events: none; text-align: center;
+}
+html.touch #fin h2 { font-size: clamp(26px, 7vh, 40px); line-height: 1; margin: 0; color: #ffe45e; }
+html.touch #fin #ft { font-size: clamp(26px, 8vh, 44px); line-height: 1.05; color: #fff; }
+html.touch #fin #fb { font-size: 15px; font-weight: 700; margin: 0; color: #7ff5a0; font-family: system-ui, sans-serif; font-style: normal; letter-spacing: .5px; }
+html.touch #fin > p:not(#fb) { display: none !important; }
+
+/* big tap targets */
+html.touch #fin .mr-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; width: 100%;
+  font-size: 16px; font-style: normal; pointer-events: auto;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+html.touch #fin .mr-btn {
+  min-height: 56px; padding: 0 10px; border-radius: 12px; cursor: pointer;
+  font: 400 22px/1 Impact, 'Arial Black', sans-serif; font-style: italic; letter-spacing: 2px;
+  color: #fff; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .25);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none;
+  transition: transform .12s ease;
+}
+html.touch #fin .mr-btn:active { transform: scale(.96); }
+html.touch #fin .mr-restart { background: #ffe45e; color: #1a1030; border-color: #ffe45e; box-shadow: 0 8px 22px rgba(255, 228, 94, .3); }
+
+/* ---------- leaderboard / score entry (#lb) ---------- */
+/* full screen when opened from the menu (no finish card); left column when a run just finished */
+html.touch #lb {
+  inset: 0 !important; top: 0 !important; left: 0 !important; bottom: 0 !important; right: auto !important;
+  width: auto !important; height: auto !important; padding: 8px !important;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+  -webkit-tap-highlight-color: transparent;
+}
+html.touch body:has(#fin[style*="flex"]) #lb { right: auto !important; width: 58vw !important; }
+
+html.touch #lb > div {
+  width: min(100%, 720px) !important; max-width: 100% !important; min-width: 0 !important;
+  max-height: calc(100% - 8px) !important; box-sizing: border-box; overflow: hidden;
+  padding: 12px 16px !important; border-width: 2px !important; border-radius: 12px !important;
+  display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) !important;
+  gap: 6px 16px !important; align-content: center !important; align-items: start;
+}
+html.touch #lbT { grid-column: 1 / -1; font-size: 18px !important; letter-spacing: 2px !important; margin: 0 !important; }
+html.touch #lbS { grid-column: 1; font-size: 12px !important; line-height: 1.35 !important; margin: 0 !important; opacity: .8 !important; }
+html.touch #lbE { grid-column: 1; margin: 0 !important; }
+html.touch #lbE > div:first-child { font-size: 13px; margin-bottom: 4px !important; }
+html.touch #lbN {
+  width: calc(100% - 94px) !important; min-height: 48px; font-size: 18px !important; padding: 6px !important;
+  -webkit-user-select: text; user-select: text; vertical-align: middle;
+}
+html.touch #lbOk {
+  width: 84px !important; min-height: 48px; padding: 0 !important; font-size: 17px !important;
+  vertical-align: middle; border: 0; border-radius: 8px; background: #ffe45e; color: #1a1030;
+  font-family: Impact, 'Arial Black', sans-serif !important; letter-spacing: 1px; cursor: pointer;
+}
+html.touch #lbOk:disabled { opacity: .5; }
+html.touch #lbM { min-height: 0 !important; font-size: 12px !important; margin-top: 2px !important; }
+html.touch #lbL {
+  grid-column: 2; grid-row: 2 / span 4; align-self: center; min-width: 0;
+  font-size: 14px !important; line-height: 1.5 !important; overflow: hidden;
+}
+html.touch #lbL > div { padding: 3px 2px; border-bottom: 1px solid rgba(255, 255, 255, .08); white-space: nowrap; }
+html.touch #lbL > div > span:last-child { font-variant-numeric: tabular-nums; }
+html.touch #lb > div > div:last-child { grid-column: 1; margin: 0 !important; text-align: left !important; }
+html.touch #lbX {
+  min-width: 120px; min-height: 48px; padding: 0 18px !important; font-size: 16px !important; cursor: pointer;
+  border-radius: 8px; border: 2px solid #ffe45e !important; background: transparent; color: #ffe45e;
+  font-family: Impact, 'Arial Black', sans-serif !important; letter-spacing: 2px;
+}
+html.touch #lbX:active { background: rgba(255, 228, 94, .15); }
+
+/* ---------- ghost toast (ghost.js, fixed bottom centre) ---------- */
+html.touch div[style*="99998"] {
+  left: 50% !important; right: auto !important; top: calc(max(4px, env(safe-area-inset-top)) + 60px) !important; bottom: auto !important;
+  transform: translateX(-50%) !important; z-index: 71 !important; font-size: 12px !important; padding: 5px 10px !important;
+  letter-spacing: 1.5px !important;
+}
+
+/* the touch controls and the rotate prompt would sit on top of the results */
+html.touch body:has(#fin[style*="flex"]) #tc { display: none !important; }
+html.touch body:has(#fin[style*="flex"]) #rot { display: none !important; }
+
+/* ---------- very short landscape phones (e.g. 667x375) ---------- */
+@media (max-height: 460px) {
+  html.touch #fin { padding: 10px 14px; gap: 4px; width: min(40vw, 320px); }
+  html.touch #fin h2 { font-size: 28px; }
+  html.touch #fin #ft { font-size: 26px; }
+  html.touch #fin .mr-actions { margin-top: 4px; }
+  html.touch #fin .mr-btn { min-height: 48px; font-size: 19px; }
+  html.touch #lb > div { padding: 8px 12px !important; gap: 4px 12px !important; }
+  html.touch #lbT { font-size: 15px !important; }
+  html.touch #lbL { font-size: 12px !important; line-height: 1.35 !important; }
+  html.touch #lbL > div { padding: 1px 2px; }
+  html.touch #lbN { min-height: 44px; }
+  html.touch #lbOk, html.touch #lbX { min-height: 44px; }
+}
+
+/* ---------- portrait phones (375x812 / 390x844): stacked, no scrolling ---------- */
+@media (orientation: portrait) {
+  html.touch #lb {
+    top: 0 !important; bottom: auto !important; left: 0 !important; right: 0 !important;
+    width: auto !important; padding: 8px !important;
+  }
+  /* full screen from the menu; the top 62% only while the finish sheet is up at the bottom */
+  html.touch body:has(#fin[style*="flex"]) #lb { height: 62vh !important; height: 62dvh !important; }
+  html.touch #lb > div {
+    width: 100% !important; max-height: 100% !important;
+    grid-template-columns: minmax(0, 1fr) !important; gap: 6px !important; align-content: start !important;
+    padding: 10px 14px !important;
+  }
+  html.touch #lbT { grid-column: 1; text-align: center !important; }
+  html.touch #lbS { text-align: center !important; }
+  /* 10 scores as 2 columns x 5 rows so the board fits a 812px-tall portrait screen */
+  html.touch #lbL {
+    grid-column: 1; grid-row: auto; align-self: stretch; font-size: 14px !important;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column; column-gap: 14px;
+  }
+  html.touch #lbL > div { padding: 2px 2px; }
+  html.touch #lb > div > div:last-child { text-align: center !important; }
+  html.touch #lbE > div:first-child { text-align: center; }
+  html.touch body:has(#fin[style*="flex"]) #lb { right: 0 !important; width: auto !important; }
+
+  html.touch #fin {
+    top: auto; bottom: 0; left: 0; right: 0; width: auto; transform: none;
+    max-height: 38vh; max-height: 38dvh; border-radius: 14px 14px 0 0;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); gap: 4px;
+    border-left: 0; border-right: 0; border-bottom: 0;
+  }
+  html.touch #fin h2 { font-size: 30px; }
+  html.touch #fin #ft { font-size: 34px; }
+  html.touch #fin .mr-actions { margin-top: 6px; }
+  html.touch #fin .mr-btn { min-height: 56px; }
+  html.touch div[style*="99998"] { top: calc(62dvh + 6px) !important; bottom: auto !important; right: 50% !important; transform: translateX(50%) !important; }
+}

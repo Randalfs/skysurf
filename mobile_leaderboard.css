@@ -1,0 +1,199 @@
+/* Phone layout for the arcade leaderboard panel (leaderboard.js).
+   Everything is scoped under html.touch, so desktop is unchanged.
+   Goal: top 10 + name entry + map chips fit on one screen, no scrolling.
+   The panel uses inline styles, so the overrides below use !important. */
+
+/* ---- panel: pinned to the top so the name field stays above an on-screen keyboard ---- */
+html.touch #lb {
+  align-items: flex-start !important;
+  justify-content: center !important;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: rgba(14, 6, 36, .9) !important;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+html.touch #lb > div {
+  min-width: 0 !important;
+  width: min(96vw, 640px) !important;
+  max-height: 100%;  /* #lb is fixed inset:0, so this already excludes the safe-area padding */
+  box-sizing: border-box;
+  padding: 10px 14px 10px !important;
+  border-width: 2px !important;
+  border-radius: 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ---- title + subtitle: one line each ---- */
+html.touch #lbT {
+  font-size: 17px !important;
+  letter-spacing: 2px !important;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.touch #lbS {
+  font-size: 12px !important;
+  margin: 0 !important;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- name entry (shown first, above the board; only when it is visible) ---- */
+html.touch #lbE {
+  margin: 0 !important;
+}
+html.touch #lbE:not([style*="none"]) {
+  display: grid !important;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  text-align: left !important;
+}
+html.touch #lbE:not([style*="none"]) > div:first-child {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  text-align: center;
+}
+html.touch #lbN {
+  width: 100% !important;
+  min-width: 0;
+  height: 44px;
+  font-size: 18px !important;  /* 16px+ stops iOS zooming the page on focus */
+  text-align: center !important;
+  box-sizing: border-box;
+  border-radius: 8px;
+  touch-action: manipulation;
+}
+html.touch #lbOk {
+  min-width: 84px;
+  min-height: 44px;
+  font-size: 16px !important;
+  padding: 0 16px !important;
+  border-radius: 8px;
+  border: 2px solid #ffe45e;
+  background: #ffe45e;
+  color: #1b0f3a;
+  font-weight: 700 !important;
+  touch-action: manipulation;
+}
+html.touch #lbOk:disabled { opacity: .5; }
+html.touch #lbE:not([style*="none"]) > #lbM {
+  grid-column: 1 / -1;
+  min-height: 0 !important;
+  margin: 0 !important;
+  font-size: 12px !important;
+  text-align: center;
+}
+
+/* ---- map chips: a compact grid of 44px tap targets, one row per 5 maps ---- */
+html.touch .mlb-chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+html.touch #lbE:not([style*="none"]) ~ .mlb-chips { display: none !important; }
+html.touch .mlb-chips button {
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .85);
+  font: 700 11px/1.15 system-ui, -apple-system, sans-serif;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+html.touch .mlb-chips button.on {
+  background: rgba(45, 226, 230, .2);
+  border-color: #2de2e6;
+  color: #fff;
+  box-shadow: inset 0 -2px 0 #2de2e6;
+}
+
+/* ---- top 10 list: two columns of five in landscape ---- */
+html.touch #lbL {
+  font-size: 14px !important;
+  line-height: 1.3 !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  gap: 0 18px;
+  margin: 0 !important;
+  min-height: 0;
+  flex: 1 1 auto;     /* safety valve: if the card ever exceeds the screen, rows clip, never the CLOSE button */
+  overflow: hidden;
+}
+html.touch #lbL > div {
+  padding: 4px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  white-space: nowrap;
+  gap: 8px;
+}
+html.touch #lbL > div > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+html.touch #lbL > div > span:last-child {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- close: full-width-ish 44px button ---- */
+html.touch #lb > div > div:last-child {
+  margin: 2px 0 0 !important;
+  text-align: center;
+}
+html.touch #lbX {
+  min-width: 160px;
+  min-height: 44px;
+  font-size: 15px !important;
+  padding: 0 20px !important;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 228, 94, .8);
+  background: rgba(255, 228, 94, .12);
+  color: #ffe45e;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+/* ---- portrait phones (375x812, 390x844): single column, roomy rows ---- */
+@media (orientation: portrait) {
+  html.touch #lb > div { gap: 8px; padding: 12px 14px 12px !important; }
+  html.touch #lbT { font-size: 20px !important; white-space: normal; }
+  html.touch #lbS { font-size: 13px !important; white-space: normal; }
+  html.touch #lbN { height: 48px; }
+  html.touch #lbOk { min-height: 48px; }
+  html.touch .mlb-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html.touch .mlb-chips button { min-height: 48px; font-size: 12px; }
+  html.touch #lbL {
+    font-size: 15px !important;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    gap: 0;
+  }
+  html.touch #lbL > div { padding: 5px 4px; }
+  html.touch #lbX { min-height: 48px; }
+}
+
+/* ---- very short landscape (e.g. 667x375): tighten a little more ---- */
+@media (orientation: landscape) and (max-height: 420px) {
+  html.touch #lb > div { gap: 4px; padding: 8px 12px !important; }
+  html.touch #lbT { font-size: 15px !important; }
+  html.touch .mlb-chips button { min-height: 44px; font-size: 10px; }
+  html.touch #lbL { font-size: 13px !important; }
+  html.touch #lbL > div { padding: 2px 2px; }
+}
