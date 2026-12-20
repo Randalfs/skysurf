@@ -696,8 +696,8 @@ document.addEventListener('pointerlockchange', () => {
   $('overlay').style.display = playing ? 'none' : 'flex';
   if (!playing) for (const k in K) K[k] = false;
 });
-function resize() { renderer.setSize(innerWidth, innerHeight, false); post.resize(); camera.aspect = weaponCam.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); weaponCam.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+function resize() { const vw = window.__appW ? __appW() : innerWidth, vh = window.__appH ? __appH() : innerHeight; renderer.setSize(vw, vh, false); post.resize(); camera.aspect = weaponCam.aspect = vw / vh; camera.updateProjectionMatrix(); weaponCam.updateProjectionMatrix(); }
+addEventListener('resize', resize); addEventListener('orientationchange', () => { setTimeout(resize, 150); setTimeout(resize, 600); }); window.__resize = resize; resize();
 
 // ---------- render loop (fixed 128 Hz physics, interpolated camera) ----------
 let last = performance.now(), acc = 0;

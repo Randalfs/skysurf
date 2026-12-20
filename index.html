@@ -164,6 +164,7 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
       <div class="mn-pane" data-pane="video">
         <div class="mn-field" id="qualBox"><span>Quality</span><select id="qualSel"><option value="auto">Auto (smooth)</option><option value="high">High</option><option value="med">Medium</option><option value="low">Low</option></select></div>
         <label class="mn-field mn-check"><span>Head bob</span><input id="opt_bob" type="checkbox"><i></i></label>
+        <label class="mn-field mn-check"><span>Fill whole screen (app)</span><input id="opt_fill" type="checkbox"><i></i></label>
         <p class="mn-note">Auto lowers resolution and effects when the frame rate drops.</p>
       </div>
       <div class="mn-pane" data-pane="audio" id="vols">
@@ -551,7 +552,7 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="maps/ribbon.js?v=1"></script>
 <script src="maps/random.js?v=1"></script>
 <script src="sfx.js?v=1"></script>
-<script src="game.js?v=66"></script>
+<script src="game.js?v=67"></script>
 <script src="touch.js?v=3"></script>
 <script src="mobile_menu.js?v=1"></script>
 <script src="mobile_howto.js?v=1"></script>
@@ -561,5 +562,6 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="multiplayer.js?v=1"></script>
 <script>(function(){let hov=null;document.addEventListener("pointerover",e=>{const el=e.target.closest&&e.target.closest("button,.card,select");if(el&&el!==hov){hov=el;window.SkySfx&&SkySfx.play("ui_hover",.25);}else if(!el)hov=null;},true);document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("button,.card,select,input[type=checkbox]"))window.SkySfx&&SkySfx.play("ui_click",.5);},true);})();</script>
 <script src="menu.js?v=5"></script>
+<script src="appmode.js?v=1"></script>
 <script src="buttons.js?v=3"></script>
 </body></html>
