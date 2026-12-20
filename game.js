@@ -271,11 +271,12 @@ function platformMesh(pts, color) {
   [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.BoxGeometry(28, 8, len), glow(0x38f5ff)); e.position.set(s * (half - 14), 4, dz * len / 2); G.add(e); });
   // FINISH arch at the entry
   const archMat = new THREE.MeshPhysicalMaterial({ color: 0x23262e, metalness: .85, roughness: .28, clearcoat: .5 });
-  const H = 1250, PX = half - 90;
+  const H = Math.max(1600, Math.min(4800, W * Math.sin(ANG) + 1300)), PX = Math.max(half - 90, Math.min(6000, (MAP.G || 0) / 2 + W * Math.cos(ANG) + 700));
+  window.__gate = { p: q0.p.slice(), f: q0.f.slice(), r: q0.r.slice(), halfW: PX + 150, top: H + 250 };
   [-1, 1].forEach(s => {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(55, 75, H, 24), archMat); p.position.set(s * PX, H / 2, 0); p.castShadow = true; G.add(p);
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(80, 105, H, 24), archMat); p.position.set(s * PX, H / 2, 0); p.castShadow = true; G.add(p);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(110, 130, 70, 24), archMat); base.position.set(s * PX, 35, 0); G.add(base);
-    for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(62, 7, 8, 32), glow(k % 2 ? 0xff3df0 : 0x38f5ff)); r.rotation.x = Math.PI / 2; r.position.set(s * PX, 180 + k * 220, 0); G.add(r); }
+    for (let k = 0; k < Math.max(5, Math.floor(H / 260)); k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(90, 9, 8, 32), glow(k % 2 ? 0xff3df0 : 0x38f5ff)); r.rotation.x = Math.PI / 2; r.position.set(s * PX, 180 + k * 220, 0); G.add(r); }
     const cap = new THREE.Mesh(new THREE.SphereGeometry(80, 24, 16), glow(0xfff1a8)); cap.position.set(s * PX, H + 60, 0); G.add(cap);
   });
   const banTex = cv(1024, 160, (g, w, h) => {
@@ -286,8 +287,13 @@ function platformMesh(pts, color) {
   const ban = new THREE.Mesh(new THREE.BoxGeometry(PX * 2 + 60, 230, 40), [archMat, archMat, archMat, archMat, new THREE.MeshBasicMaterial({ map: banTex, toneMapped: false }), new THREE.MeshBasicMaterial({ map: banTex, toneMapped: false })]);
   ban.position.set(0, H - 80, 0); G.add(ban);
   // light curtain under the arch
-  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(PX * 2, H - 200), new THREE.MeshBasicMaterial({ color: 0x7ae8ff, transparent: true, opacity: .07, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const curtainMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+    uniforms: { uT: { value: 0 }, uFlash: { value: 0 }, uAsp: { value: (PX * 2) / (H - 200) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'varying vec2 vUv; uniform float uT, uFlash, uAsp; void main(){ vec2 q = vec2(vUv.x * uAsp, vUv.y) * 7.0; q.y -= uT * .9; float ck = mod(floor(q.x) + floor(q.y), 2.0); float edge = smoothstep(.0, .08, vUv.x) * smoothstep(1.0, .92, vUv.x) * smoothstep(.0, .06, vUv.y) * smoothstep(1.0, .9, vUv.y); float scan = .5 + .5 * sin(vUv.y * 90.0 - uT * 6.0); float rim = 1.0 - edge; vec3 c = mix(vec3(.22,.95,1.0), vec3(1.0,.24,.94), vUv.x); float a = (.05 + .06 * ck + .05 * scan) * edge + rim * .35 + uFlash * .8; gl_FragColor = vec4(c * (1.0 + uFlash * 2.0), a); }' });
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(PX * 2, H - 200), curtainMat);
   curtain.position.set(0, (H - 200) / 2, 0); G.add(curtain);
+  window.__gateFx = { mat: curtainMat, group: G, t0: -1 };
   // back wall: big screen with a trophy + checkered border, flanked by waving flags
   const wallTex = cv(1024, 460, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * .6); gr.addColorStop(0, '#3b2b8f'); gr.addColorStop(1, '#0b0820'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -599,8 +605,17 @@ function tick(dt) {
   if (running) runTime += dt;
   const nc = cpIdx + 1;
   if (nc < checkpoints.length && curIdx >= checkpoints[nc].i && bd < 1800 * 1800) { cpIdx = nc; toast('CHECKPOINT ' + (nc + 1) + '/' + checkpoints.length); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(660); }
-  if (running && curIdx >= FINISH0 + 1 && grounded) {
-    running = false; finished = true;
+  let gateHit = false;
+  if (running && window.__gate && curIdx >= FINISH0 - 6 && curIdx <= FINISH0 + 6) {
+    const gt = __gate, f = gt.f, sp = (ppos.x - gt.p[0]) * f[0] + (ppos.y - gt.p[1]) * f[1] + (ppos.z - gt.p[2]) * f[2], sn = (pos.x - gt.p[0]) * f[0] + (pos.y - gt.p[1]) * f[1] + (pos.z - gt.p[2]) * f[2];
+    if (sp < 0 && sn >= 0) {
+      const k = sp / (sp - sn), cx = ppos.x + (pos.x - ppos.x) * k, cy = ppos.y + (pos.y - ppos.y) * k, cz = ppos.z + (pos.z - ppos.z) * k;
+      const lat = (cx - gt.p[0]) * gt.r[0] + (cz - gt.p[2]) * gt.r[2], h = cy - gt.p[1];
+      if (Math.abs(lat) <= gt.halfW && h > -900 && h < gt.top) { gateHit = true; runTime = Math.max(0, runTime - dt * (1 - k)); }
+    }
+  }
+  if (running && (gateHit || (curIdx >= FINISH0 + 1 && grounded))) {
+    running = false; finished = true; if (window.__gateFx) __gateFx.t0 = performance.now();
     const isBest = !best || runTime < best; if (isBest) { best = runTime; localStorage.setItem('skysurf_best_' + MAP.id, best); }
     $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
@@ -1180,5 +1195,33 @@ restartRun();
 window.__render = renderFrame;
 requestAnimationFrame(frame);
 
+{ // finish gate animation + crossing burst
+  let burst = null, seen = -1;
+  const loop = () => {
+    requestAnimationFrame(loop);
+    const fxs = window.__gateFx; if (!fxs) return;
+    const now = performance.now(); fxs.mat.uniforms.uT.value = now / 1000;
+    const age = fxs.t0 > 0 ? (now - fxs.t0) / 1000 : 9;
+    fxs.mat.uniforms.uFlash.value = Math.max(0, 1 - age / .7);
+    if (fxs.t0 > 0 && fxs.t0 !== seen) {
+      seen = fxs.t0; if (burst) { fxs.group.remove(burst); burst.geometry.dispose(); }
+      const n = 260, pa = new Float32Array(n * 3), va = [], ca = new Float32Array(n * 3), gt = window.__gate || { halfW: 1500, top: 2000 };
+      for (let i = 0; i < n; i++) { pa[i * 3] = (Math.random() * 2 - 1) * gt.halfW * .8; pa[i * 3 + 1] = Math.random() * gt.top * .8; pa[i * 3 + 2] = 0;
+        va.push([(Math.random() * 2 - 1) * 900, Math.random() * 1400 + 300, (Math.random() * 2 - 1) * 1400]);
+        const c = new THREE.Color().setHSL([.52, .85, .14][i % 3], 1, .6); ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pa, 3)); geo.setAttribute('color', new THREE.BufferAttribute(ca, 3));
+      burst = new THREE.Points(geo, new THREE.PointsMaterial({ size: 70, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      burst.userData.v = va; burst.userData.last = now; fxs.group.add(burst);
+    }
+    if (burst) {
+      const dtb = Math.min(.05, (now - burst.userData.last) / 1000); burst.userData.last = now;
+      const a = burst.geometry.attributes.position.array, v = burst.userData.v;
+      for (let i = 0; i < v.length; i++) { v[i][1] -= 1600 * dtb; a[i * 3] += v[i][0] * dtb; a[i * 3 + 1] += v[i][1] * dtb; a[i * 3 + 2] += v[i][2] * dtb; }
+      burst.geometry.attributes.position.needsUpdate = true; burst.material.opacity = Math.max(0, 1 - age / 1.8);
+      if (age > 2) { fxs.group.remove(burst); burst.geometry.dispose(); burst.material.dispose(); burst = null; }
+    }
+  };
+  requestAnimationFrame(loop);
+}
 window.__vm = vm; window.__g = { sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, lookRad: (a, b) => { if (!playing) return; yaw -= a; pitch -= b; yawAcc -= a; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: () => { freeMode = false; playing = false; $('overlay').style.display = 'flex'; for (const k in K) K[k] = false; try { document.exitPointerLock(); } catch (e) {} }, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G, W, ANG };
 })();
