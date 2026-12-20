@@ -84,7 +84,7 @@ html.touch #lbX:active { background: rgba(255, 228, 94, .15); }
 
 /* ---------- ghost toast (ghost.js, fixed bottom centre) ---------- */
 html.touch div[style*="99998"] {
-  left: 50% !important; right: auto !important; top: calc(max(4px, env(safe-area-inset-top)) + 60px) !important; bottom: auto !important;
+  left: 50% !important; right: auto !important; top: calc(max(4px, var(--sat)) + 60px) !important; bottom: auto !important;
   transform: translateX(-50%) !important; z-index: 71 !important; font-size: 12px !important; padding: 5px 10px !important;
   letter-spacing: 1.5px !important;
 }

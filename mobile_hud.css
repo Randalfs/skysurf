@@ -4,14 +4,14 @@
 
 /* ---------- top row: timer centred, personal best just below it (hidden when empty) */
 html.touch #timer {
-  top: max(4px, env(safe-area-inset-top));
+  top: max(4px, var(--sat));
   font-size: 24px;
   letter-spacing: 1px;
   line-height: 1;
   white-space: nowrap;
 }
 html.touch #best {
-  top: calc(max(4px, env(safe-area-inset-top)) + 26px);
+  top: calc(max(4px, var(--sat)) + 26px);
   font-size: 10px;
   letter-spacing: 1px;
   line-height: 1;
@@ -63,9 +63,9 @@ html.touch #syncw {
 
 /* name of the current world / weapon skin: top-right under the pause button */
 html.touch #wname {
-  right: max(12px, calc(env(safe-area-inset-right) + 6px));
+  right: max(12px, calc(var(--sar) + 6px));
   bottom: auto;
-  top: calc(max(4px, env(safe-area-inset-top)) + 46px);
+  top: calc(max(4px, var(--sat)) + 46px);
   font-size: 10px;
   letter-spacing: 2px;
   text-align: right;
@@ -83,13 +83,13 @@ html.touch #fin p { font-size: 13px; }
 html.touch #minimap {
   width: 112px !important;
   height: 112px !important;
-  left: max(8px, env(safe-area-inset-left)) !important;
-  top: max(8px, env(safe-area-inset-top)) !important;
+  left: max(8px, var(--sal)) !important;
+  top: max(8px, var(--sat)) !important;
 }
 
 /* multiplayer HUD: keep it compact, under the timer instead of over it */
 html.touch #mpHud {
-  top: calc(max(4px, env(safe-area-inset-top)) + 40px);
+  top: calc(max(4px, var(--sat)) + 40px);
   min-width: 150px;
   padding: 4px 8px;
   font-size: 10px;
@@ -119,31 +119,31 @@ html.touch #tc .sm {
   font-size: 10px;
 }
 html.touch #tc .pause {
-  top: max(6px, env(safe-area-inset-top));
-  right: max(92px, calc(env(safe-area-inset-right) + 84px));
+  top: max(6px, var(--sat));
+  right: max(92px, calc(var(--sar) + 84px));
   width: 52px;
   height: 44px;
   font-size: 13px;
 }
 html.touch #tc .resp {
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--sar));
   bottom: calc(max(6px, env(safe-area-inset-bottom)) + 4px);
   width: 56px;
   height: 56px;
 }
 html.touch #tc .rest {
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--sar));
   bottom: calc(max(6px, env(safe-area-inset-bottom)) + 68px);
   width: 56px;
   height: 56px;
 }
 /* touch.js puts inline left/bottom on these two, so !important is needed to win */
 html.touch #tc .sdn {
-  left: max(12px, env(safe-area-inset-left)) !important;
+  left: max(12px, var(--sal)) !important;
   bottom: calc(max(6px, env(safe-area-inset-bottom)) + 4px) !important;
 }
 html.touch #tc .sup {
-  left: max(70px, calc(env(safe-area-inset-left) + 58px)) !important;
+  left: max(70px, calc(var(--sal) + 58px)) !important;
   bottom: calc(max(6px, env(safe-area-inset-bottom)) + 4px) !important;
 }
 /* steering hint: small, centred above the speed readout, fades out on its own */

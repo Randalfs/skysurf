@@ -23,7 +23,7 @@
 
 /* phone / PC segmented switch */
 #inpSw {
-  top: auto !important; bottom: max(8px, env(safe-area-inset-bottom)) !important; left: max(10px, env(safe-area-inset-left)) !important; right: auto !important; transform: none !important; height: auto !important; width: auto !important;
+  top: auto !important; bottom: max(8px, env(safe-area-inset-bottom)) !important; left: max(10px, var(--sal)) !important; right: auto !important; transform: none !important; height: auto !important; width: auto !important;
   display: inline-flex; gap: 2px; padding: 3px !important; border-radius: 999px !important;
   background: var(--bc-glass) !important; border: 1px solid var(--bc-edge) !important; box-shadow: var(--bc-hi), var(--bc-shadow);
   backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); font-size: 0 !important; cursor: pointer;
@@ -49,8 +49,8 @@
 /* sensitivity: one segmented pill */
 #tc .sdn, #tc .sup { width: 54px !important; height: 46px !important; bottom: 30px !important; }
 #tc .sdn { border-radius: 16px 4px 4px 16px !important; }
-#tc .sup { border-radius: 4px 16px 16px 4px !important; left: max(74px, calc(env(safe-area-inset-left) + 56px)) !important; }
-#tc .sens-cap { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 82px; width: 110px; text-align: center;
+#tc .sup { border-radius: 4px 16px 16px 4px !important; left: max(74px, calc(var(--sal) + 56px)) !important; }
+#tc .sens-cap { position: absolute; left: max(18px, var(--sal)); bottom: 82px; width: 110px; text-align: center;
   color: rgba(238, 243, 255, .55); font: 700 9px system-ui; letter-spacing: .18em; text-shadow: 0 1px 3px #000; pointer-events: none; }
 #tc .hint { padding: 6px 12px; border-radius: 999px; background: rgba(10, 14, 28, .55); backdrop-filter: blur(8px); letter-spacing: .04em; }
 

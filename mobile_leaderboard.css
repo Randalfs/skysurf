@@ -7,7 +7,7 @@
 html.touch #lb {
   align-items: flex-start !important;
   justify-content: center !important;
-  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  padding: max(6px, var(--sat)) max(8px, var(--sar)) max(6px, env(safe-area-inset-bottom)) max(8px, var(--sal));
   background: rgba(14, 6, 36, .9) !important;
   overflow: hidden;
   touch-action: manipulation;

@@ -1,0 +1,16 @@
+/* Safe areas: iPhone notch / Dynamic Island. Vars used by every phone stylesheet. */
+:root { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); --sat: env(safe-area-inset-top, 0px); }
+/* iPhones with a camera cutout: never trust a 0 inset, keep UI clear on both sides in landscape, top in portrait */
+html.cutout { --sal: max(env(safe-area-inset-left, 0px), 52px); --sar: max(env(safe-area-inset-right, 0px), 52px); }
+@media (orientation: portrait) { html.cutout { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); --sat: max(env(safe-area-inset-top, 0px), 54px); } }
+html.touch #muteBtn { top: max(8px, var(--sat)) !important; right: max(12px, var(--sar)) !important; }
+html.touch #fsBtn { top: max(8px, var(--sat)) !important; right: calc(max(12px, var(--sar)) + 52px) !important; }
+/* the big title is wasted space on a phone, and it sat right under the camera */
+html.touch .mn-logo { display: none !important; }
+/* header row: difficulty chips on the left, switch + fullscreen + mute on the right */
+@media (orientation: landscape) {
+  html.touch #inpSw { left: auto !important; transform: none !important; right: calc(max(12px, var(--sar)) + 98px) !important; top: max(9px, var(--sat)) !important; }
+  html.touch #muteBtn, html.touch #fsBtn { width: 40px !important; height: 40px !important; }
+  html.touch #fsBtn { right: calc(max(12px, var(--sar)) + 48px) !important; }
+  html.touch .pm-diff { width: calc(100% - 310px) !important; }
+}

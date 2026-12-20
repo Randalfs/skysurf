@@ -9,7 +9,7 @@ html.touch #overlay button, html.touch #overlay select { touch-action: manipulat
 
 /* left section becomes the whole screen */
 html.touch .mn-left { position: absolute !important; inset: 0 !important; display: flex !important; flex-direction: column; gap: 10px;
-  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) !important;
+  padding: max(10px, var(--sat)) max(14px, var(--sar)) max(10px, env(safe-area-inset-bottom)) max(14px, var(--sal)) !important;
   width: 100% !important; max-width: 100vw !important; height: 100% !important; overflow: hidden !important; animation: none !important; }
 html.touch .mn-logo { display: flex; align-items: baseline; gap: 10px; margin: 0 !important; padding-right: 110px; min-height: 40px; }
 html.touch .mn-logo h1 { font-size: clamp(22px, 6vmin, 32px) !important; margin: 0 !important; line-height: 1 !important; }
@@ -42,7 +42,7 @@ html.touch .mn-left > .mn-row { display: none !important; }
 
 /* loadout / settings sheet */
 html.touch .mn-right { position: fixed !important; inset: 0 !important; z-index: 80; display: none !important; flex-direction: column; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important;
-  margin: 0 !important; border-radius: 0 !important; border: 0 !important; padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)) !important;
+  margin: 0 !important; border-radius: 0 !important; border: 0 !important; padding: max(8px, var(--sat)) max(14px, var(--sar)) max(8px, env(safe-area-inset-bottom)) max(14px, var(--sal)) !important;
   background: rgba(10, 12, 24, .97) !important; overflow: hidden !important; animation: none !important; }
 html.touch.pm-sheet .mn-right { display: flex !important; }
 html.touch .mn-right .mn-tabs { margin: 0 52px 8px 0 !important; flex: none; }
@@ -55,19 +55,19 @@ html.touch .mn-right #mwStrip { max-height: 26vh; }
 html.touch .mn-right #mwStrip img, html.touch .mn-right #mwStrip canvas { max-height: 18vh; object-fit: cover; }
 html.touch .mn-right .mn-field span { font-size: 10px !important; }
 html.touch .mn-right select { width: 100% !important; min-height: 40px; font-size: 14px !important; }
-html.touch .pm-close { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 14px;
+html.touch .pm-close { position: absolute; top: max(8px, var(--sat)); right: max(14px, var(--sar)); width: 44px; height: 44px; border-radius: 14px;
   background: linear-gradient(180deg, rgba(34,40,62,.9), rgba(14,17,30,.9)); border: 1px solid rgba(255,255,255,.18); color: #fff; font: 700 22px/1 system-ui; z-index: 2; }
 html.touch.pm-sheet #muteBtn, html.touch.pm-sheet #fsBtn, html.touch.pm-sheet #inpSw { display: none !important; }
 
 /* top-right icons and the phone/PC switch stay in the header row */
-html.touch #muteBtn { top: max(8px, env(safe-area-inset-top)) !important; right: max(12px, env(safe-area-inset-right)) !important; width: 40px !important; height: 40px !important; }
-html.touch #fsBtn { top: max(8px, env(safe-area-inset-top)) !important; right: calc(max(12px, env(safe-area-inset-right)) + 48px) !important; width: 40px !important; height: 40px !important; }
-html.touch #inpSw { top: max(10px, env(safe-area-inset-top)) !important; bottom: auto !important; left: 50% !important; transform: translateX(-50%) !important; }
+html.touch #muteBtn { top: max(8px, var(--sat)) !important; right: max(12px, var(--sar)) !important; width: 40px !important; height: 40px !important; }
+html.touch #fsBtn { top: max(8px, var(--sat)) !important; right: calc(max(12px, var(--sar)) + 48px) !important; width: 40px !important; height: 40px !important; }
+html.touch #inpSw { top: max(10px, var(--sat)) !important; bottom: auto !important; left: 50% !important; transform: translateX(-50%) !important; }
 
 /* portrait: 2 columns of maps, a bit more room */
 @media (orientation: portrait) {
   html.touch .mn-logo { padding-right: 0; flex-direction: column; align-items: flex-start; padding-top: 48px; }
-  html.touch #inpSw { left: max(14px, env(safe-area-inset-left)) !important; transform: none !important; }
+  html.touch #inpSw { left: max(14px, var(--sal)) !important; transform: none !important; }
   html.touch .pm-diff { flex-wrap: wrap; }
   html.touch .pm-diff button { flex: 1 1 28%; }
   html.touch .mn-right .mn-pane.on { grid-template-columns: 1fr; }

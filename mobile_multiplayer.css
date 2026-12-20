@@ -4,7 +4,7 @@
    Goal: no scrolling anywhere. Landscape = two columns, portrait = one column, nothing overflows. */
 
 /* ---------- panel shell ---------- */
-html.touch #mpPanel{padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));overflow:hidden;touch-action:none}
+html.touch #mpPanel{padding:max(6px,var(--sat)) max(8px,var(--sar)) max(6px,env(safe-area-inset-bottom)) max(8px,var(--sal));overflow:hidden;touch-action:none}
 html.touch #mpPanel .mp-box{width:min(960px,100%);max-height:100%;max-height:100dvh;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);gap:8px 16px;align-content:center;align-items:start;padding:10px 14px;border-radius:12px;box-sizing:border-box}
 
 /* ---------- type, tap targets (>=44px) ---------- */
@@ -66,7 +66,7 @@ html.touch #mpPanel .mp-p i{flex:none;font-size:9px;letter-spacing:1px}
 }
 
 /* ---------- round standings HUD: small, top-left corner, never over the track's centre ---------- */
-html.touch #mpHud{top:max(6px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));transform:none;min-width:0;width:158px;padding:5px 8px;border-radius:8px;background:rgba(10,10,26,.5);font-size:11px;line-height:1.25}
+html.touch #mpHud{top:max(6px,var(--sat));left:max(8px,var(--sal));transform:none;min-width:0;width:158px;padding:5px 8px;border-radius:8px;background:rgba(10,10,26,.5);font-size:11px;line-height:1.25}
 html.touch #mpHud .t{font-size:18px;text-align:left;letter-spacing:1px;line-height:1.1}
 html.touch #mpHud .l{font-size:8px;text-align:left;letter-spacing:1.5px;line-height:1.3;margin-bottom:2px}
 html.touch #mpHud .r{margin-top:1px;gap:8px;font-size:11px;white-space:nowrap}
