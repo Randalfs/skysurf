@@ -17,12 +17,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 3px 0 rgba(40,10,80,.55)}
 #timer{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:44px;letter-spacing:2px;font-style:italic}
 #best{position:absolute;top:78px;left:50%;transform:translateX(-50%);font-size:16px;opacity:.8;letter-spacing:2px}
-#speed{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);text-align:center;font-style:italic}
-#speed b{font-size:84px;font-weight:400;display:block;line-height:.9}
+#speed{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);text-align:center;font-style:italic}
+#speed b{font-size:84px;font-weight:400;display:block;line-height:.9;font-variant-numeric:tabular-nums}
 #speed span{font-size:16px;letter-spacing:4px;opacity:.85}
 #bar{position:absolute;left:50%;bottom:8px;width:360px;height:8px;transform:translateX(-50%);background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent,#2de2e6),var(--accent2,#ff3cac))}
-#state{position:absolute;bottom:128px;left:50%;transform:translateX(-50%);font-size:16px;letter-spacing:4px;opacity:.6;font-style:italic}#state.s{color:#7ff5ff;opacity:1}#state.g{color:#ffb347;opacity:1}
+#state{position:absolute;bottom:176px;left:50%;transform:translateX(-50%);font-size:16px;letter-spacing:4px;opacity:.6;font-style:italic}#state.s{color:#7ff5ff;opacity:1}#state.g{color:#ffb347;opacity:1}
 #syncw{position:absolute;bottom:20px;left:50%;margin-left:-180px;width:360px;height:4px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden}#sync{height:100%;width:0;background:var(--accent2,#ffe45e)}#wname{position:absolute;right:22px;bottom:22px;font-size:18px;letter-spacing:3px;font-style:italic;opacity:.85}
 #cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.8}
 #toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:34px;font-style:italic;opacity:0;transition:opacity .4s;color:#ffe45e}
@@ -129,7 +129,7 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <link rel="stylesheet" href="buttons.css?v=4">
 <link rel="stylesheet" href="safearea.css?v=2">
 <script src="safearea.js?v=1"></script>
-<meta name="build" content="20261221211344">
+<meta name="build" content="20261221214005">
 </head><body>
 <div id="bootL">SKYSURF</div>
 <canvas id="c"></canvas>
