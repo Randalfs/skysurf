@@ -72,3 +72,19 @@ html.touch #inpSw { top: max(10px, var(--sat)) !important; bottom: auto !importa
   html.touch .pm-diff button { flex: 1 1 28%; }
   html.touch .mn-right .mn-pane.on { grid-template-columns: 1fr; }
 }
+
+/* compact theme strip on the map step (synced with the desktop world picker) */
+html.touch .pm-theme { display: flex; gap: 6px; width: 100%; flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+html.touch .pm-theme::-webkit-scrollbar { display: none; }
+html.touch .pm-theme:empty { display: none; }
+html.touch .pm-theme button { flex: none; display: flex; align-items: center; gap: 6px; height: 38px; min-width: 44px; padding: 0 12px 0 4px; border-radius: 12px; scroll-snap-align: center;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: rgba(238,243,255,.7);
+  font: 800 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+html.touch .pm-theme button img { width: 30px; height: 30px; border-radius: 9px; object-fit: cover; flex: none; }
+html.touch .pm-theme button.on { color: #eef3ff; border-color: rgba(125,239,255,.9); background: rgba(94,231,255,.16); box-shadow: 0 0 0 1px rgba(125,239,255,.5) inset; }
+@media (orientation: landscape) and (max-height: 420px) {
+  html.touch .mn-left { gap: 7px; }
+  html.touch .pm-theme button { height: 34px; }
+  html.touch .pm-theme button img { width: 26px; height: 26px; }
+  html.touch .pm-diff button { min-height: 34px; }
+}

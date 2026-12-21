@@ -194,11 +194,13 @@
     var w = leader(); w = w < 0 ? null : S.players[w];
     var h = card.querySelector('.hs-big'); if (h && w) { h.innerHTML = '🏆 ' + esc(w.name) + ' WINS · ' + fmt(w.best); h.style.color = w.color; }
     S.active = false; save();
+    /* hook: results.js renders the final standings screen if loaded */
+    if (window.Results) { hide(); try { window.dispatchEvent(new CustomEvent('skysurf:hsresults', { detail: { players: S.players.map(function (p) { return { name: p.name, color: p.color, best: p.best }; }) } })); } catch (e) {} }
   }
   function quit() { clearInterval(pollT); if (hud) hud.classList.remove('on'); if (S) { S.active = false; save(); } S = null; window.__cinManual = false; window.__noRestart = null; document.documentElement.classList.remove('hs-on', 'hs-last'); hide(); syncGhosts(); try { g().pause(); } catch (e) {} }
 
   /* ---------- entry points ---------- */
-  window.HotSeat = { open: function () { if (S && S.active) turnCard(); else renderSetup(); }, quit: quit, state: function () { return S; } };
+  window.HotSeat = { open: function () { if (S && S.active) turnCard(); else renderSetup(); }, quit: quit, rematch: begin, state: function () { return S; } };
   function addButton() {
     var mp = $('mpBtn'); if (!mp || $('hsBtn')) return;
     var b = document.createElement('button'); b.className = mp.className; b.id = 'hsBtn'; b.type = 'button'; b.textContent = 'Hot seat';

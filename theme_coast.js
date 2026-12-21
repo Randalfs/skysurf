@@ -161,17 +161,17 @@
     }
     if (PL < 8) return function () {};
 
-    /* ---------- look: bright midday, clear air, turquoise water, crisp blue sky */
-    call(ctx, 'setSky', [0.22, 0.52, 0.92], [0.62, 0.84, 0.98], [0.52, 0.82, 0.92], 1.05);
+    /* ---------- look: warm golden hour, amber haze for layered depth, low-sun glitter on the sea */
+    call(ctx, 'setSky', [0.17, 0.33, 0.62], [1.0, 0.75, 0.5], [0.93, 0.6, 0.42], 1.4);   /* golden hour: deep blue zenith, amber horizon haze (fog = mid) */
     call(ctx, 'setEnv', 1.15);
-    call(ctx, 'setLights', { hemi: 1.25, sun: 2.1, sunColor: 0xfff1d6, hemiSky: 0xcfeaff, hemiGround: 0x4aa6a0 });
+    call(ctx, 'setLights', { hemi: 1.15, sun: 2.7, sunColor: 0xffc47e, hemiSky: 0xffdcb4, hemiGround: 0x2f5e74 });
     call(ctx, 'setTone', 1.1, 'aces');
-    call(ctx, 'setPost', { bloom: 0.22, bloomThreshold: 0.9, saturation: 1.12, contrast: 1.04, exposure: 1.1, tint: [1.0, 1.0, 1.0], lift: [0, 0, 0], vignette: 0.1, grain: 0, aberration: 0, distortion: 0, speedBlur: 0.2, rays: 0.35 });
-    call(ctx, 'setGodRays', 0.35, [1.0, 0.96, 0.82]);
+    call(ctx, 'setPost', { bloom: 0.55, bloomThreshold: 0.8, saturation: 1.14, contrast: 1.1, exposure: 1.06, tint: [1.07, 1.0, 0.88], lift: [0.012, 0.006, 0.0], vignette: 0.32, grain: 0.02, aberration: 0, distortion: 0, speedBlur: 0.2, rays: 0.95 });
+    call(ctx, 'setGodRays', 0.9, [1.0, 0.78, 0.46]);
     call(ctx, 'setHud', { font: '"Trebuchet MS","Gill Sans",sans-serif', accent: '#ffd166', accent2: '#3fd0c9', text: '#f4fbff' });
-    call(ctx, 'rimColor', 0xfff1d0);
+    call(ctx, 'rimColor', 0xffc48a);
     call(ctx, 'streakColor', 0xffffff);
-    setProp(ctx.fog, 'near', 3000); setProp(ctx.fog, 'far', 32000);
+    setProp(ctx.fog, 'near', 2800); setProp(ctx.fog, 'far', 34000);
     if (ctx.islands) ctx.islands.visible = false;   /* the coast replaces the stock sky islands */
 
     /* ---------- ramp: pale sun-bleached stone with fine grain and a bump map */
@@ -187,7 +187,7 @@
     var sl = ctx.slabMat; if (sl) { sl.color.setHex(0x9a8a72); setProp(sl, 'roughness', 0.85); setProp(sl, 'metalness', 0); }
 
     /* ---------- clouds: merged puffs, bright and high */
-    var cloudMat = keep(new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0xdff1ff, emissiveIntensity: 0.12, fog: true })); mats.push(cloudMat);
+    var cloudMat = keep(new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffb27a, emissiveIntensity: 0.32, fog: true })); mats.push(cloudMat);
     var cloudGeo = [keep(puffGeometry(T, rnum, 4)), keep(puffGeometry(T, rnum, 5)), keep(puffGeometry(T, rnum, 6))];
     call(ctx, 'replaceClouds', function (THREE_, r) {
       var m = new THREE_.Mesh(cloudGeo[(r() * cloudGeo.length) | 0], cloudMat), s = 240 + r() * 320;

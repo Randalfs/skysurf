@@ -100,7 +100,7 @@
     var ridgeGeo = keep(new T.BufferGeometry());
     ridgeGeo.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
     ridgeGeo.setIndex(si);
-    var ridgeMat = keep(new T.MeshBasicMaterial({ color: 0x7fa9c4, side: T.DoubleSide, fog: true })); mats.push(ridgeMat);
+    var ridgeMat = keep(new T.MeshBasicMaterial({ color: 0x8c6a72, side: T.DoubleSide, fog: true })); mats.push(ridgeMat);
     var ridge = new T.Mesh(ridgeGeo, ridgeMat); ridge.frustumCulled = false; ridge.userData.noClear = 1;
     ctx.add(ridge);
 

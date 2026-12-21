@@ -123,15 +123,15 @@
       ctx.add(mesh);
       return mesh;
     }
-    ridgeLayer(19000, 1500, 1.3, 0x4e7d96, 0.42);    /* right, near */
-    ridgeLayer(27000, 2300, 4.1, 0x6a93aa, 0.6);     /* right, far */
-    ridgeLayer(-24000, 1800, 2.2, 0x5c8298, 0.5);    /* left, near */
-    ridgeLayer(-30000, 2700, 6.0, 0x7ea3b8, 0.7);    /* left, far */
+    ridgeLayer(19000, 1500, 1.3, 0x5a4652, 0.5);    /* right, near */
+    ridgeLayer(27000, 2300, 4.1, 0x7a5c66, 0.66);     /* right, far */
+    ridgeLayer(-24000, 1800, 2.2, 0x664e5a, 0.56);    /* left, near */
+    ridgeLayer(-30000, 2700, 6.0, 0x8c6a72, 0.72);    /* left, far */
 
     /* ---------- horizon: sea sheet from 29000 out to 90000, deep teal fading into the sky colour */
     function seaStrip(L0, L1) {
       var pos = new Float32Array(R * 6), col = new Float32Array(R * 6), idx = [];
-      var nearC = new T.Color(0x3d86ad).lerp(FC, 0.35), farC = new T.Color().copy(FC);
+      var nearC = new T.Color(0x0a2f5c).lerp(FC, 0.85), farC = new T.Color().copy(FC);
       for (j = 0; j < R; j++) {
         var P = AR[rows[j]], g = seaY(P) - 12;
         var x0 = P.p[0] + P.r[0] * L0, z0 = P.p[2] + P.r[2] * L0, x1 = P.p[0] + P.r[0] * L1, z1 = P.p[2] + P.r[2] * L1;
@@ -181,7 +181,7 @@
         hx.push(u * IX); hz.push(w * IZ); hy.push(surf + H * 0.5 - 10); hw.push(W); hh.push(H); hd.push(D);
         hr.push(35 + rnd() * 20);
       }
-      var n = hx.length, wallCols = [0xf7f3ea, 0xf1e6cf, 0xffffff], roofCols = [0xc45c3c, 0xb8512f, 0xd06a44];
+      var n = hx.length, wallCols = [0xe8c9a0, 0xdcb890, 0xf0d2a8], roofCols = [0x9a4a32, 0x8a3f2a, 0xa8553a];
       var box = keep(new T.BoxGeometry(1, 1, 1));
       var roofG = keep(new T.ConeGeometry(0.707, 1, 4)); roofG.rotateY(PI / 4);
       var wallMat = keep(new T.MeshLambertMaterial({ color: 0xffffff, fog: false })); mats.push(wallMat);
@@ -193,9 +193,9 @@
         var wxh = cx + hx[k] * cosT + hz[k] * sinT, wzh = cz - hx[k] * sinT + hz[k] * cosT;
         var sH = nearCourse(wxh, wzh, hw[k] + hd[k]) ? 0 : 1;
         dm.position.set(hx[k], hy[k], hz[k]); dm.rotation.set(0, 0, 0); dm.scale.set(hw[k] * sH, hh[k] * sH, hd[k] * sH); dm.updateMatrix();
-        walls.setMatrixAt(k, dm.matrix); c.set(wallCols[k % wallCols.length]).lerp(FC, 0.42); walls.setColorAt(k, c);
+        walls.setMatrixAt(k, dm.matrix); c.set(wallCols[k % wallCols.length]).lerp(FC, 0.55); walls.setColorAt(k, c);
         dm.position.set(hx[k], hy[k] + hh[k] * 0.5 + hr[k] * 0.5 - 6, hz[k]); dm.scale.set(hw[k] * 1.08 * sH, hr[k] * sH, hd[k] * 1.08 * sH); dm.updateMatrix();
-        roofs.setMatrixAt(k, dm.matrix); c.set(roofCols[k % roofCols.length]).lerp(FC, 0.42); roofs.setColorAt(k, c);
+        roofs.setMatrixAt(k, dm.matrix); c.set(roofCols[k % roofCols.length]).lerp(FC, 0.55); roofs.setColorAt(k, c);
       }
       walls.instanceMatrix.needsUpdate = true; roofs.instanceMatrix.needsUpdate = true;
       if (walls.instanceColor) walls.instanceColor.needsUpdate = true;

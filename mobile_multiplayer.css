@@ -91,3 +91,7 @@ html.touch #mpRes .f{grid-column:1/-1;margin-top:6px;font-size:10px;line-height:
 @media (orientation:landscape){
   html.touch #mpRes .box{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}
 }
+
+/* host map + theme line in the room panel */
+#mpPanel .mp-pick{text-transform:uppercase;letter-spacing:.08em;opacity:.9}
+#mpPanel .mp-pick b{color:#5ee7ff;font-weight:800}

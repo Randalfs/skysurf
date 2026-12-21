@@ -90,9 +90,23 @@
   var players = {};           /* id -> {id,name,joinedAt,best, buf:[], ent} */
   var R = null;               /* round {rid,seed,len,diff,dur,startAt,endAt} (local clock) */
   var myBest = 0, prevFin = false, sentRes = false, lastAutoRid = null, lastSync = {}, lobbySince = 0, enteredOnce = false;
-  var prevMapKeep = '', lastSend = 0, panelOpen = false, toastEl = null, toastT = 0, resultsRid = null;
+  var prevMapKeep = '', prevThemeKeep = '', lastSend = 0, panelOpen = false, toastEl = null, toastT = 0, resultsRid = null;
   var opts = { len: lsGet('skysurf_mp_len') || 'medium', diff: lsGet('skysurf_mp_diff') || 'hard', dur: +lsGet('skysurf_mp_dur') || DEFAULT_DUR };
 
+  /* host map/theme pick: the menu selection (skysurf_map / skysurf_theme), remembered from before the room overwrote it */
+  function mapList() { try { return typeof MAPS !== 'undefined' ? MAPS : []; } catch (e) { return []; } }
+  function themeList() { try { return typeof TL === 'function' ? TL() : []; } catch (e) { return []; } }
+  function validMap(id) { return id === 'random' || mapList().some(function (m) { return m.id === id; }); }
+  function validTheme(id) { var L = themeList(); return !L.length ? /^[a-z0-9_-]{1,32}$/i.test(id || '') : L.some(function (t) { return t.id === id; }); }
+  function mapName(id) { if (!id || id === 'random') return 'Random track'; var m = mapList().find(function (x) { return x.id === id; }); return m ? m.name : id; }
+  function themeName(id) { if (!id) return 'Player choice'; var t = themeList().find(function (x) { return x.id === id; }); return t ? t.name : id; }
+  function hostPick() {
+    var m = prevMapKeep || lsGet('skysurf_map') || ''; if (!m) { var L = mapList(); m = L[0] ? L[0].id : 'random'; }
+    if (!validMap(m)) m = 'random';
+    var t = prevThemeKeep || lsGet('skysurf_theme') || ''; if (!validTheme(t)) t = '';
+    return { map: m, theme: t };
+  }
+  function curMap() { return R && R.map && R.map !== 'random' ? R.map : 'random'; }
   function phase() { if (!R) return 'lobby'; var n = Date.now(); return n < R.startAt ? 'countdown' : n < R.endAt ? 'racing' : 'results'; }
   function hostId() {
     var best = null, k, p;
@@ -101,7 +115,7 @@
   }
   function isHost() { return !!room && hostId() === me.id; }
   function count() { var n = 0, k; for (k in players) n++; return n; }
-  function save() { if (room) ssSet({ code: room.code, name: me.name, id: me.id, prevMap: prevMapKeep, round: R, best: myBest, joinedAt: players[me.id] ? players[me.id].joinedAt : Date.now() }); else ssSet(null); }
+  function save() { if (room) ssSet({ code: room.code, name: me.name, id: me.id, prevMap: prevMapKeep, prevTheme: prevThemeKeep, round: R, best: myBest, joinedAt: players[me.id] ? players[me.id].joinedAt : Date.now() }); else ssSet(null); }
 
   function toast(t) {
     if (!toastEl) { toastEl = document.createElement('div'); toastEl.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:99998;padding:7px 16px;background:rgba(10,14,30,.85);color:#9ff;font:13px "Courier New",monospace;letter-spacing:2px;border:1px solid #6cf;border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
@@ -110,7 +124,7 @@
 
   /* ---------- networking glue ---------- */
   function joinRoom(code, name, joinedAt0) {
-    var keepPrev = prevMapKeep; leaveRoom(true); prevMapKeep = keepPrev;
+    var keepPrev = prevMapKeep, keepTh = prevThemeKeep; leaveRoom(true); prevMapKeep = keepPrev; prevThemeKeep = keepTh;
     me.name = cleanName(name) || 'SURFER'; lsSet('skysurf_name', me.name);
     var st = ssGet() || {};
     me.id = st.id || (SS.getItem('skysurf_mp_id') || rnd(8)); try { SS.setItem('skysurf_mp_id', me.id); } catch (e) {}
@@ -127,10 +141,16 @@
   }
   function leaveRoom(silent) {
     if (room) { try { room.ch.close(); } catch (e) {} }
-    var prev = prevMapKeep, wasRandom = !!R; prevMapKeep = '';
+    var prev = prevMapKeep, prevTh = prevThemeKeep, wasRandom = !!R; prevMapKeep = ''; prevThemeKeep = '';
     room = null; R = null; myBest = 0; sentRes = false; clearOpponents(); players = {}; ssSet(null);
     if (!silent) {
-      if (wasRandom) { if (prev) lsSet('skysurf_map', prev); else lsDel('skysurf_map'); if (window.__mapInfo && window.__mapInfo().id === 'random') { location.reload(); return; } }
+      if (wasRandom) {
+        var cur = window.__mapInfo ? window.__mapInfo().id : '', needReload = false;
+        if (prev) lsSet('skysurf_map', prev); else lsDel('skysurf_map');
+        if (prev ? cur !== prev : cur === 'random') needReload = true;
+        if (prevTh && prevTh !== lsGet('skysurf_theme')) { lsSet('skysurf_theme', prevTh); needReload = true; }
+        if (needReload) { location.reload(); return; }
+      }
       toast('LEFT ROOM');
     }
     renderPanel(); renderHud();
@@ -186,21 +206,26 @@
       var q = players[from]; if (!q || !R || p.r !== R.rid) return; var rb = Math.round(num(p.b, 0, 36e6, 0)); if (rb && (!q.best || rb < q.best)) q.best = rb; renderHud();
     } else if (ev === 'round') {
       if (players[from] && from !== hostId()) return;
-      applyRound({ rid: String(p.r || '').slice(0, 16), seed: Math.floor(num(p.s, 1, 2147483646, 1)), len: ({ short: 1, medium: 1, long: 1 })[p.l] ? p.l : 'medium', diff: ({ normal: 1, hard: 1 })[p.d] ? p.d : 'hard', dur: num(p.u, 30000, 900000, DEFAULT_DUR), startIn: num(p.n, -900000, 120000, COUNTDOWN_MS) });
+      applyRound({ rid: String(p.r || '').slice(0, 16), seed: Math.floor(num(p.s, 1, 2147483646, 1)), len: ({ short: 1, medium: 1, long: 1 })[p.l] ? p.l : 'medium', diff: ({ normal: 1, hard: 1 })[p.d] ? p.d : 'hard', dur: num(p.u, 30000, 900000, DEFAULT_DUR), startIn: num(p.n, -900000, 120000, COUNTDOWN_MS),
+        /* m/t = host map + theme (old clients omit them: random track, own theme) */
+        map: typeof p.m === 'string' && validMap(p.m) ? p.m : 'random', theme: typeof p.t === 'string' && validTheme(p.t) ? p.t : '' });
     }
   }
   function sendRound(isSync) {
     if (!room || !R) return;
-    room.ch.broadcast('round', { i: me.id, r: R.rid, s: R.seed, l: R.len, d: R.diff, u: R.dur, n: Math.round(R.startAt - Date.now()), y: isSync ? 1 : 0 });
+    room.ch.broadcast('round', { i: me.id, r: R.rid, s: R.seed, l: R.len, d: R.diff, u: R.dur, n: Math.round(R.startAt - Date.now()), y: isSync ? 1 : 0, m: curMap(), t: R.theme || '' });
   }
   function applyRound(c) {
     if (!c.rid || (R && R.rid === c.rid)) return;
     var now = Date.now();
-    R = { rid: c.rid, seed: c.seed, len: c.len, diff: c.diff, dur: c.dur, startAt: now + c.startIn, endAt: now + c.startIn + c.dur };
+    R = { rid: c.rid, seed: c.seed, len: c.len, diff: c.diff, dur: c.dur, map: c.map || 'random', theme: c.theme || '', startAt: now + c.startIn, endAt: now + c.startIn + c.dur };
     myBest = 0; sentRes = false; resultsRid = null;
-    if (!prevMapKeep && lsGet('skysurf_map') !== 'random') prevMapKeep = lsGet('skysurf_map') || '';
-    lsSet('skysurf_map', 'random'); lsSet('skysurf_seed', String(c.seed)); lsSet('skysurf_len', c.len); lsSet('skysurf_diff', c.diff);
-    ssSet({ code: room.code, name: me.name, id: me.id, prevMap: prevMapKeep, round: R, best: 0 });
+    if (!prevMapKeep) prevMapKeep = lsGet('skysurf_map') || 'random';
+    if (!prevThemeKeep) prevThemeKeep = lsGet('skysurf_theme') || 'skysurf';
+    if (R.map === 'random') { lsSet('skysurf_map', 'random'); lsSet('skysurf_seed', String(c.seed)); lsSet('skysurf_len', c.len); lsSet('skysurf_diff', c.diff); }
+    else lsSet('skysurf_map', R.map);
+    if (R.theme) lsSet('skysurf_theme', R.theme);
+    ssSet({ code: room.code, name: me.name, id: me.id, prevMap: prevMapKeep, prevTheme: prevThemeKeep, round: R, best: 0 });
     toast('NEW ROUND, LOADING TRACK');
     setTimeout(function () { location.reload(); }, 350);
   }
@@ -208,13 +233,14 @@
     if (!room || !isHost() || room.status !== 'joined') return;
     var seed = 1 + Math.floor(Math.random() * 2147483000);
     var now = Date.now(), rid = rnd(6);
-    var cfg = { rid: rid, seed: seed, len: opts.len, diff: opts.diff, dur: opts.dur, startIn: COUNTDOWN_MS };
-    room.ch.broadcast('round', { i: me.id, r: rid, s: seed, l: cfg.len, d: cfg.diff, u: cfg.dur, n: COUNTDOWN_MS, y: 0 });
+    var pk = hostPick();
+    var cfg = { rid: rid, seed: seed, len: opts.len, diff: opts.diff, dur: opts.dur, startIn: COUNTDOWN_MS, map: pk.map, theme: pk.theme };
+    room.ch.broadcast('round', { i: me.id, r: rid, s: seed, l: cfg.len, d: cfg.diff, u: cfg.dur, n: COUNTDOWN_MS, y: 0, m: cfg.map, t: cfg.theme });
     applyRound(cfg);
   }
 
   /* ---------- run tracking (polls window.__g.state(), no game.js hooks) ---------- */
-  function onMapReady() { var g = window.__g; return !!(g && g.state && window.__mapInfo && window.__mapInfo().id === 'random'); }
+  function onMapReady() { var g = window.__g; return !!(g && g.state && window.__mapInfo && window.__mapInfo().id === curMap()); }
   function sendPos() {
     var g = window.__g, ov = $('overlay');
     if (!room || !R || !onMapReady() || phase() === 'lobby') return;
@@ -328,18 +354,20 @@
   function statusText() { var s = room && room.status; return s === 'joined' ? 'Connected' : s === 'error' ? 'Connection refused, retrying…' : s === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'; }
   function renderPanel() {
     if (!panelOpen) return;
-    var h = '<div class="mp-box"><h2 class="mp-h">MULTIPLAYER</h2><div class="mp-sub">random track rooms · best time wins</div>';
+    var h = '<div class="mp-box"><h2 class="mp-h">MULTIPLAYER</h2><div class="mp-sub">host picks the track · best time wins</div>';
     if (!room) {
       h += '<div class="mp-row"><input id="mpName" type="text" maxlength="14" placeholder="YOUR NAME" value="' + esc(lsGet('skysurf_name') || '') + '"></div>' +
         '<div class="mp-row"><button class="mp-btn go" id="mpCreate">Create room</button><button class="mp-btn go" id="mpQuick">Quick match</button></div>' +
         '<div class="mp-row"><input id="mpJoinCode" type="text" maxlength="8" placeholder="ROOM CODE"><button class="mp-btn" id="mpJoin">Join</button></div>' +
-        '<div class="mp-note">Everyone in a room races the same generated track for a timed round (4 min by default). Restart as often as you like, your best time counts. A new track starts automatically after results.</div>';
+        '<div class="mp-note">Everyone in a room races the same track (the host\'s menu map and theme, or a generated one if the host picked Random) for a timed round (4 min by default). Restart as often as you like, your best time counts. A new track starts automatically after results.</div>';
     } else {
       var hid = hostId(), list = Object.keys(players).map(function (k) { return players[k]; }).sort(function (a, b) { return a.joinedAt - b.joinedAt; });
       h += '<div class="mp-code">' + esc(room.code) + '</div><div class="mp-st">' + statusText() + ' · ' + list.length + ' player' + (list.length === 1 ? '' : 's') + (room.code === 'PUBLIC' ? ' · public lobby' : ' · share this code') + '</div><div class="mp-list">';
       list.forEach(function (p) { h += '<div class="mp-p"><b>' + esc(p.name) + (p.id === me.id ? ' (you)' : '') + '</b>' + (p.id === hid ? '<i>HOST</i>' : '') + '</div>'; });
       h += '</div>';
-      var ph = phase();
+      var ph = phase(), shown = R ? { map: curMap(), theme: R.theme } : isHost() ? hostPick() : null;
+      if (shown) h += '<div class="mp-st mp-pick">' + (R ? 'TRACK' : 'NEXT TRACK') + ' <b>' + esc(mapName(shown.map).toUpperCase()) + '</b> · THEME <b>' + esc(themeName(shown.theme).toUpperCase()) + '</b></div>';
+      if (isHost() && !R) h += '<div class="mp-note" style="text-align:center">Change map or theme in the menu before starting.</div>';
       if (isHost()) {
         h += '<div class="mp-row"><select id="mpLen"><option value="short">Short track</option><option value="medium">Medium track</option><option value="long">Long track</option></select>' +
           '<select id="mpDiff"><option value="normal">Normal</option><option value="hard">Hard</option></select>' +
@@ -375,7 +403,7 @@
       st.slice(0, 5).forEach(function (p, n) { h += '<div class="r' + (p.id === me.id ? ' me' : '') + '"><span>' + (n + 1) + '. ' + esc(p.name) + '</span><span>' + fmt(p.best) + '</span></div>'; });
       var mi = st.findIndex(function (p) { return p.id === me.id; });
       if (mi >= 5) h += '<div class="r me"><span>' + (mi + 1) + '. ' + esc(me.name) + '</span><span>' + fmt(myBest) + '</span></div>';
-      if (!onMapReady()) h += '<div class="l" style="color:#ff8a8a">random map not loaded</div>';
+      if (!onMapReady()) h += '<div class="l" style="color:#ff8a8a">' + (curMap() === 'random' ? 'random map' : esc(mapName(curMap()))) + ' not loaded</div>';
       hud.innerHTML = h;
     } else {
       hud.style.display = 'none'; resEl.style.display = 'flex';
@@ -393,7 +421,7 @@
     else if (ph === 'countdown') {
       var left = R.startAt - now, secs = Math.ceil(left / 1000);
       big.style.display = 'flex';
-      big.innerHTML = secs <= 3 ? '<div class="n">' + secs + '</div>' : '<div class="n" style="font-size:min(14vw,120px)">' + secs + '</div><div class="s">starting on a shared random track</div>';
+      big.innerHTML = secs <= 3 ? '<div class="n">' + secs + '</div>' : '<div class="n" style="font-size:min(14vw,120px)">' + secs + '</div><div class="s">' + (curMap() === 'random' ? 'starting on a shared random track' : 'starting on ' + esc(mapName(curMap()).toUpperCase())) + '</div>';
     } else if (ph === 'racing' && now - R.startAt < 900) { big.style.display = 'flex'; big.innerHTML = '<div class="n" style="color:#7ff5a0">GO!</div>'; }
     else big.style.display = 'none';
     var needEnter = menuUp && !enteredOnce && (ph === 'countdown' || ph === 'racing') && !panelOpen;
@@ -439,8 +467,8 @@
   var st0 = ssGet();
   if (st0 && st0.code && st0.name && st0.id) {
     var rr = st0.round; me.id = st0.id;
-    R = rr && rr.rid && isFinite(+rr.startAt) && isFinite(+rr.endAt) ? { rid: String(rr.rid), seed: rr.seed, len: rr.len, diff: rr.diff, dur: +rr.dur || DEFAULT_DUR, startAt: +rr.startAt, endAt: +rr.endAt } : null;
-    var keepR = R, keepB = +st0.best || 0; prevMapKeep = st0.prevMap || '';
+    R = rr && rr.rid && isFinite(+rr.startAt) && isFinite(+rr.endAt) ? { rid: String(rr.rid), seed: rr.seed, len: rr.len, diff: rr.diff, dur: +rr.dur || DEFAULT_DUR, map: typeof rr.map === 'string' && validMap(rr.map) ? rr.map : 'random', theme: typeof rr.theme === 'string' ? rr.theme : '', startAt: +rr.startAt, endAt: +rr.endAt } : null;
+    var keepR = R, keepB = +st0.best || 0; prevMapKeep = st0.prevMap || ''; prevThemeKeep = st0.prevTheme || '';
     joinRoom(st0.code, st0.name, +st0.joinedAt || 0);   /* resets round state, so restore it afterwards */
     R = keepR; myBest = keepB; wasPhase = phase(); if (R && myBest) players[me.id].best = myBest; save();
   }

@@ -101,13 +101,13 @@
     return o.c;
   }
 
-  /* light rig: brighter, cleaner midday, warmer sun and a cooler fill so the cliffs read against the water */
+  /* light rig: golden hour, same values as l11 (which runs last and is authoritative) */
   function light(ctx) {
     function call(name) { var a = Array.prototype.slice.call(arguments, 1); try { if (typeof ctx[name] === 'function') ctx[name].apply(ctx, a); } catch (e) {} }
-    call('setSky', [0.2, 0.55, 0.97], [0.7, 0.9, 1.0], [0.58, 0.88, 0.95], 1.12);
-    call('setLights', { hemi: 1.4, sun: 2.3, sunColor: 0xfff4de, hemiSky: 0xd8f1ff, hemiGround: 0x78bdb3 });
-    call('setPost', { saturation: 1.18, contrast: 1.05, bloom: 0.26, exposure: 1.12 });
-    call('setTone', 1.12, 'aces');
+    call('setSky', [0.17, 0.33, 0.62], [1.0, 0.75, 0.5], [0.93, 0.6, 0.42], 1.4);
+    call('setLights', { hemi: 1.15, sun: 2.7, sunColor: 0xffc47e, hemiSky: 0xffdcb4, hemiGround: 0x2f5e74 });
+    call('setPost', { bloom: 0.55, bloomThreshold: 0.8, saturation: 1.14, contrast: 1.1, exposure: 1.06, tint: [1.07, 1.0, 0.88], lift: [0.012, 0.006, 0.0], vignette: 0.32, rays: 0.95 });
+    call('setTone', 1.04, 'aces');
   }
   /* ramp: new procedural stone maps. ctx.setRampMaps wraps canvases in textures it owns, and ctx.reset disposes them */
   function rampStone(ctx) {

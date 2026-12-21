@@ -52,6 +52,8 @@
   document.addEventListener('pointerup', function (e) {
     if (!isTouch()) return;
     var t = e.target; if (!t || !t.closest) return;
+    var rb = t.closest('#rsRoot [data-rs]');
+    if (rb) { var a = rb.getAttribute('data-rs'); fire('rs-' + a, function () { if (window.Results && Results.act) Results.act(a); }); return; }
     var b = t.closest('.mr-btn');
     if (b) { if (b.getAttribute('data-mr') === 'restart') fire('restart', restart); else fire('menu', menu); return; }
     var ok = t.closest('#lbOk');

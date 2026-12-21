@@ -58,6 +58,41 @@
       maps.style.setProperty('--pm-cols', land ? Math.max(1, Math.min(4, n)) : (n > 2 ? 2 : Math.max(1, n)));
       return true;
     }
+    /* compact theme strip above the difficulty chips: mirrors #themeSel and selects via the desktop world cards (menu.js pick) */
+    (function () {
+      var sel = document.getElementById('themeSel'); if (!sel) return;
+      var row = document.createElement('div'); row.className = 'pm-theme'; row.setAttribute('role', 'listbox'); row.setAttribute('aria-label', 'Theme');
+      diff.parentNode.insertBefore(row, diff);
+      var chips = [];
+      function choose(i) {
+        var card = document.querySelectorAll('#mwStrip .mw-card')[i];
+        if (card) card.click(); else { sel.selectedIndex = i; sel.dispatchEvent(new Event('change')); }
+        mark();
+      }
+      function mark() {
+        var i = sel.selectedIndex;
+        chips.forEach(function (c, k) { var on = k === i; c.classList.toggle('on', on); c.setAttribute('aria-selected', on); });
+        var c = chips[i]; if (c && row.clientWidth) row.scrollTo({ left: Math.max(0, c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2), behavior: 'smooth' });
+      }
+      function fill() {
+        row.innerHTML = ''; chips = [];
+        [].forEach.call(sel.options, function (o, i) {
+          var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option');
+          var im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = 'thumbs/' + o.value + '.jpg'; im.onerror = function () { im.remove(); };
+          var t = document.createElement('span'); t.textContent = o.textContent;
+          b.appendChild(im); b.appendChild(t);
+          b.addEventListener('click', function (e) { e.stopPropagation(); choose(i); });
+          row.appendChild(b); chips.push(b);
+        });
+        mark();
+      }
+      sel.addEventListener('change', mark);
+      new MutationObserver(function () { fill(); }).observe(sel, { childList: true });
+      var strip = document.getElementById('mwStrip');
+      if (strip) new MutationObserver(function () { mark(); }).observe(strip, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      fill();
+    })();
+
     if (!build()) { var t = setInterval(function () { if (build()) clearInterval(t); }, 200); }
     addEventListener('resize', build);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') html.classList.remove('pm-sheet'); });
