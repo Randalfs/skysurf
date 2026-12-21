@@ -389,7 +389,8 @@
   }
   function renderBig() {
     var ph = phase(), now = Date.now(), menuUp = $('overlay') && $('overlay').style.display !== 'none';
-    if (ph === 'countdown') {
+    if (ph === 'countdown' && window.Cinematic && Cinematic.busy()) big.style.display = 'none';
+    else if (ph === 'countdown') {
       var left = R.startAt - now, secs = Math.ceil(left / 1000);
       big.style.display = 'flex';
       big.innerHTML = secs <= 3 ? '<div class="n">' + secs + '</div>' : '<div class="n" style="font-size:min(14vw,120px)">' + secs + '</div><div class="s">starting on a shared random track</div>';
@@ -401,7 +402,7 @@
   }
 
   /* ---------- main loops ---------- */
-  var wasPhase = 'lobby';
+  var wasPhase = 'lobby', introRid = null;
   function logic() {
     if (!room) return;
     var ph = phase(), now = Date.now();
@@ -424,6 +425,7 @@
     requestAnimationFrame(frame);
     if (!room) return;
     renderOpponents(now * 0.001);
+    if (R && phase() === 'countdown' && onMapReady() && window.Cinematic && introRid !== R.rid && R.startAt - Date.now() > 4500) { var ov0 = $('overlay'); if (!ov0 || ov0.style.display === 'none') { introRid = R.rid; Cinematic.intro({ sub: 'Round · room ' + room.code, until: R.startAt - 3200 }); } }
     if (R && phase() === 'countdown' && onMapReady()) { var ov = $('overlay'); if (!ov || ov.style.display === 'none') { try { window.__g.restartRun(); } catch (e) {} } }  /* hold at the start line */
   }
   requestAnimationFrame(frame);

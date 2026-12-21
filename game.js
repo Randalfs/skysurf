@@ -755,14 +755,16 @@ function hudSet(id, prop, v) {
 function renderFrame(now) {
   adaptQuality(Math.min(100, Math.max(1, (now - lastFrameT) || 16))); lastFrameT = now; renderer.info.reset();
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (playing) { acc += dt; while (acc >= DT) { tick(DT); acc -= DT; } }
+  if (playing && !window.__freeze) { acc += dt; while (acc >= DT) { tick(DT); acc -= DT; } }
   const a = playing ? acc / DT : 1;
   rpos.copy(ppos).lerp(pos, Math.min(1, a));
   camera.position.set(rpos.x, rpos.y + EYE, rpos.z);
   const hs = Math.hypot(vel.x, vel.z);
   stepUpdate(dt, hs);
   camera.position.y += stp.bob; camera.rotation.set(pitch + stp.pit, yaw + stp.yaw, stp.roll);
-  camera.fov = 74 + Math.min(6, hs * 0.002); camera.updateProjectionMatrix();
+  camera.fov = 74 + Math.min(6, hs * 0.002);
+  if (window.__camHook) { try { window.__camHook(camera, now, dt); } catch (e) { window.__camHook = null; } }
+  camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
   if ((shadowFr++ & 1) === 0) { sun.position.copy(rpos).addScaledVector(SUN, 6000); sun.target.position.copy(rpos); renderer.shadowMap.needsUpdate = true; } /* shadow pass every 2nd frame; light only moves when the map is refreshed so they stay aligned */
   updateStreaks();
@@ -780,7 +782,7 @@ function renderFrame(now) {
   renderer.autoClear = false;
   renderer.setRenderTarget(post.rt); renderer.clear();
   renderer.render(scene, camera);
-  if (curModel) { renderer.clearDepth(); renderer.render(weaponScene, weaponCam); }
+  if (curModel && !window.__camHook) { renderer.clearDepth(); renderer.render(weaponScene, weaponCam); }
   renderer.setRenderTarget(null);
   post.run(now / 1000, Math.max(0, Math.min(1, (hs - 1200) / 2500)));
 }

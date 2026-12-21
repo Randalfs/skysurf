@@ -122,10 +122,14 @@
     card.querySelector('[data-go]').onclick = startTurn;
   }
   function startTurn() {
-    hide(); S.lastFin = false; S.t0 = performance.now(); S.left0 = S.players[S.cur].left;
+    hide(); S.lastFin = false; S.left0 = S.players[S.cur].left; window.__cinManual = true;
     var go = $('go'); if (go) go.click();
     setTimeout(function () { try { g().restartRun(); } catch (e) {} }, 60);
-    syncGhosts(); hud.classList.add('on'); clearInterval(pollT); pollT = setInterval(tick, 100);
+    syncGhosts(); clearInterval(pollT);
+    var p = S.players[S.cur], first = S.players.every(function (q) { return q.best == null; }) && !S.introDone;
+    var C = window.Cinematic, pre = !C ? Promise.resolve() : first ? C.intro({ sub: 'Hot seat · ' + S.players.length + ' players · ' + p.name + ' drives first', countdown: true }) : C.countdown(3000);
+    if (first) { S.introDone = true; save(); }
+    pre.then(function () { if (!S || !S.active) return; S.t0 = performance.now(); hud.classList.add('on'); pollT = setInterval(tick, 100); });
   }
   function tick() {
     var st; try { st = g().state(); } catch (e) { return; }
@@ -134,10 +138,12 @@
     if (st.finished && !S.lastFin) {
       setTimeout(hideLb, 50);
       var t = st.runTime, improved = p.best == null || t < p.best;
+      var tgPrev = target(S.cur), prevBest = p.best;
       if (improved) { p.best = t; grabGhost(p, t, 0); }
-      if (slowestOf(all()) !== S.cur) { S.lastFin = true; save(); toast('TIME LOGGED ' + fmt(t)); setTimeout(function () { endTurn('logged', t); }, 1300); clearInterval(pollT); return; }
-      toast((improved ? 'BEST ' : 'FINISH ') + fmt(t) + ' · still last, go again');
-      setTimeout(function () { if (S && S.active && p.left > 0) try { g().restartRun(); } catch (e) {} }, 1400);
+      var out = slowestOf(all()) !== S.cur, dl = typeof tgPrev === 'number' ? t - tgPrev : prevBest != null ? t - prevBest : null;
+      if (window.Cinematic) Cinematic.finish({ time: fmt(t), delta: dl, label: out ? 'time logged · out of last' : improved ? 'new best · still last, go again' : 'still last · go again' });
+      if (out) { S.lastFin = true; save(); setTimeout(function () { endTurn('logged', t); }, 2800); clearInterval(pollT); return; }
+      setTimeout(function () { if (S && S.active && p.left > 0) try { g().restartRun(); } catch (e) {} }, 2700);
     }
     S.lastFin = !!st.finished;
     var tg = target(S.cur);
@@ -177,7 +183,7 @@
     var h = card.querySelector('.hs-big'); if (h && w) { h.innerHTML = '🏆 ' + esc(w.name) + ' WINS · ' + fmt(w.best); h.style.color = w.color; }
     S.active = false; save();
   }
-  function quit() { clearInterval(pollT); if (hud) hud.classList.remove('on'); if (S) { S.active = false; save(); } S = null; hide(); syncGhosts(); try { g().pause(); } catch (e) {} }
+  function quit() { clearInterval(pollT); if (hud) hud.classList.remove('on'); if (S) { S.active = false; save(); } S = null; window.__cinManual = false; hide(); syncGhosts(); try { g().pause(); } catch (e) {} }
 
   /* ---------- entry points ---------- */
   window.HotSeat = { open: function () { if (S && S.active) turnCard(); else renderSetup(); }, quit: quit, state: function () { return S; } };
