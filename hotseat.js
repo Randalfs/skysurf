@@ -40,8 +40,14 @@
     '#hsRoot td.r{text-align:right;color:rgba(238,243,255,.8)} #hsRoot td.pts{text-align:right;font-weight:900;color:#ffd45e}',
     '#hsRoot tr.me td{background:rgba(94,231,255,.1)}',
     '#hsRoot .hs-big{font:900 italic clamp(28px,8vmin,44px)/1 system-ui;letter-spacing:.02em}',
-    '#hsHud{position:fixed;left:50%;top:max(60px,calc(env(safe-area-inset-top) + 52px));transform:translateX(-50%);z-index:45;display:none;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;background:rgba(10,14,28,.7);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:800 13px system-ui;letter-spacing:.06em;pointer-events:none;white-space:nowrap}',
-    '#hsHud.on{display:flex} #hsHud .t{color:#ffd45e;font-variant-numeric:tabular-nums} #hsHud .t.low{color:#ff6b6b}',
+    '#hsHud{position:fixed;left:max(14px,var(--sal,0px));top:max(14px,var(--sat,0px));z-index:45;display:none;width:min(300px,42vw);padding:8px 12px 9px;border-radius:12px;background:rgba(8,12,24,.72);border:1px solid rgba(255,255,255,.14);border-left:5px solid var(--pc,#5ee7ff);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:800 12px system-ui;letter-spacing:.05em;pointer-events:none;box-sizing:border-box}',
+    '#hsHud.on{display:block} #hsHud .r1{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap} #hsHud .nm{overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}',
+    '#hsHud .t{color:#ffd45e;font:800 16px ui-monospace,monospace;font-variant-numeric:tabular-nums} #hsHud.low .t{color:#ff6b6b}',
+    '#hsHud .bar{margin:6px 0 5px;height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden} #hsHud .bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--pc,#5ee7ff),#ffd45e);transition:width .12s linear}',
+    '#hsHud.low .bar i{background:linear-gradient(90deg,#ff6b6b,#ffb25e)} #hsHud .tg{opacity:.8;font-size:11px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#hsHud.last{border-left-color:#ff6b6b;animation:hsPulse 1s ease-in-out infinite} @keyframes hsPulse{50%{box-shadow:0 0 0 3px rgba(255,107,107,.55)}}',
+    'html.hs-last #tc .rest,html.hs-last #tc .resp{display:none!important}',
+    'html.hs-on #minimap{top:calc(max(14px,var(--sat,0px)) + 92px)!important}',
     '@media (max-height:460px){#hsRoot .hs-card{gap:8px;padding:12px 16px}#hsRoot h2{font-size:20px}#hsRoot td{padding:3px 6px}#hsRoot .hs-go,#hsRoot .hs-ghost{min-height:42px}#hsRoot .hs-players{grid-template-columns:repeat(4,minmax(0,1fr))}}'
   ].join('\n');
   document.head.appendChild(css);
@@ -122,7 +128,7 @@
     card.querySelector('[data-go]').onclick = startTurn;
   }
   function startTurn() {
-    hide(); S.lastFin = false; S.left0 = S.players[S.cur].left; window.__cinManual = true;
+    hide(); S.lastFin = false; S.lastRun = false; window.__noRestart = null; document.documentElement.classList.add('hs-on'); S.left0 = S.players[S.cur].left; window.__cinManual = true;
     var go = $('go'); if (go) go.click();
     setTimeout(function () { try { g().restartRun(); } catch (e) {} }, 60);
     syncGhosts(); clearInterval(pollT);
@@ -141,14 +147,20 @@
       var tgPrev = target(S.cur), prevBest = p.best;
       if (improved) { p.best = t; grabGhost(p, t, 0); }
       var out = slowestOf(all()) !== S.cur, dl = typeof tgPrev === 'number' ? t - tgPrev : prevBest != null ? t - prevBest : null;
-      if (window.Cinematic) Cinematic.finish({ time: fmt(t), delta: dl, label: out ? 'time logged · out of last' : improved ? 'new best · still last, go again' : 'still last · go again' });
-      if (out) { S.lastFin = true; save(); setTimeout(function () { endTurn('logged', t); }, 2800); clearInterval(pollT); return; }
+      if (window.Cinematic) Cinematic.finish({ time: fmt(t), delta: dl, label: S.lastRun && !out ? 'last run · still last' : out ? 'time logged · out of last' : improved ? 'new best · still last, go again' : 'still last · go again' });
+      if (out || S.lastRun) { S.lastFin = true; save(); setTimeout(function () { endTurn('logged', t); }, 2800); clearInterval(pollT); return; }
       setTimeout(function () { if (S && S.active && p.left > 0) try { g().restartRun(); } catch (e) {} }, 2700);
     }
     S.lastFin = !!st.finished;
     var tg = target(S.cur);
-    hud.innerHTML = '<i class="hs-dot" style="width:10px;height:10px;border-radius:50%;background:' + p.color + '"></i>' + esc(p.name) + ' · <span class="t' + (p.left < 15 ? ' low' : '') + '">' + clock(p.left) + '</span> · ' + (tg === 'FINISH' ? 'set a time' : 'beat ' + fmt(tg));
-    if (p.left <= 0) { clearInterval(pollT); endTurn('out'); }
+    hud.style.setProperty('--pc', p.color); hud.classList.toggle('low', p.left < 15); hud.classList.toggle('last', !!S.lastRun);
+    hud.innerHTML = '<div class="r1"><span class="nm">' + esc(p.name) + '</span><span class="t">' + (S.lastRun ? 'LAST RUN' : clock(p.left)) + '</span></div><div class="bar"><i style="width:' + (S.lastRun ? 0 : Math.max(0, Math.min(100, p.left / S.bank * 100))).toFixed(1) + '%"></i></div><div class="tg">' + (S.lastRun ? 'time up · finish this run' : tg === 'FINISH' ? 'set a time' : 'beat ' + fmt(tg) + ' to get out of last') + '</div>';
+    if (p.left <= 0 && !S.lastRun) {
+      if (st.running && !st.finished && !S.lastFin) {   /* time ran out mid-run: let them finish it, but no respawn/restart */
+        S.lastRun = true; S.lastT = performance.now(); document.documentElement.classList.add('hs-last'); toast('TIME UP · FINISH THIS RUN');
+        window.__noRestart = function () { toast('NO RESTARTS · TURN OVER'); window.__noRestart = null; setTimeout(function () { endTurn('out'); }, 700); };
+      } else { clearInterval(pollT); endTurn('out'); }
+    } else if (S.lastRun && (!st.running && !st.finished || performance.now() - S.lastT > 120000)) { clearInterval(pollT); endTurn('out'); }
   }
   function grabGhost(p, t, n) {   /* ghost.js encodes the run on its next frame; wait for the matching one */
     var r = window.Ghost && Ghost.lastRun && Ghost.lastRun();
@@ -164,7 +176,7 @@
   function toast(msg) { var t = $('toast'); if (!t) return; t.textContent = msg; t.style.opacity = 1; clearTimeout(t._hs); t._hs = setTimeout(function () { t.style.opacity = 0; }, 1500); }
   function endTurn(why, t) {
     if (!S || !S.active) return;
-    clearInterval(pollT); hideLb(); hud.classList.remove('on');
+    clearInterval(pollT); hideLb(); hud.classList.remove('on'); window.__noRestart = null; document.documentElement.classList.remove('hs-on', 'hs-last'); S.lastRun = false;
     try { g().pause(); } catch (e) {}
     var p = S.players[S.cur], done = over();
     if (!done) S.cur = slowest();
@@ -183,7 +195,7 @@
     var h = card.querySelector('.hs-big'); if (h && w) { h.innerHTML = '🏆 ' + esc(w.name) + ' WINS · ' + fmt(w.best); h.style.color = w.color; }
     S.active = false; save();
   }
-  function quit() { clearInterval(pollT); if (hud) hud.classList.remove('on'); if (S) { S.active = false; save(); } S = null; window.__cinManual = false; hide(); syncGhosts(); try { g().pause(); } catch (e) {} }
+  function quit() { clearInterval(pollT); if (hud) hud.classList.remove('on'); if (S) { S.active = false; save(); } S = null; window.__cinManual = false; window.__noRestart = null; document.documentElement.classList.remove('hs-on', 'hs-last'); hide(); syncGhosts(); try { g().pause(); } catch (e) {} }
 
   /* ---------- entry points ---------- */
   window.HotSeat = { open: function () { if (S && S.active) turnCard(); else renderSetup(); }, quit: quit, state: function () { return S; } };

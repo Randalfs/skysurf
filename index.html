@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>SKYSURF</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>html.booting body>*:not(#bootL){visibility:hidden!important}#bootL{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#0b1020;color:#5ee7ff;font:900 italic 28px system-ui;letter-spacing:.2em;transition:opacity .35s}html:not(.booting) #bootL{opacity:0;pointer-events:none}</style>
+<script>(function(){var h=document.documentElement,q=location.search,m=/[?&]touch=1/.test(q)?'touch':/[?&]pc=1/.test(q)?'pc':null,s=null;try{s=localStorage.getItem('skysurf_input')}catch(e){}var a=matchMedia('(pointer: coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);if((m||s||(a?'touch':'pc'))==='touch')h.classList.add('touch');h.classList.add('booting');function done(){requestAnimationFrame(function(){requestAnimationFrame(function(){h.classList.remove('booting');var b=document.getElementById('bootL');if(b)setTimeout(function(){b.remove()},400)})})}addEventListener('DOMContentLoaded',function(){setTimeout(done,250)});setTimeout(function(){h.classList.remove('booting')},8000)})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -127,8 +129,9 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <link rel="stylesheet" href="buttons.css?v=4">
 <link rel="stylesheet" href="safearea.css?v=2">
 <script src="safearea.js?v=1"></script>
-<meta name="build" content="20261221180805">
+<meta name="build" content="20261221184813">
 </head><body>
+<div id="bootL">SKYSURF</div>
 <canvas id="c"></canvas>
 <div id="hud">
   <div id="timer">0:00.000</div><div id="best"></div><div id="cross"></div><div id="toast"></div>
@@ -625,9 +628,9 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="maps/skyfall.js?v=1"></script>
 <script src="maps/fracture.js?v=1"></script>
 <script src="maps/ribbon.js?v=1"></script>
-<script src="maps/random.js?v=2"></script>
+<script src="maps/random.js?v=3"></script>
 <script src="sfx.js?v=1"></script>
-<script src="game.js?v=70"></script>
+<script src="game.js?v=71"></script>
 <script src="touch.js?v=3"></script>
 <script src="mobile_menu.js?v=2"></script>
 <script src="mobile_howto.js?v=1"></script>
@@ -636,8 +639,8 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="ghost.js?v=6"></script>
 <script src="cinematic.js?v=1"></script>
 <script src="multiplayer.js?v=2"></script>
-<script src="maps/random_preview.js?v=2"></script>
-<script src="hotseat.js?v=4"></script>
+<script src="maps/random_preview.js?v=3"></script>
+<script src="hotseat.js?v=5"></script>
 <script>(function(){let hov=null;document.addEventListener("pointerover",e=>{const el=e.target.closest&&e.target.closest("button,.card,select");if(el&&el!==hov){hov=el;window.SkySfx&&SkySfx.play("ui_hover",.25);}else if(!el)hov=null;},true);document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("button,.card,select,input[type=checkbox]"))window.SkySfx&&SkySfx.play("ui_click",.5);},true);})();</script>
 <script src="menu.js?v=5"></script>
 <script src="updater.js?v=1"></script>

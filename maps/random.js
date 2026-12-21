@@ -149,6 +149,28 @@
     for (i2 = FIN; i2 < Ds.length; i2++) Ds[i2] = 0;
     for (i2 = 0; i2 < 4; i2++) Ks[i2] = 0;
 
+    // ---- big sweeping bends + hairpins + slope waves (the short module wiggles mostly smooth out, so this gives each track its shape)
+    (function () {
+      var A0 = sa, P1 = rI(140, 260), P2 = rI(65, 115), f1 = rng() * 6.283, f2 = rng() * 6.283, cv = DP.curv;
+      var a1 = (.012 + rng() * .010) * cv, a2 = (.006 + rng() * .008) * cv, hp = [], nh = rI(1, lenKey === 'long' ? 3 : 2);
+      for (var h = 0; h < nh; h++) { var at = rI(60, Math.max(61, A0 - 40)), tot = (1.5 + rng() * 1.3) * (rng() < .5 ? -1 : 1), sg = rI(18, 26); hp.push({ at: at, pk: tot / (sg * 2.5066), sg: sg }); mods.push({ name: 'hairpin ' + (tot > 0 ? 'right' : 'left'), a: at - sg * 2, b: at + sg * 2 }); }
+      mods.sort(function (x, y) { return x.a - y.a; });
+      var Ps = rI(90, 170), fs = rng() * 6.283, sa2 = .22 + rng() * .18;
+      function bend(i) { var e = env(i, 30, A0 - 6, 30), v = a1 * Math.sin(6.283 * i / P1 + f1) + a2 * Math.sin(6.283 * i / P2 + f2); hp.forEach(function (q) { var d = (i - q.at) / q.sg; v += q.pk * Math.exp(-.5 * d * d); }); return v * e; }
+      function clearOK(Kt) {
+        var pts = [], th = 0, x = 0, y = 0, z = 0, i, j;
+        for (i = 0; i < N; i++) { pts.push([x, y, z]); var k = i < FIN - 6 ? Kt[i] || 0 : 0, tm = th + k / 2; x += Math.sin(tm) * DS; z -= Math.cos(tm) * DS; th += k; if (i < FIN) y -= Ds[i] || 0; }
+        for (i = 0; i < N; i += 2) for (j = i + 25; j < N; j += 2) { var pa = pts[i], pb = pts[j]; if (Math.abs(pa[1] - pb[1]) < 900 && Math.hypot(pa[0] - pb[0], pa[2] - pb[2]) < 1900) return false; }
+        return true;
+      }
+      for (i2 = 0; i2 < Ds.length; i2++) if (!gapIdx[i2] && i2 > 40 && i2 < A0) Ds[i2] = Math.max(Math.min(Ds[i2], 23), Ds[i2] * (1 + sa2 * Math.sin(6.283 * i2 / Ps + fs) * env(i2, 40, A0, 20)));
+      var base = Ks.slice();
+      for (var sc = 1; sc > .05; sc *= .7) {
+        var Kt = base.map(function (v, i) { return Math.max(-.05, Math.min(.05, v + bend(i) * sc)); });
+        if (clearOK(Kt)) { for (i2 = 0; i2 < Kt.length; i2++) Ks[i2] = Kt[i2]; return; }
+      }
+    })();
+
     // ---- coverage per side & checkpoints
     var cov = { '-1': [], '1': [] };
     pieces.forEach(function (p) { for (var i = p.a; i < p.b; i++) { if (p.s <= 0) cov['-1'][i] = 1; if (p.s >= 0) cov['1'][i] = 1; } });

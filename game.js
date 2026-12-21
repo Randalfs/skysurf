@@ -666,8 +666,11 @@ addEventListener('keydown', e => {
   K[e.code] = true;
   if (e.code === 'Space') e.preventDefault();
   if (!playing) return;
+  if (window.__noRestart && (e.code === 'KeyR' || e.code === 'KeyT' || (e.code === 'Space' && finished))) { if (!e.repeat) window.__noRestart(e.code); }
+  else {
   if (e.code === 'KeyR' && !finished) respawn();
   if (e.code === 'KeyT' || (e.code === 'Space' && finished && !e.repeat)) restartRun();
+  }
   if (e.code === 'KeyF') startAnim('inspect');
   if (e.code === 'KeyV') { wSkin++; buildKnife(); }
   if (e.code === 'KeyB' && HL.length) { hSkin++; buildKnife(); }

@@ -4,7 +4,7 @@
   if (!window.RandomTrack) return;
   var LS = localStorage, gen = RandomTrack.generate;
   var opt = { len: RandomTrack.len || 'medium', diff: RandomTrack.diff || 'hard', seed: RandomTrack.seed };
-  var root, cv, ctx, info, model = null, yaw = .7, pitch = .62, dragging = false, lx = 0, ly = 0, spin = true, raf = 0;
+  var root, cv, ctx, info, model = null, yaw = .7, pitch = .62, dragging = false, lx = 0, ly = 0, spin = true, raf = 0, mode = 'map';
 
   function newSeed() { return Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 46655).toString(36); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -16,7 +16,7 @@
     '#rtp .rt-card{width:min(980px,100%);height:min(640px,100%);display:grid;grid-template-columns:1fr 270px;gap:14px;padding:14px;border-radius:22px;background:linear-gradient(180deg,rgba(30,36,58,.97),rgba(12,15,28,.98));border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 70px rgba(0,0,0,.55);color:#eef3ff;font:14px/1.35 system-ui,-apple-system,sans-serif}',
     '#rtp .rt-view{position:relative;border-radius:16px;overflow:hidden;background:radial-gradient(120% 100% at 50% 0%,#24305e,#0b1022 70%);min-height:0;touch-action:none;cursor:grab}',
     '#rtp canvas{position:absolute;inset:0;width:100%;height:100%}',
-    '#rtp .rt-hint{position:absolute;left:12px;bottom:10px;font:700 10px system-ui;letter-spacing:.14em;color:rgba(238,243,255,.5);text-transform:uppercase;pointer-events:none}',
+    '#rtp .rt-hint{position:absolute;left:50%;transform:translateX(-50%);top:20px;white-space:nowrap;font:700 10px system-ui;letter-spacing:.14em;color:rgba(238,243,255,.5);text-transform:uppercase;pointer-events:none}',
     '#rtp .rt-side{display:flex;flex-direction:column;gap:10px;min-height:0}',
     '#rtp h2{margin:0;font:900 italic 24px/1 system-ui;letter-spacing:.02em}',
     '#rtp .rt-sub{font:700 10px system-ui;letter-spacing:.16em;color:rgba(238,243,255,.55);text-transform:uppercase}',
@@ -31,6 +31,7 @@
     '#rtp .rt-btns{display:flex;gap:8px}',
     '#rtp .rt-reroll{flex:1;min-height:48px;border-radius:14px;border:1px solid rgba(94,231,255,.5);background:rgba(94,231,255,.1);color:#bff6ff;font:900 15px system-ui;letter-spacing:.06em}',
     '#rtp .rt-play{flex:1.3;min-height:48px;border:0;border-radius:14px;background:linear-gradient(180deg,#ffe27a,#f5c23a);color:#1b1400;font:900 italic 18px system-ui;letter-spacing:.04em}',
+    '#rtp .rt-mode{position:absolute;top:10px;left:10px;display:flex;gap:3px;padding:3px;border-radius:11px;background:rgba(10,14,28,.65);border:1px solid rgba(255,255,255,.15)}#rtp .rt-mode button{min-height:30px;padding:0 12px;border:0;border-radius:8px;background:none;color:#cfe;font:800 11px system-ui;letter-spacing:.08em}#rtp .rt-mode button.on{background:#5ee7ff;color:#062430}',
     '#rtp .rt-x{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(10,14,28,.6);color:#fff;font-size:20px}',
     '@media (max-height:520px),(max-width:760px){#rtp .rt-card{grid-template-columns:1fr 230px;gap:10px;padding:10px}#rtp h2{font-size:18px}#rtp .rt-mods{display:none}#rtp .rt-seg button{min-height:32px}#rtp .rt-reroll,#rtp .rt-play{min-height:42px}}'
   ].join('\n');
@@ -41,7 +42,7 @@
     if (root) return;
     root = document.createElement('div'); root.id = 'rtp';
     ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'wheel'].forEach(function (t) { root.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
-    root.innerHTML = '<div class="rt-card"><div class="rt-view"><canvas></canvas><div class="rt-hint">drag to spin</div><button class="rt-x" type="button" data-close>×</button></div>' +
+    root.innerHTML = '<div class="rt-card"><div class="rt-view"><canvas></canvas><div class="rt-hint">top view · colour = height</div><div class="rt-mode"><button type="button" data-m="map" class="on">MAP</button><button type="button" data-m="3d">3D</button></div><button class="rt-x" type="button" data-close>×</button></div>' +
       '<div class="rt-side"><div><h2>RANDOM TRACK</h2><div class="rt-sub" data-seedl></div></div>' +
       '<div class="rt-sub">Length</div><div data-len></div><div class="rt-sub">Difficulty</div><div data-diff></div>' +
       '<div class="rt-stats" data-stats></div><div class="rt-mods" data-mods></div>' +
@@ -53,6 +54,7 @@
     view.addEventListener('pointermove', function (e) { if (!dragging) return; yaw += (e.clientX - lx) * .008; pitch = Math.max(.15, Math.min(1.45, pitch + (e.clientY - ly) * .006)); lx = e.clientX; ly = e.clientY; });
     view.addEventListener('pointerup', function () { dragging = false; });
     view.addEventListener('pointercancel', function () { dragging = false; });
+    root.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { mode = b.dataset.m; root.querySelectorAll('[data-m]').forEach(function (x) { x.classList.toggle('on', x === b); }); root.querySelector('.rt-hint').textContent = mode === 'map' ? 'top view · colour = height' : 'drag to spin'; }; });
     root.querySelector('[data-close]').onclick = close;
     root.querySelector('[data-roll]').onclick = function () { opt.seed = newSeed(); build(); };
     root.querySelector('[data-play]').onclick = play;
@@ -86,7 +88,7 @@
     var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
     path.forEach(function (q) { for (var a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], q.p[a]); mx[a] = Math.max(mx[a], q.p[a]); } });
     var c = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], sc = 1 / Math.max(mx[0] - mn[0], mx[2] - mn[2], (mx[1] - mn[1]) * 1.2, 1);
-    model = { quads: quads, path: path, c: c, sc: sc, cps: cps, fin: fin, start: 3 };
+    model = { gaps: gaps, mods: I.modules, quads: quads, path: path, c: c, sc: sc, cps: cps, fin: fin, start: 3 };
     /* side panel */
     var drop = Math.round((path[0].p[1] - path[fin].p[1]) / 100), len = Math.round(fin * 170 / 100);
     var estS = Math.round(fin * 170 / 2600);
@@ -102,6 +104,7 @@
     var dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (mode === 'map') { drawMap(W, H); return; }
     if (spin) yaw += .0035;
     var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), M = model;
     function raw(v) {
@@ -133,6 +136,54 @@
     }
     M.cps.forEach(function (i) { flag(i, '#5ee7ff'); });
     flag(M.start, '#8dff7a', 'START'); flag(M.fin, '#ffd45e', 'FINISH');
+  }
+
+  /* ---------- top view: thick ribbon coloured by height, numbered checkpoints, gaps, elevation profile ---------- */
+  function drawMap(W, H) {
+    var M = model, P = M.path, fin = M.fin, prof = Math.min(70, H * .2), top = 46, bot = H - prof - 18;
+    var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, i;
+    for (i = 0; i <= fin; i++) { var q = P[i].p; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    /* rotate so the track's long axis is horizontal */
+    var rot = (x1 - x0) >= (z1 - z0) ? 0 : 1;
+    function T(q) { return rot ? [q[2], -q[0]] : [q[0], q[2]]; }
+    var a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+    for (i = 0; i <= fin; i++) { var t = T(P[i].p); a0 = Math.min(a0, t[0]); a1 = Math.max(a1, t[0]); b0 = Math.min(b0, t[1]); b1 = Math.max(b1, t[1]); }
+    var f = Math.min((W - 60) / Math.max(1, a1 - a0), (bot - top) / Math.max(1, b1 - b0)), ox = W / 2 - (a0 + a1) / 2 * f, oy = (top + bot) / 2 - (b0 + b1) / 2 * f;
+    function S(q) { var t = T(q); return [ox + t[0] * f, oy + t[1] * f]; }
+    function hc(y, a) { var k = (y1 - y) / Math.max(1, y1 - y0), h = 190 - k * 170; return 'hsla(' + h + ',90%,' + (60 - k * 10) + '%,' + (a || 1) + ')'; }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    /* shadow + outline */
+    ctx.beginPath(); for (i = 0; i <= fin; i++) { var s0 = S(P[i].p); if (i) ctx.lineTo(s0[0], s0[1] + 4); else ctx.moveTo(s0[0], s0[1] + 4); }
+    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 15; ctx.stroke();
+    ctx.beginPath(); for (i = 0; i <= fin; i++) { s0 = S(P[i].p); if (i) ctx.lineTo(s0[0], s0[1]); else ctx.moveTo(s0[0], s0[1]); }
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 13; ctx.stroke();
+    /* coloured road */
+    var gapAt = {}; M.gaps.forEach(function (g) { for (var k = g.a; k < g.b; k++) gapAt[k] = 1; });
+    for (i = 0; i < fin; i++) {
+      var p0 = S(P[i].p), p1 = S(P[i + 1].p);
+      ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+      ctx.strokeStyle = gapAt[i] ? '#ff4d6d' : hc(P[i].p[1]); ctx.lineWidth = gapAt[i] ? 6 : 9; ctx.stroke();
+    }
+    /* direction chevrons */
+    ctx.fillStyle = 'rgba(10,14,28,.75)';
+    for (i = 20; i < fin - 10; i += 45) { var c0 = S(P[i].p), c1 = S(P[i + 3].p), an = Math.atan2(c1[1] - c0[1], c1[0] - c0[0]); ctx.save(); ctx.translate(c0[0], c0[1]); ctx.rotate(an); ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-3, -3.5); ctx.lineTo(-3, 3.5); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    /* hairpin / gap labels */
+    ctx.font = '800 10px system-ui'; ctx.textAlign = 'center';
+    M.mods.forEach(function (md) { if (!/hairpin|gap/.test(md.name)) return; var mid = Math.min(fin, Math.round((md.a + md.b) / 2)), sp = S(P[mid].p); ctx.fillStyle = 'rgba(10,14,28,.8)'; var lab = /gap/.test(md.name) ? 'GAP' : 'HAIRPIN', w = ctx.measureText(lab).width + 10; ctx.fillRect(sp[0] - w / 2, sp[1] - 26, w, 15); ctx.fillStyle = /gap/.test(md.name) ? '#ff8da1' : '#ffd45e'; ctx.fillText(lab, sp[0], sp[1] - 15); });
+    /* checkpoints */
+    M.cps.forEach(function (ci, n) { var cpp = S(P[ci].p); ctx.fillStyle = '#0b1022'; ctx.beginPath(); ctx.arc(cpp[0], cpp[1], 9, 0, 7); ctx.fill(); ctx.strokeStyle = '#5ee7ff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#5ee7ff'; ctx.font = '900 10px system-ui'; ctx.fillText(n + 1, cpp[0], cpp[1] + 3.5); });
+    function pin(ix, col, lab) { var pp = S(P[ix].p); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(pp[0], pp[1], 11, 0, 7); ctx.fill(); ctx.fillStyle = '#0b1022'; ctx.font = '900 9px system-ui'; ctx.fillText(lab, pp[0], pp[1] + 3); }
+    pin(M.start, '#8dff7a', 'GO'); pin(fin, '#ffd45e', 'FIN');
+    ctx.textAlign = 'left';
+    /* elevation profile */
+    var py0 = H - prof - 8, px0 = 20, pw = W - 40;
+    ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(px0, py0, pw, prof);
+    ctx.beginPath(); ctx.moveTo(px0, py0 + prof);
+    for (i = 0; i <= fin; i += 2) { var ex = px0 + i / fin * pw, ey = py0 + 6 + (y1 - P[i].p[1]) / Math.max(1, y1 - y0) * (prof - 12); ctx.lineTo(ex, ey); }
+    ctx.lineTo(px0 + pw, py0 + prof); ctx.closePath();
+    var gr = ctx.createLinearGradient(0, py0, 0, py0 + prof); gr.addColorStop(0, 'rgba(94,231,255,.55)'); gr.addColorStop(1, 'rgba(255,90,160,.15)'); ctx.fillStyle = gr; ctx.fill();
+    M.cps.forEach(function (ci) { var cx = px0 + ci / fin * pw; ctx.fillStyle = 'rgba(94,231,255,.7)'; ctx.fillRect(cx - .5, py0, 1, prof); });
+    ctx.fillStyle = 'rgba(238,243,255,.55)'; ctx.font = '700 9px system-ui'; ctx.fillText('ELEVATION', px0 + 6, py0 + 12);
   }
 
   /* ---------- open / play ---------- */
