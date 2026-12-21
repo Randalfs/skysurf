@@ -14,6 +14,7 @@
 
   var LEN = { short: 440, medium: 640, long: 880 };
   var DIFF = {
+    easy:   { ov: 7, ws: 1.08, ang: -3, gap: 3, gut: 160, hump: 10, curv: 0.85, maxGap: 1, base: 28 },
     medium: { ov: 6, ws: 1.00, ang: 0, gap: 4, gut: 220, hump: 12, curv: 1.0, maxGap: 1, base: 32 },
     hard:   { ov: 5, ws: 0.93, ang: 2, gap: 5, gut: 300, hump: 14, curv: 1.1, maxGap: 2, base: 36 },
     expert: { ov: 4, ws: 0.86, ang: 3, gap: 6, gut: 360, hump: 16, curv: 1.2, maxGap: 3, base: 40 }
