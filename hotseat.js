@@ -1,9 +1,6 @@
-/* HOT SEAT: pass-and-play on one device.
-   Each player gets a timed turn on the current map with unlimited retries; their best time in the turn counts.
-   Turns rotate for N rounds; standings show after every turn. Points per round (10/8/6/5/4/3/2/1), best time breaks ties. */
+/* HOT SEAT: pass-and-play on one device, Trackmania Turbo rules (slowest player drives, time banks). */
 (function () {
   var COLORS = ['#5ee7ff', '#ffd45e', '#ff7ad1', '#8dff7a', '#b48cff', '#ff9f5e', '#7aa8ff', '#ff6b6b'];
-  var POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
   var S = null;             /* session */
   var root, card, hud, pollT = null;
 
@@ -63,7 +60,10 @@
   function hide() { if (root) root.classList.remove('on'); }
 
   /* ---------- setup ---------- */
-  var setup = { names: ['PLAYER 1', 'PLAYER 2'], turn: 60, rounds: 3 };
+  /* Trackmania-Turbo-style hot seat: everyone has a time bank. The SLOWEST player always holds the device.
+     Your bank only drains while you drive. Your turn ends the instant you log a time that gets you out of last place;
+     then the new slowest player takes over. Game ends when only the leader has time left (or nobody does). */
+  var setup = { names: ['PLAYER 1', 'PLAYER 2'], bank: 180 };
   function seg(name, opts, val) {
     return '<div class="hs-seg" data-k="' + name + '">' + opts.map(function (o) { return '<button type="button" data-v="' + o[0] + '"' + (o[0] === val ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
   }
@@ -72,11 +72,10 @@
     var ps = setup.names.map(function (n, i) {
       return '<div class="hs-p"><i class="hs-dot" style="background:' + COLORS[i] + '"></i><input maxlength="12" data-i="' + i + '" value="' + esc(n) + '">' + (setup.names.length > 2 ? '<button class="hs-x" data-rm="' + i + '" type="button">×</button>' : '') + '</div>';
     }).join('');
-    show('<div><h2>HOT SEAT</h2><div class="hs-sub">pass the device · ' + esc(mapName()) + '</div></div>' +
+    show('<div><h2>HOT SEAT</h2><div class="hs-sub">pass the device · ' + esc(mapName()) + ' · the slowest player always plays</div></div>' +
       '<div class="hs-players">' + ps + '</div>' +
       (setup.names.length < 8 ? '<button class="hs-add" type="button" data-add>+ ADD PLAYER</button>' : '') +
-      '<div class="hs-row"><span>Turn time</span>' + seg('turn', [[30, '30s'], [60, '1 min'], [120, '2 min'], [180, '3 min']], setup.turn) + '</div>' +
-      '<div class="hs-row"><span>Rounds</span>' + seg('rounds', [[1, '1'], [3, '3'], [5, '5']], setup.rounds) + '</div>' +
+      '<div class="hs-row"><span>Time each</span>' + seg('bank', [[60, '1 min'], [180, '3 min'], [300, '5 min'], [600, '10 min']], setup.bank) + '</div>' +
       '<div class="hs-btns"><button class="hs-ghost" type="button" data-close>Back</button><button class="hs-go" type="button" data-start>START</button></div>');
     card.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', function () { setup.names[+inp.dataset.i] = inp.value.toUpperCase().slice(0, 12); }); });
     card.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { setup.names.splice(+b.dataset.rm, 1); saveNames(); renderSetup(); }; });
@@ -89,74 +88,83 @@
 
   function begin() {
     var names = setup.names.map(function (n, i) { return (n || '').trim() || ('PLAYER ' + (i + 1)); });
-    S = { active: true, map: (window.__mapInfo ? __mapInfo().id : ''), turn: setup.turn, rounds: setup.rounds, round: 1, cur: 0,
-      players: names.map(function (n, i) { return { name: n, color: COLORS[i], best: null, pts: 0, rounds: [] }; }) };
-    save(); turnCard();
+    S = { active: true, bank: setup.bank, players: names.map(function (n, i) { return { name: n, color: COLORS[i], best: null, left: setup.bank }; }) };
+    S.cur = slowest(); save(); turnCard();
   }
+
+  /* ---------- rules ---------- */
+  function key(p, i) { return p.best == null ? -1e9 + i : -p.best; }          /* smaller = slower; no time = slowest, in seat order */
+  function slowestOf(list) { var w = -1, wk = 0; list.forEach(function (i) { var k = key(S.players[i], i); if (w < 0 || k < wk) { w = i; wk = k; } }); return w; }
+  function all() { return S.players.map(function (_, i) { return i; }); }
+  function slowest() { return slowestOf(all().filter(function (i) { return S.players[i].left > 0.05; })); }
+  function leader() { var w = -1; S.players.forEach(function (p, i) { if (p.best != null && (w < 0 || p.best < S.players[w].best)) w = i; }); return w; }
+  function target(i) { /* the time you must beat to escape last place: the slowest logged time among the others */
+    var t = null, anyNull = false; S.players.forEach(function (p, j) { if (j === i) return; if (p.best == null) anyNull = true; else if (t == null || p.best > t) t = p.best; });
+    return anyNull ? 'FINISH' : t; }
+  function over() { var nx = slowest(); return nx < 0 || (nx === leader() && S.players.every(function (p) { return p.best != null; })); }
 
   /* ---------- turns ---------- */
   function standingsRows(highlight) {
     var list = S.players.map(function (p, i) { return { p: p, i: i }; });
-    list.sort(function (a, b) { return (b.p.pts - a.p.pts) || ((a.p.best == null ? 1e9 : a.p.best) - (b.p.best == null ? 1e9 : b.p.best)); });
+    list.sort(function (a, b) { return key(b.p, b.i) - key(a.p, a.i); });
     return '<table>' + list.map(function (o, k) {
-      var r = o.p.rounds[S.round - 1];
-      return '<tr' + (o.i === highlight ? ' class="me"' : '') + '><td>' + (k + 1) + '</td><td><i class="hs-dot" style="display:inline-block;background:' + o.p.color + '"></i></td><td class="n">' + esc(o.p.name) + '</td><td class="r">' + fmt(r == null ? null : r) + '</td><td class="r">best ' + fmt(o.p.best) + '</td><td class="pts">' + o.p.pts + '</td></tr>';
+      return '<tr' + (o.i === highlight ? ' class="me"' : '') + '><td>' + (k + 1) + '</td><td><i class="hs-dot" style="display:inline-block;background:' + o.p.color + '"></i></td><td class="n">' + esc(o.p.name) + '</td><td class="pts">' + fmt(o.p.best) + '</td><td class="r">⏱ ' + clock(o.p.left) + '</td></tr>';
     }).join('') + '</table>';
   }
+  function clock(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
   function turnCard() {
-    var p = S.players[S.cur];
-    show('<div><div class="hs-sub">Round ' + S.round + ' of ' + S.rounds + ' · ' + esc(mapName()) + '</div><div class="hs-big" style="color:' + p.color + '">' + esc(p.name) + '</div><div class="hs-sub">your turn · ' + S.turn + ' seconds · retry as much as you want · best time counts</div></div>' +
+    var p = S.players[S.cur], tg = target(S.cur);
+    show('<div><div class="hs-sub">' + esc(mapName()) + ' · slowest player drives</div><div class="hs-big" style="color:' + p.color + '">' + esc(p.name) + '</div><div class="hs-sub">' +
+      (tg === 'FINISH' ? 'set a time' : 'beat ' + fmt(tg) + ' to get out of last') + ' · ' + clock(p.left) + ' left in your bank</div></div>' +
       standingsRows(S.cur) +
       '<div class="hs-btns"><button class="hs-ghost" type="button" data-quit>End game</button><button class="hs-go" type="button" data-go>GO!</button></div>');
     card.querySelector('[data-quit]').onclick = quit;
     card.querySelector('[data-go]').onclick = startTurn;
   }
   function startTurn() {
-    hide();
-    var p = S.players[S.cur]; S.turnBest = null; S.turnEnd = performance.now() + S.turn * 1000; S.lastFin = false;
+    hide(); S.lastFin = false; S.t0 = performance.now(); S.left0 = S.players[S.cur].left;
     var go = $('go'); if (go) go.click();
     setTimeout(function () { try { g().restartRun(); } catch (e) {} }, 60);
     hud.classList.add('on'); clearInterval(pollT); pollT = setInterval(tick, 100);
   }
   function tick() {
     var st; try { st = g().state(); } catch (e) { return; }
-    var left = Math.max(0, (S.turnEnd - performance.now()) / 1000), p = S.players[S.cur];
+    var p = S.players[S.cur];
+    p.left = Math.max(0, S.left0 - (performance.now() - S.t0) / 1000);
     if (st.finished && !S.lastFin) {
-      var t = st.runTime; if (S.turnBest == null || t < S.turnBest) S.turnBest = t;
-      toast((S.turnBest === t ? 'NEW TURN BEST ' : 'FINISH ') + fmt(t) + (left > 2 ? ' · T to retry' : ''));
-      if (left > 2) setTimeout(function () { if (S && S.active && performance.now() < S.turnEnd) try { g().restartRun(); } catch (e) {} }, 1600);
+      setTimeout(hideLb, 50);
+      var t = st.runTime, improved = p.best == null || t < p.best;
+      if (improved) p.best = t;
+      if (slowestOf(all()) !== S.cur) { S.lastFin = true; save(); toast('TIME LOGGED ' + fmt(t)); setTimeout(function () { endTurn('logged', t); }, 1300); clearInterval(pollT); return; }
+      toast((improved ? 'BEST ' : 'FINISH ') + fmt(t) + ' · still last, go again');
+      setTimeout(function () { if (S && S.active && p.left > 0) try { g().restartRun(); } catch (e) {} }, 1400);
     }
     S.lastFin = !!st.finished;
-    hud.innerHTML = '<i class="hs-dot" style="width:10px;height:10px;border-radius:50%;background:' + p.color + '"></i>' + esc(p.name) + ' · <span class="t' + (left < 10 ? ' low' : '') + '">' + Math.ceil(left) + 's</span> · best ' + fmt(S.turnBest);
-    /* paused to the menu mid-turn: the clock keeps running (no stalling) */
-    if (left <= 0) endTurn();
+    var tg = target(S.cur);
+    hud.innerHTML = '<i class="hs-dot" style="width:10px;height:10px;border-radius:50%;background:' + p.color + '"></i>' + esc(p.name) + ' · <span class="t' + (p.left < 15 ? ' low' : '') + '">' + clock(p.left) + '</span> · ' + (tg === 'FINISH' ? 'set a time' : 'beat ' + fmt(tg));
+    if (p.left <= 0) { clearInterval(pollT); endTurn('out'); }
   }
+  function hideLb() { var l = $('lb'); if (l) l.style.display = 'none'; var f = $('fin'); if (f) f.style.display = 'none'; }
   function toast(msg) { var t = $('toast'); if (!t) return; t.textContent = msg; t.style.opacity = 1; clearTimeout(t._hs); t._hs = setTimeout(function () { t.style.opacity = 0; }, 1500); }
-  function endTurn() {
-    clearInterval(pollT); hud.classList.remove('on');
+  function endTurn(why, t) {
+    if (!S || !S.active) return;
+    clearInterval(pollT); hideLb(); hud.classList.remove('on');
     try { g().pause(); } catch (e) {}
-    var p = S.players[S.cur]; p.rounds[S.round - 1] = S.turnBest;
-    if (S.turnBest != null && (p.best == null || S.turnBest < p.best)) p.best = S.turnBest;
-    var last = S.cur === S.players.length - 1;
-    if (last) scoreRound();
-    var finished = last && S.round >= S.rounds;
-    if (!finished) { if (last) { S.round++; S.cur = 0; } else S.cur++; }
+    var p = S.players[S.cur], done = over();
+    if (!done) S.cur = slowest();
     save();
-    var nxt = finished ? null : S.players[S.cur];
-    show('<div><div class="hs-sub">' + (last ? 'Round ' + (finished ? S.round : S.round - 1) + ' complete' : 'Turn over') + '</div><div class="hs-big">' + esc(p.name) + ' · ' + (S.turnBest == null ? 'DNF' : fmt(S.turnBest)) + '</div></div>' +
+    var head = why === 'out' ? esc(p.name) + ' · OUT OF TIME' : esc(p.name) + ' · ' + fmt(t);
+    var nxt = done ? null : S.players[S.cur];
+    show('<div><div class="hs-sub">' + (why === 'out' ? 'bank empty' : 'out of last place!') + '</div><div class="hs-big">' + head + '</div></div>' +
       standingsRows(S.players.indexOf(p)) +
-      (finished ? '<div class="hs-btns"><button class="hs-ghost" type="button" data-quit>Menu</button><button class="hs-go" type="button" data-again>REMATCH</button></div>'
-        : '<div class="hs-sub">Pass the device to</div><div class="hs-btns"><button class="hs-ghost" type="button" data-quit>End game</button><button class="hs-go" type="button" data-next style="color:#1b1400">' + esc(nxt.name) + ' →</button></div>'));
-    if (finished) { card.querySelector('[data-again]').onclick = begin; card.querySelector('[data-quit]').onclick = quit; podium(); }
+      (done ? '<div class="hs-btns"><button class="hs-ghost" type="button" data-quit>Menu</button><button class="hs-go" type="button" data-again>REMATCH</button></div>'
+        : '<div class="hs-sub">Slowest player now · pass the device to</div><div class="hs-btns"><button class="hs-ghost" type="button" data-quit>End game</button><button class="hs-go" type="button" data-next style="color:#1b1400">' + esc(nxt.name) + ' →</button></div>'));
+    if (done) { card.querySelector('[data-again]').onclick = begin; card.querySelector('[data-quit]').onclick = quit; podium(); }
     else { card.querySelector('[data-next]').onclick = turnCard; card.querySelector('[data-quit]').onclick = quit; }
   }
-  function scoreRound() {
-    var r = S.round - 1, order = S.players.filter(function (p) { return p.rounds[r] != null; }).sort(function (a, b) { return a.rounds[r] - b.rounds[r]; });
-    order.forEach(function (p, k) { p.pts += POINTS[k] || 1; });
-  }
   function podium() {
-    var w = S.players.slice().sort(function (a, b) { return (b.pts - a.pts) || ((a.best == null ? 1e9 : a.best) - (b.best == null ? 1e9 : b.best)); })[0];
-    var h = card.querySelector('.hs-big'); if (h && w) { h.innerHTML = '🏆 ' + esc(w.name) + ' WINS'; h.style.color = w.color; }
+    var w = leader(); w = w < 0 ? null : S.players[w];
+    var h = card.querySelector('.hs-big'); if (h && w) { h.innerHTML = '🏆 ' + esc(w.name) + ' WINS · ' + fmt(w.best); h.style.color = w.color; }
     S.active = false; save();
   }
   function quit() { clearInterval(pollT); if (hud) hud.classList.remove('on'); if (S) { S.active = false; save(); } S = null; hide(); try { g().pause(); } catch (e) {} }
