@@ -115,7 +115,7 @@
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc2, 3));
     var spray = new THREE.Points(sg, new THREE.PointsMaterial({ size: 9, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
     spray.frustumCulled = false; spray.visible = false;
-    var lab = mkLabel(label, '#' + cc.getHexString()); lab.position.y = 58; root.add(lab);
+    var lab = null; if (label) { lab = mkLabel(label, '#' + cc.getHexString()); lab.position.y = 58; root.add(lab); }
     root.visible = false; root.frustumCulled = false;
     return { d: data, trail: trail, root: root, pivot: pivot, peng: peng, fl: fl, fr: fr, mats: mats, tp: tp, tg: tg, tn: 0, lab: lab, lx: 0, ly: 0, lz: 0, shown: false,
       spray: spray, sg: sg, sp: sp, sc: sc2, sv: sv, sl: sl, sk: 0, pt: 0, snow: new THREE.Color(0xffffff).lerp(cc, .3) };
@@ -124,7 +124,7 @@
     if (!e) return; if (e.root.parent) e.root.parent.remove(e.root); if (e.trail.parent) e.trail.parent.remove(e.trail); if (e.spray.parent) e.spray.parent.remove(e.spray);
     e.trail.material.dispose(); e.spray.material.dispose(); e.sg.dispose(); e.tg.dispose();
     for (var k in e.mats) e.mats[k].dispose();
-    e.lab.material.map.dispose(); e.lab.material.dispose();
+    if (e.lab) { e.lab.material.map.dispose(); e.lab.material.dispose(); }
   }
   function setShown(e, v) { if (e && e.shown !== v) { e.shown = v; e.root.visible = v; e.trail.visible = v; e.spray.visible = v; if (!v) { e.tn = 0; e.pt = 0; e.sl.fill(0); e.sc.fill(0); e.sg.attributes.color.needsUpdate = true; } } }
   function resetTrail(e) { e.tn = 0; e.tg.setDrawRange(0, 0); e.sl.fill(0); e.sc.fill(0); e.pt = 0; }
@@ -141,7 +141,7 @@
     e.fl.rotation.z = fa; e.fr.rotation.z = -fa;
     e.peng.rotation.z = .05 * Math.sin(time * 5); e.peng.position.y = .8 * Math.sin(time * 7);
     var gm = e.mats.glow; gm.opacity = .12 + .05 * Math.sin(time * 4);
-    var sz = Math.max(1, Math.min(5, cam.position.distanceTo(e.root.position) / 700)); e.lab.scale.set(190 * sz, 36 * sz, 1);
+    var sz = Math.max(1, Math.min(5, cam.position.distanceTo(e.root.position) / 700)); if (e.lab) e.lab.scale.set(190 * sz, 36 * sz, 1);
     var dx = x - e.lx, dy = y - e.ly, dz = z - e.lz, moved = dx * dx + dy * dy + dz * dz;
     /* snow spray: age, drift, fade; spawn behind while moving */
     var dt = e.pt ? Math.min(.1, Math.max(0, time - e.pt)) : 0; e.pt = time;
@@ -190,7 +190,14 @@
     }).catch(function () {});
   }
   function startRun() { recN = 0; recOver = false; resetTrail0(); }
-  function resetTrail0() { if (pb) resetTrail(pb); if (world) resetTrail(world); }
+  function resetTrail0() { if (pb) resetTrail(pb); if (world) resetTrail(world); extra.forEach(resetTrail); }
+  var extra = [], extraKey = '', extraOnly = false;   /* hot seat: unlabeled colored ghosts, one per player */
+  function setExtra(list) {
+    list = list || []; var k = list.map(function (o) { return o.color + ':' + (o.data ? o.data.length + o.data.slice(-12) : ''); }).join('|') + (list.length ? '' : '-');
+    extraOnly = list.length > 0 || extraOnly; if (k === extraKey) return; extraKey = k;
+    extra.forEach(disposeGhost); extra = [];
+    list.forEach(function (o) { var d = o.data && decode(o.data); if (d) extra.push(mkGhost(d, o.color, null)); });
+  }
   function finishRun(rt) {
     var ms = Math.round(rt * 1000);
     if (recOver || recN < 2) { last = null; return; }
@@ -222,8 +229,9 @@
 
     var sc = ctx.scene; if (!sc) return; scene = sc;
     var show = enabled && run && !fin, time = now * 0.001, cam = ctx.camera;
-    var arr = [pb, world], i, e;
-    for (i = 0; i < 2; i++) {
+    var arr = extraOnly ? extra : [pb, world], i, e;
+    if (extraOnly) { setShown(pb, false); setShown(world, false); }
+    for (i = 0; i < arr.length; i++) {
       e = arr[i]; if (!e) continue;
       if (e.root.parent !== sc) { sc.add(e.root); sc.add(e.trail); sc.add(e.spray); }
       if (show) place(e, rt, cam, time); else setShown(e, false);
@@ -242,6 +250,8 @@
     enabled: function () { return enabled; },
     clearLocal: function (id) { try { LS.removeItem('skysurf_ghost_' + id); } catch (e) {} if (id === mapId) { disposeGhost(pb); pb = null; } },
     lastRun: function () { return last; },
+    setExtra: setExtra,
+    clearExtra: function () { extraOnly = false; extraKey = ''; extra.forEach(disposeGhost); extra = []; },
     _codec: codec
   };
   window.Ghost = api;

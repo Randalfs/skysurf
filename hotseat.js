@@ -125,7 +125,7 @@
     hide(); S.lastFin = false; S.t0 = performance.now(); S.left0 = S.players[S.cur].left;
     var go = $('go'); if (go) go.click();
     setTimeout(function () { try { g().restartRun(); } catch (e) {} }, 60);
-    hud.classList.add('on'); clearInterval(pollT); pollT = setInterval(tick, 100);
+    syncGhosts(); hud.classList.add('on'); clearInterval(pollT); pollT = setInterval(tick, 100);
   }
   function tick() {
     var st; try { st = g().state(); } catch (e) { return; }
@@ -134,7 +134,7 @@
     if (st.finished && !S.lastFin) {
       setTimeout(hideLb, 50);
       var t = st.runTime, improved = p.best == null || t < p.best;
-      if (improved) p.best = t;
+      if (improved) { p.best = t; grabGhost(p, t, 0); }
       if (slowestOf(all()) !== S.cur) { S.lastFin = true; save(); toast('TIME LOGGED ' + fmt(t)); setTimeout(function () { endTurn('logged', t); }, 1300); clearInterval(pollT); return; }
       toast((improved ? 'BEST ' : 'FINISH ') + fmt(t) + ' · still last, go again');
       setTimeout(function () { if (S && S.active && p.left > 0) try { g().restartRun(); } catch (e) {} }, 1400);
@@ -143,6 +143,16 @@
     var tg = target(S.cur);
     hud.innerHTML = '<i class="hs-dot" style="width:10px;height:10px;border-radius:50%;background:' + p.color + '"></i>' + esc(p.name) + ' · <span class="t' + (p.left < 15 ? ' low' : '') + '">' + clock(p.left) + '</span> · ' + (tg === 'FINISH' ? 'set a time' : 'beat ' + fmt(tg));
     if (p.left <= 0) { clearInterval(pollT); endTurn('out'); }
+  }
+  function grabGhost(p, t, n) {   /* ghost.js encodes the run on its next frame; wait for the matching one */
+    var r = window.Ghost && Ghost.lastRun && Ghost.lastRun();
+    if (r && Math.abs(r.ms - t * 1000) < 3) { p.ghost = r.data; save(); syncGhosts(); return; }
+    if (n < 20) setTimeout(function () { grabGhost(p, t, n + 1); }, 60);
+  }
+  function syncGhosts() {
+    if (!window.Ghost || !Ghost.setExtra) return;
+    if (!S || !S.active) { Ghost.clearExtra(); return; }
+    Ghost.setExtra(S.players.filter(function (p) { return p.ghost && p.best != null; }).map(function (p) { return { data: p.ghost, color: p.color }; }));
   }
   function hideLb() { var l = $('lb'); if (l) l.style.display = 'none'; var f = $('fin'); if (f) f.style.display = 'none'; }
   function toast(msg) { var t = $('toast'); if (!t) return; t.textContent = msg; t.style.opacity = 1; clearTimeout(t._hs); t._hs = setTimeout(function () { t.style.opacity = 0; }, 1500); }
@@ -167,7 +177,7 @@
     var h = card.querySelector('.hs-big'); if (h && w) { h.innerHTML = '🏆 ' + esc(w.name) + ' WINS · ' + fmt(w.best); h.style.color = w.color; }
     S.active = false; save();
   }
-  function quit() { clearInterval(pollT); if (hud) hud.classList.remove('on'); if (S) { S.active = false; save(); } S = null; hide(); try { g().pause(); } catch (e) {} }
+  function quit() { clearInterval(pollT); if (hud) hud.classList.remove('on'); if (S) { S.active = false; save(); } S = null; hide(); syncGhosts(); try { g().pause(); } catch (e) {} }
 
   /* ---------- entry points ---------- */
   window.HotSeat = { open: function () { if (S && S.active) turnCard(); else renderSetup(); }, quit: quit, state: function () { return S; } };
