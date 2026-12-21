@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>SKYSURF</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>html.booting body>*:not(#bootL){visibility:hidden!important}#bootL{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#0b1020;color:#5ee7ff;font:900 italic 28px system-ui;letter-spacing:.2em;transition:opacity .35s}html:not(.booting) #bootL{opacity:0;pointer-events:none}</style>
+<style>html.booting body>*:not(#bootL){visibility:hidden!important}#bootL{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#0b1020;color:#5ee7ff;font:900 italic 28px system-ui;letter-spacing:.2em;transition:opacity .35s}html:not(.booting) #bootL{opacity:0;pointer-events:none}
+#timer,#best,#speed,#state,#wname,#help,#toast{text-shadow:0 0 2px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.75),0 0 14px rgba(0,0,0,.45)!important}
+</style>
 <script>(function(){var h=document.documentElement,q=location.search,m=/[?&]touch=1/.test(q)?'touch':/[?&]pc=1/.test(q)?'pc':null,s=null;try{s=localStorage.getItem('skysurf_input')}catch(e){}var a=matchMedia('(pointer: coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);if((m||s||(a?'touch':'pc'))==='touch')h.classList.add('touch');h.classList.add('booting');function done(){requestAnimationFrame(function(){requestAnimationFrame(function(){h.classList.remove('booting');var b=document.getElementById('bootL');if(b)setTimeout(function(){b.remove()},400)})})}addEventListener('DOMContentLoaded',function(){setTimeout(done,250)});setTimeout(function(){h.classList.remove('booting')},8000)})();</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -130,7 +132,7 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <link rel="stylesheet" href="buttons.css?v=4">
 <link rel="stylesheet" href="safearea.css?v=2">
 <script src="safearea.js?v=1"></script>
-<meta name="build" content="20261221230804">
+<meta name="build" content="20261222002839">
 </head><body>
 <div id="bootL">SKYSURF</div>
 <canvas id="c"></canvas>
@@ -531,12 +533,12 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="theme_metro_l4.js?v=1"></script>
 <script src="theme_metro_l5.js?v=1"></script>
 <script src="theme_metro_arena.js?v=1"></script>
-<script src="theme_skyhold.js?v=4"></script>
+<script src="theme_skyhold.js?v=6"></script>
 <script src="theme_skyhold_l1.js?v=1"></script>
 <script src="theme_skyhold_l2.js?v=2"></script>
 <script src="theme_skyhold_l3.js?v=2"></script>
 <script src="theme_skyhold_l4.js?v=1"></script>
-<script src="theme_skyhold_l5.js?v=1"></script>
+<script src="theme_skyhold_l5.js?v=3"></script>
 <script src="theme_skyhold_arena.js?v=1"></script>
 <script src="theme_woodland.js?v=2"></script>
 <script src="theme_woodland_l1.js?v=2"></script>
@@ -566,7 +568,7 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="theme_starrynight_l5.js?v=1"></script>
 <script src="theme_starrynight_l6.js?v=2"></script>
 <script src="theme_starrynight_arena.js?v=1"></script>
-<script src="theme_chess.js?v=2"></script>
+<script src="theme_chess.js?v=4"></script>
 <script src="theme_chess_l1.js?v=1"></script>
 <script src="theme_chess_l2.js?v=2"></script>
 <script src="theme_chess_l3.js?v=2"></script>
@@ -574,19 +576,19 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="theme_chess_l5.js?v=1"></script>
 <script src="theme_chess_l6.js?v=1"></script>
 <script src="theme_chess_l7.js?v=1"></script>
-<script src="theme_chess_l8.js?v=1"></script>
+<script src="theme_chess_l8.js?v=3"></script>
 <script src="theme_chess_l9.js?v=1"></script>
 <script src="theme_chess_l10.js?v=1"></script>
 <script src="theme_chess_l11.js?v=2"></script>
 <script src="theme_chess_l12.js?v=1"></script>
 <script src="theme_chess_l13.js?v=1"></script>
 <script src="theme_chess_arena.js?v=1"></script>
-<script src="theme_winterpipe.js?v=3"></script>
+<script src="theme_winterpipe.js?v=5"></script>
 <script src="theme_winterpipe_l1.js?v=1"></script>
 <script src="theme_winterpipe_l2.js?v=1"></script>
 <script src="theme_winterpipe_l3.js?v=2"></script>
 <script src="theme_winterpipe_l4.js?v=1"></script>
-<script src="theme_winterpipe_l5.js?v=2"></script>
+<script src="theme_winterpipe_l5.js?v=4"></script>
 <script src="theme_winterpipe_arena.js?v=1"></script>
 <script src="theme_glowcave.js?v=2"></script>
 <script src="theme_glowcave_l1.js?v=2"></script>
@@ -642,7 +644,7 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="multiplayer.js?v=3"></script>
 <script src="maps/random_preview.js?v=3"></script>
 <script src="hotseat.js?v=6"></script>
-<script src="results.js?v=1"></script>
+<script src="results.js?v=2"></script>
 <script>(function(){let hov=null;document.addEventListener("pointerover",e=>{const el=e.target.closest&&e.target.closest("button,.card,select");if(el&&el!==hov){hov=el;window.SkySfx&&SkySfx.play("ui_hover",.25);}else if(!el)hov=null;},true);document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("button,.card,select,input[type=checkbox]"))window.SkySfx&&SkySfx.play("ui_click",.5);},true);})();</script>
 <script src="menu.js?v=5"></script>
 <script src="updater.js?v=1"></script>

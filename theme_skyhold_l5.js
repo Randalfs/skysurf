@@ -146,8 +146,8 @@
     call(ctx, 'setSky', [0.34, 0.6, 0.99], [0.86, 0.93, 1.0], [1.0, 0.9, 0.72], 1.4);
     call(ctx, 'setEnv', 1.3);
     call(ctx, 'setLights', { hemi: 1.25, sun: 1.75, sunColor: 0xffe2b5, hemiSky: 0xcfeaff, hemiGround: 0x9ccf6a });
-    call(ctx, 'setTone', 1.12, 'aces');
-    call(ctx, 'setPost', { saturation: 1.22, contrast: 1.09, bloom: 0.5, bloomThreshold: 0.82, vignette: 0.18 });
+    call(ctx, 'setTone', 0.88, 'aces');
+    call(ctx, 'setPost', { saturation: 1.22, contrast: 1.14, bloom: 0.4, bloomThreshold: 0.86, vignette: 0.32 });
     if (ctx.fog) { ctx.fog.near = 2600; ctx.fog.far = 30000; }
 
     /* ---------- ramp: procedural cobble colour, normal and roughness */

@@ -98,7 +98,7 @@
     if (st.finished && !prevFin && !hsActive()) {
       splits.push(st.runTime);
       var t = st.runTime;
-      setTimeout(function () { var f = $('fin'); if (f) f.style.display = 'none'; showRun(t); }, 900);
+      var wait = function () { var l = $('lb'); if (l && l.style.display !== 'none' && getComputedStyle(l).display !== 'none') return setTimeout(wait, 250); var f = $('fin'); if (f) f.style.display = 'none'; showRun(t); }; setTimeout(wait, 900);
     }
     prevFin = !!st.finished; prevRun = !!st.running;
   }

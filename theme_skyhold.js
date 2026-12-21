@@ -68,12 +68,12 @@
     call(ctx, 'setSky', [0.30, 0.56, 0.95], [0.80, 0.88, 1.0], [1.0, 0.84, 0.60], 1.3);
     call(ctx, 'setEnv', 1.2);
     call(ctx, 'setLights', { hemi: 1.1, sun: 1.6, sunColor: 0xffd7a0, hemiSky: 0xbfe6ff, hemiGround: 0x7fae4a });
-    call(ctx, 'setTone', 1.05, 'aces');
+    call(ctx, 'setTone', 0.86, 'aces');
     call(ctx, 'recolorRamps', [0xf6e7b8, 0xb9dd7a, 0xe8c48a, 0x9fd06b], 0.95, 1.2);
     call(ctx, 'rimColor', 0xffe3a0);
     call(ctx, 'streakColor', 0xfff1c4);
     call(ctx, 'setHud', { font: 'Georgia,"Palatino Linotype",serif', accent: '#ffd45c', accent2: '#7ccfff', text: '#fff8e6' });
-    call(ctx, 'setPost', { bloom: 0.45, bloomThreshold: 0.82, saturation: 1.18, contrast: 1.06, exposure: 1.05, tint: [1.04, 1.0, 0.92], lift: [0.02, 0.015, 0.0], vignette: 0.22, grain: 0, aberration: 0, distortion: 0, speedBlur: 0.25, rays: 0.5 });
+    call(ctx, 'setPost', { bloom: 0.45, bloomThreshold: 0.82, saturation: 1.18, contrast: 1.14, exposure: 0.86, tint: [1.04, 1.0, 0.92], lift: [0.02, 0.015, 0.0], vignette: 0.32, grain: 0, aberration: 0, distortion: 0, speedBlur: 0.25, rays: 0.5 });
     call(ctx, 'setGodRays', 0.5, [1.0, 0.86, 0.6]);
     call(ctx, 'setPixelation', 1);
     setProp(ctx.fog, 'near', 2000); setProp(ctx.fog, 'far', 28000);

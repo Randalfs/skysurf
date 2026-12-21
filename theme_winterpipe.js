@@ -174,8 +174,8 @@
     call(ctx, 'setSky', [0.24, 0.52, 0.94], [0.70, 0.85, 1.0], [0.93, 0.97, 1.0], 1.15);
     call(ctx, 'setEnv', 1.3);
     call(ctx, 'setLights', { hemi: 1.25, sun: 2.1, sunColor: 0xfff3e0, hemiSky: 0xd6ecff, hemiGround: 0xeef3fa });
-    call(ctx, 'setTone', 1.08, 'aces');
-    call(ctx, 'setPost', { bloom: 0.26, bloomThreshold: 0.9, saturation: 1.08, contrast: 1.04, exposure: 1.08, tint: [0.98, 1.0, 1.03], lift: [0, 0, 0.01], vignette: 0.1, grain: 0, aberration: 0, scanlines: 0, speedBlur: 0.25, rays: 0.3 });
+    call(ctx, 'setTone', 0.84, 'aces');
+    call(ctx, 'setPost', { bloom: 0.26, bloomThreshold: 0.9, saturation: 1.08, contrast: 1.14, exposure: 0.84, tint: [0.98, 1.0, 1.03], lift: [0, 0, 0.01], vignette: 0.28, grain: 0, aberration: 0, scanlines: 0, speedBlur: 0.25, rays: 0.3 });
     call(ctx, 'setGodRays', 0.3, [1.0, 0.96, 0.86]);
     call(ctx, 'recolorRamps', [0xf4f8ff, 0xe6f0fb, 0xdbe9f7], 0.95, 1.05);
     call(ctx, 'rimColor', 0xbfe6ff);
