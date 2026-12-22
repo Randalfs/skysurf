@@ -32,18 +32,19 @@ const post = (() => {
   quad.frustumCulled = false; psc.add(quad);
   const vs = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
   const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
-  const mBright = mk('varying vec2 vUv;uniform sampler2D t;uniform float thr;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(max(c.r,c.g),c.b);gl_FragColor=vec4(c*max(l-thr,0.)/max(l,1e-4),1.);}', { t: { value: null }, thr: { value: .75 } });
+  const mBright = mk('varying vec2 vUv;uniform sampler2D t;uniform float thr;vec3 sn(vec3 c){if(!(c.r<1e4&&c.g<1e4&&c.b<1e4))return vec3(16.);return clamp(c,0.,16.);}void main(){vec3 c=sn(texture2D(t,vUv).rgb);float l=max(max(c.r,c.g),c.b);gl_FragColor=vec4(c*max(l-thr,0.)/max(l,1e-4),1.);}', { t: { value: null }, thr: { value: .75 } });
   const mDown = mk('varying vec2 vUv;uniform sampler2D t;uniform vec2 px;void main(){vec3 c=texture2D(t,vUv+px*vec2(-1.,-1.)).rgb+texture2D(t,vUv+px*vec2(1.,-1.)).rgb+texture2D(t,vUv+px*vec2(-1.,1.)).rgb+texture2D(t,vUv+px*vec2(1.,1.)).rgb;gl_FragColor=vec4(c*.25,1.);}', { t: { value: null }, px: { value: new THREE.Vector2() } });
   const mBlur = mk('varying vec2 vUv;uniform sampler2D t;uniform vec2 dir;void main(){vec3 c=texture2D(t,vUv).rgb*.2270270270;c+=(texture2D(t,vUv+dir*1.3846153846).rgb+texture2D(t,vUv-dir*1.3846153846).rgb)*.3162162162;c+=(texture2D(t,vUv+dir*3.2307692308).rgb+texture2D(t,vUv-dir*3.2307692308).rgb)*.0702702703;gl_FragColor=vec4(c,1.);}', { t: { value: null }, dir: { value: new THREE.Vector2() } });
   const mComp = mk(`varying vec2 vUv;uniform sampler2D tS,tB0,tB1,tB2,tB3;uniform vec2 res;uniform float bloom,sat,con,exposure,vig,grain,aber,scan,time,speed,tm;uniform vec3 tint,lift;uniform vec4 dst[4];uniform float dstN,aspect;uniform vec4 flashC;uniform vec2 sunUv;uniform float rays;uniform vec3 rayCol;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+vec3 sn(vec3 c){if(!(c.r<1e4&&c.g<1e4&&c.b<1e4))return vec3(16.);return clamp(c,0.,16.);}
 vec3 aces(vec3 x){const float a=2.51,b=.03,c=2.43,d=.59,e=.14;return clamp((x*(a*x+b))/(x*(c*x+d)+e),0.,1.);}
 void main(){vec2 uv=vUv;
 for(int k=0;k<4;k++){if(float(k)>=dstN)break;vec2 dd=(uv-dst[k].xy)*vec2(aspect,1.);float R=dst[k].z,len=length(dd);if(len<R){float q=len/R;float f=(1.-q);float pull=dst[k].w*f*f;float rip=sin(q*14.-time*6.)*dst[k].w*.02*f;uv-=(dd/max(len,1e-4))*vec2(1./aspect,1.)*(pull*R*.9+rip);}}
 vec2 d=uv-.5;float r2=dot(d,d);vec2 off=d*(aber*r2*4.);vec2 sb=d*speed*.07;vec3 col=vec3(0.);
 if(speed<.02&&aber<.0004){col=texture2D(tS,uv).rgb;}else{for(int i=0;i<4;i++){float t=float(i)/3.;vec2 u=uv-sb*t;col.r+=texture2D(tS,u+off).r;col.g+=texture2D(tS,u).g;col.b+=texture2D(tS,u-off).b;}col/=4.;}
 vec3 b=texture2D(tB0,uv).rgb*.5+texture2D(tB1,uv).rgb*.8+texture2D(tB2,uv).rgb+texture2D(tB3,uv).rgb*1.2;
-col+=b*bloom*.3;
+col=sn(col);b=sn(b);col+=b*bloom*.3;
 float fall=clamp(1.-length(sunUv-uv)*.7,0.,1.);if(rays>0.&&fall>0.){vec2 dl=(sunUv-uv)/14.;vec2 su=uv;float il=1.,acc=0.;for(int i=0;i<14;i++){su+=dl;acc+=dot(texture2D(tB0,su).rgb,vec3(.33))*il;il*=.9;}acc*=1.7;col+=rayCol*acc*rays*.045*fall;}
 col*=exposure;
 if(tm>1.5)col=col/(1.+col);else if(tm>.5)col=aces(col);else col=clamp(col,0.,1.);
