@@ -27,6 +27,7 @@
   function hide() { if (root) root.classList.remove('on'); document.documentElement.classList.remove('rs-on'); }
   function closeLb() { try { if (window.Leaderboard && Leaderboard.close) Leaderboard.close(); } catch (e) {} var l = $('lb'); if (l) l.style.display = 'none'; var f = $('fin'); if (f) f.style.display = 'none'; }
   function act(a) {
+    if (a === 'rematch') { try { window.__lock && window.__lock(); } catch (e) {} }
     var hs = root && root.dataset.kind === 'hs';
     hide(); closeLb();
     if (a === 'rematch') {

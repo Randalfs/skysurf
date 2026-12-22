@@ -700,6 +700,8 @@ applyVol();
 { const mb = document.getElementById('muteBtn'); if (mb) { mb.addEventListener('click', e => { e.stopPropagation(); setMuted(!muted); mb.blur(); }); mb.addEventListener('pointerdown', e => e.stopPropagation()); } setMuted(muted); addEventListener('keydown', e => { if ((e.code === 'KeyN' || e.code === 'End') && !e.repeat) { setMuted(!muted); if (typeof toast === 'function') toast(muted ? 'SOUND OFF' : 'SOUND ON'); } }); }
 { const b = $('opt_bob'); if (b) { b.checked = bobOn; b.addEventListener('change', e => { bobOn = b.checked; localStorage.setItem('skysurf_bob', bobOn ? '1' : '0'); }); b.addEventListener('click', e => e.stopPropagation()); } }
 window.__mapInfo = () => ({ id: MAP.id, name: MAP.name });
+window.__lock = () => { if (matchMedia('(pointer: coarse)').matches || document.pointerLockElement === canvas) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} } };
+canvas.addEventListener('click', () => { if (playing && !freeMode) window.__lock(); });
 $('go').addEventListener('click', () => {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} }

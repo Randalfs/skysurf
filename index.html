@@ -3,6 +3,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>html.booting body>*:not(#bootL){visibility:hidden!important}#bootL{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:#0b1020;color:#5ee7ff;font:900 italic 28px system-ui;letter-spacing:.2em;transition:opacity .35s}html:not(.booting) #bootL{opacity:0;pointer-events:none}
 #timer,#best,#speed,#state,#wname,#help,#toast{text-shadow:0 0 2px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.75),0 0 14px rgba(0,0,0,.45)!important}
+
+html:not(.touch) #fsBtn{width:auto!important;padding:0 14px 0 10px!important;border-radius:21px!important;display:flex!important;align-items:center;gap:6px}
+html:not(.touch) #fsBtn::after{content:'FULLSCREEN (O)';font:800 11px/1 system-ui,sans-serif;letter-spacing:.08em}
+html:not(.touch) #fsBtn{right:62px!important}
 </style>
 <script>(function(){var h=document.documentElement,q=location.search,m=/[?&]touch=1/.test(q)?'touch':/[?&]pc=1/.test(q)?'pc':null,s=null;try{s=localStorage.getItem('skysurf_input')}catch(e){}var a=matchMedia('(pointer: coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);if((m||s||(a?'touch':'pc'))==='touch')h.classList.add('touch');h.classList.add('booting');function done(){requestAnimationFrame(function(){requestAnimationFrame(function(){h.classList.remove('booting');var b=document.getElementById('bootL');if(b)setTimeout(function(){b.remove()},400)})})}addEventListener('DOMContentLoaded',function(){setTimeout(done,250)});setTimeout(function(){h.classList.remove('booting')},8000)})();</script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -132,7 +136,7 @@ body:has(#overlay:not([style*="none"])) #hud{opacity:0}
 <link rel="stylesheet" href="buttons.css?v=4">
 <link rel="stylesheet" href="safearea.css?v=2">
 <script src="safearea.js?v=1"></script>
-<meta name="build" content="20261222093014">
+<meta name="build" content="20261222121916">
 </head><body>
 <div id="bootL">SKYSURF</div>
 <canvas id="c"></canvas>
@@ -210,7 +214,9 @@ function on(){return d.fullscreenElement||d.webkitFullscreenElement;}
 function upd(){b.textContent=on()?'🗗':'⛶';b.title=on()?'Exit fullscreen':'Fullscreen';}
 b.addEventListener('pointerdown',function(e){e.stopPropagation();});
 b.addEventListener('mousedown',function(e){e.stopPropagation();});
-b.addEventListener('click',function(e){e.stopPropagation();try{var p=on()?ex.call(d):req.call(el);if(p&&p.catch)p.catch(function(){});}catch(_){}b.blur();});
+var URL='https://randalfs.github.io/skysurf/';function fb(){if(location.href.indexOf(URL)===0)return;if(typeof toast==='function')toast('FULLSCREEN BLOCKED HERE · OPENING FULL GAME IN A NEW TAB');window.open(URL,'_blank','noopener');}
+b.addEventListener('click',function(e){e.stopPropagation();if(!on()&&d.fullscreenEnabled===false){fb();b.blur();return;}try{var p=on()?ex.call(d):req.call(el);if(p&&p.catch)p.catch(fb);}catch(_){fb();}b.blur();});
+addEventListener('keydown',function(e){if(e.code==='KeyO'&&!e.repeat&&!/INPUT|TEXTAREA/.test((e.target||{}).tagName||''))b.click();});
 d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenchange',upd);upd();})();</script>
 <script src="three.min.js"></script>
 <script src="nature.js?v=3"></script>
@@ -633,18 +639,18 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="maps/ribbon.js?v=1"></script>
 <script src="maps/random.js?v=3"></script>
 <script src="sfx.js?v=1"></script>
-<script src="game.js?v=72"></script>
+<script src="game.js?v=73"></script>
 <script src="touch.js?v=3"></script>
 <script src="mobile_menu.js?v=3"></script>
 <script src="mobile_howto.js?v=1"></script>
 <script src="mobile_leaderboard.js?v=1"></script>
-<script src="mobile_results.js?v=2"></script>
+<script src="mobile_results.js?v=3"></script>
 <script src="ghost.js?v=6"></script>
 <script src="cinematic.js?v=1"></script>
 <script src="multiplayer.js?v=3"></script>
 <script src="maps/random_preview.js?v=3"></script>
 <script src="hotseat.js?v=6"></script>
-<script src="results.js?v=2"></script>
+<script src="results.js?v=3"></script>
 <script>(function(){let hov=null;document.addEventListener("pointerover",e=>{const el=e.target.closest&&e.target.closest("button,.card,select");if(el&&el!==hov){hov=el;window.SkySfx&&SkySfx.play("ui_hover",.25);}else if(!el)hov=null;},true);document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("button,.card,select,input[type=checkbox]"))window.SkySfx&&SkySfx.play("ui_click",.5);},true);})();</script>
 <script src="menu.js?v=5"></script>
 <script src="updater.js?v=1"></script>
