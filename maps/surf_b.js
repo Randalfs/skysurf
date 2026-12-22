@@ -94,6 +94,7 @@
     pal: [0xd98c4a, 0xc2553a, 0xe8c27a, 0x8a4b6b, 0xf26b38],
     sky: { top: [0.10, 0.08, 0.26], mid: [1.0, 0.52, 0.26], bot: [0.34, 0.12, 0.18] },
     makePath: makePath, build: build,
-    start: { i: 6, s: 1 }, rings: [], sideAt: sideAt
+    start: { i: 6, s: 1 }, rings: [],
+    boosts: [{ i0: 54, i1: 61, half: 1400, add: [2800, 0], max: 1700 }, { i0: 194, i1: 201, half: 1400, add: [3000, 0], max: 1900 }, { i0: 552, i1: 560, half: 1400, add: [2800, 0], max: 1800 }], sideAt: sideAt
   });
 })();

@@ -82,6 +82,8 @@
     pal: [0x00f0ff, 0xff2bd6, 0xb6ff00, 0xff8a00, 0x7a5cff, 0xff2b4a],
     sky: { top: [0.01, 0, 0.06], mid: [0.18, 0.02, 0.30], bot: [0, 0, 0.02] },
     makePath: makePath, build: build,
-    start: { i: 3, s: -1 }, rings: [], sideAt: sideAt
+    start: { i: 3, s: -1 }, rings: [],
+    boosts: [{ i0: 384, i1: 392, half: 1300, add: [2600, 0], max: 1800 }],
+    tele: [{ i: 549, to: { i: 562, s: 1 }, name: 'STAGE 6 · FALL LINE' }], sideAt: sideAt
   });
 })();

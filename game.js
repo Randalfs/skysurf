@@ -462,16 +462,44 @@ const K = {};
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.opacity = 0, 1400); }
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); };
 
-function spawnAt(i, s) { // on the ramp surface, already moving down-course (like a surf map's start)
-  const q = path[i], t = .3;
-  const lat = s * (G + W * Math.cos(ANG) * t), h = W * Math.sin(ANG) * t;
-  pos.set(q.p[0] + q.r[0] * lat, q.p[1] + h + R + 8, q.p[2] + q.r[2] * lat);
-  vel.set(q.f[0] * 500, 0, q.f[2] * 500);
+function spawnAt(i, s, o, v) { // on the ramp surface, already moving down-course (like a surf map's start); o = custom ramp shape (surf prisms)
+  const q = path[i], t = o && o.t != null ? o.t : .3, sp = v || (o && o.v) || 500;
+  if (o) { const p = rampPt(i, s, t, o); pos.set(p[0], p[1] + R + 8, p[2]); }
+  else { const lat = s * (G + W * Math.cos(ANG) * t), h = W * Math.sin(ANG) * t; pos.set(q.p[0] + q.r[0] * lat, q.p[1] + h + R + 8, q.p[2] + q.r[2] * lat); }
+  vel.set(q.f[0] * sp, 0, q.f[2] * sp);
   yaw = -q.th; pitch = 0; curIdx = i; grounded = false; sync = 0; ppos.copy(pos);
 }
-const spawnStart = () => spawnAt(MAP.start ? MAP.start.i : 3, MAP.start ? MAP.start.s : -1);
+const spawnStart = () => spawnAt(MAP.start ? MAP.start.i : 3, MAP.start ? MAP.start.s : -1, MAP.start && MAP.start.o);
 function restartRun() { cpIdx = -1; running = true; finished = false; runTime = 0; spawnStart(); $('fin').style.display = 'none'; }
-function respawn() { if (cpIdx >= 0) spawnAt(checkpoints[cpIdx].i, checkpoints[cpIdx].s); else spawnStart(); }
+function respawn() { if (cpIdx >= 0) spawnAt(checkpoints[cpIdx].i, checkpoints[cpIdx].s, checkpoints[cpIdx].o); else spawnStart(); }
+/* surf boosters (trigger_push) and stage teleports: MAP.boosts = [{i0, i1, lat, half, add: [fwd, up], max}], MAP.tele = [{i, to: {i, s, o, v}, name}] */
+const BOOSTS = MAP.boosts || [], TELES = MAP.tele || [];
+{
+  const gateMesh = (i, lat, half, hgt, col) => {
+    const q = path[Math.min(i, N)], a = [q.p[0] + q.r[0] * (lat - half), q.p[1] - 150, q.p[2] + q.r[2] * (lat - half)], b = [q.p[0] + q.r[0] * (lat + half), q.p[1] - 150, q.p[2] + q.r[2] * (lat + half)];
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, b[0], b[1] + hgt, b[2], ...a, b[0], b[1] + hgt, b[2], a[0], a[1] + hgt, a[2]], 3));
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    m.userData.noClear = true; m.userData.tcl = true; scene.add(m); return m;
+  };
+  BOOSTS.forEach(b => { for (let j = b.i0; j <= b.i1; j += Math.max(1, (b.i1 - b.i0) / 3 | 0)) gateMesh(j, b.lat || 0, b.half || 1100, 1500, 0xff8a1e); });
+  TELES.forEach(t => { const m = gateMesh(t.i, t.lat || 0, t.half || 1600, 2400, 0xb45cff); m.material.opacity = .45; });
+}
+function surfTriggers(dt) {
+  const q = path[curIdx], lat = (pos.x - q.p[0]) * q.r[0] + (pos.z - q.p[2]) * q.r[2];
+  for (const b of BOOSTS) {
+    if (curIdx < b.i0 || curIdx >= b.i1 || Math.abs(lat - (b.lat || 0)) > (b.half || 1100)) continue;
+    const add = b.add || [2600, 0], hv = Math.hypot(vel.x, vel.z), mx = b.max || 1800;
+    if (hv < mx) { vel.x += q.f[0] * add[0] * dt; vel.z += q.f[2] * add[0] * dt; }
+    vel.y += add[1] * dt;
+    if (!b._t || performance.now() - b._t > 1500) { b._t = performance.now(); toast('BOOST!'); beep(990); }
+  }
+  for (const t of TELES) {
+    if (curIdx < t.i || curIdx > t.i + 3) continue;
+    const to = t.to; spawnAt(to.i, to.s, to.o, to.v || 700);
+    for (let k = checkpoints.length - 1; k >= 0; k--) if (checkpoints[k].i <= to.i) { if (k > cpIdx) cpIdx = k; break; }
+    toast(t.name || 'NEXT STAGE'); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(740); return;
+  }
+}
 
 // ---------- collision: sphere vs triangle soup, Source-style plane clipping ----------
 let cpx = 0, cpy = 0, cpz = 0;
@@ -620,6 +648,7 @@ function tick(dt) {
     const isBest = !best || runTime < best; if (isBest) { best = runTime; localStorage.setItem('skysurf_best_' + MAP.id, best); }
     $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
+  if (!finished && (BOOSTS.length || TELES.length)) surfTriggers(dt);
   if (pos.y < path[curIdx].p[1] - (MAP.killDepth || 700) && !finished) { respawn(); toast('RESPAWN'); }
 }
 function clampVel() { vel.x = Math.max(-MAXVEL, Math.min(MAXVEL, vel.x)); vel.y = Math.max(-MAXVEL, Math.min(MAXVEL, vel.y)); vel.z = Math.max(-MAXVEL, Math.min(MAXVEL, vel.z)); }
