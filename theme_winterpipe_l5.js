@@ -82,11 +82,11 @@
     if (rm) { rm.roughness = 1.0; rm.metalness = 0.0; }
 
     /* ---------- light: brighter, clearer sky and sun, a little less haze ---------- */
-    call(ctx, 'setSky', [0.20, 0.50, 0.96], [0.66, 0.84, 1.0], [0.94, 0.98, 1.0], 1.2);
-    call(ctx, 'setLights', { hemi: 1.35, sun: 2.15, sunColor: 0xfff4e4, hemiSky: 0xdcefff, hemiGround: 0xf2f7ff });
-    call(ctx, 'setTone', 0.86, 'aces');
+    call(ctx, 'setSky', [0.08, 0.20, 0.52], [0.42, 0.58, 0.80], [0.95, 0.72, 0.62], 1.1);
+    call(ctx, 'setLights', { hemi: 1.0, sun: 1.95, sunColor: 0xfff4e4, hemiSky: 0xdcefff, hemiGround: 0xf2f7ff });
+    call(ctx, 'setTone', 0.95, 'aces');
     call(ctx, 'setPost', { bloom: 0.3, saturation: 1.12, contrast: 1.14 });
-    if (ctx.fog) { try { ctx.fog.near = 3600; ctx.fog.far = 34000; } catch (e) {} }
+    if (ctx.fog) { try { ctx.fog.near = 2600; ctx.fog.far = 26000; } catch (e) {} }
 
     /* ---------- ground cover and mid-distance dressing (pack models, one shared PBR material) ---------- */
     var mat = keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.0, envMapIntensity: 0.8 }));

@@ -143,12 +143,12 @@
     var dm = new T.Object3D(), cc = new T.Color();
 
     /* ---------- look: brighter golden hour, more saturated, fog pushed back */
-    call(ctx, 'setSky', [0.34, 0.6, 0.99], [0.86, 0.93, 1.0], [1.0, 0.9, 0.72], 1.4);
-    call(ctx, 'setEnv', 1.3);
-    call(ctx, 'setLights', { hemi: 1.25, sun: 1.75, sunColor: 0xffe2b5, hemiSky: 0xcfeaff, hemiGround: 0x9ccf6a });
-    call(ctx, 'setTone', 0.88, 'aces');
+    call(ctx, 'setSky', [0.12, 0.30, 0.72], [0.52, 0.66, 0.88], [0.98, 0.70, 0.44], 1.2);
+    call(ctx, 'setEnv', 1.0);
+    call(ctx, 'setLights', { hemi: 0.95, sun: 1.8, sunColor: 0xffe2b5, hemiSky: 0xcfeaff, hemiGround: 0x9ccf6a });
+    call(ctx, 'setTone', 0.96, 'aces');
     call(ctx, 'setPost', { saturation: 1.22, contrast: 1.14, bloom: 0.4, bloomThreshold: 0.86, vignette: 0.32 });
-    if (ctx.fog) { ctx.fog.near = 2600; ctx.fog.far = 30000; }
+    if (ctx.fog) { ctx.fog.near = 2200; ctx.fog.far = 24000; }
 
     /* ---------- ramp: procedural cobble colour, normal and roughness */
     var rt = rampTextures();

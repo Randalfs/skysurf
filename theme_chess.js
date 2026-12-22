@@ -122,11 +122,11 @@
     function add(o) { objs.push(o); return ctx.add(o); }
 
     /* ---------- look: studio-clean daylight, soft sky gradient, aerial perspective via the horizon-matched fog ---------- */
-    ctx.setSky([0.42, 0.66, 0.93], [0.87, 0.90, 0.95], [0.97, 0.95, 0.92], 1.15);
-    ctx.setLights({ hemi: 1.0, sun: 1.9, sunColor: 0xfff3dc, hemiSky: 0xdcecff, hemiGround: 0xcfc6b4 });
-    ctx.setEnv(1.15);
-    ctx.setTone(0.86, 'aces');
-    ctx.setPost({ bloom: 0.22, bloomThreshold: 0.92, saturation: 1.06, contrast: 1.14, exposure: 0.86, tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0.28, grain: 0, aberration: 0, scanlines: 0, speedBlur: 0.2, rays: 0.3 });
+    ctx.setSky([0.14, 0.16, 0.36], [0.50, 0.48, 0.62], [0.92, 0.70, 0.52], 1.2);
+    ctx.setLights({ hemi: 0.85, sun: 1.9, sunColor: 0xfff3dc, hemiSky: 0xdcecff, hemiGround: 0xcfc6b4 });
+    ctx.setEnv(0.95);
+    ctx.setTone(0.96, 'aces');
+    ctx.setPost({ bloom: 0.22, bloomThreshold: 0.92, saturation: 1.06, contrast: 1.14, exposure: 0.96, tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0.28, grain: 0, aberration: 0, scanlines: 0, speedBlur: 0.2, rays: 0.3 });
     ctx.setGodRays(0.3, [1, 0.95, 0.85]);
     if (ctx.fog) { ctx.fog.near = 3000; ctx.fog.far = 32000; }
     ctx.recolorRamps([0xffffff, 0xf3efe6, 0xe6e0d2], 1.0, 1.0);

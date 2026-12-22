@@ -57,11 +57,11 @@
     }
 
     /* ---------- look: ivory horizon rising into slate blue, warm low-ish sun, rich IBL ---------- */
-    ctx.setSky([0.30, 0.42, 0.66], [0.80, 0.84, 0.90], [0.98, 0.95, 0.88], 1.25);
-    ctx.setLights({ hemi: 0.95, sun: 2.35, sunColor: 0xffe8c4, hemiSky: 0xcfdcf2, hemiGround: 0xd9ccb2 });
-    ctx.setEnv(1.35);
-    ctx.setTone(0.86, 'aces');
-    ctx.setPost({ bloom: 0.3, bloomThreshold: 0.88, saturation: 1.08, contrast: 1.12, exposure: 0.86, vignette: 0.28, rays: 0.42 });
+    ctx.setSky([0.14, 0.16, 0.36], [0.50, 0.48, 0.62], [0.92, 0.70, 0.52], 1.2);
+    ctx.setLights({ hemi: 0.85, sun: 2.1, sunColor: 0xffe8c4, hemiSky: 0xcfdcf2, hemiGround: 0xd9ccb2 });
+    ctx.setEnv(1.0);
+    ctx.setTone(0.96, 'aces');
+    ctx.setPost({ bloom: 0.3, bloomThreshold: 0.88, saturation: 1.08, contrast: 1.12, exposure: 0.96, vignette: 0.28, rays: 0.42 });
     ctx.setGodRays(0.42, [1, 0.9, 0.72]);
     if (ctx.fog) { ctx.fog.near = 3500; ctx.fog.far = 30000; }
 
