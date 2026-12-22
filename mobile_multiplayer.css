@@ -33,16 +33,18 @@ html.touch #mpPanel .mp-p i{flex:none;font-size:9px;letter-spacing:1px}
   html.touch #mpPanel .mp-box{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px}
   html.touch #mpPanel .mp-list{grid-template-columns:repeat(3,minmax(0,1fr))}
 
-  /* room view */
-  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-h{grid-column:1/-1;grid-row:1}
-  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-code{grid-column:1;grid-row:2}
-  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-st{grid-column:1;grid-row:3}
-  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-list{grid-column:2;grid-row:2/7;align-self:stretch}
-  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-row:has(#mpLen){grid-column:1;grid-row:4}
-  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-row:has(#mpStart){grid-column:1;grid-row:5}
-  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-note{grid-column:1;grid-row:4;align-self:center}
-  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-row:has(#mpLeave){grid-column:1;grid-row:6}
-  html.touch #mpPanel .mp-box:has(#mpLeave):not(:has(#mpStart))>.mp-row:has(#mpLeave){grid-row:5}
+  /* room view: every line has its own row (rows that are missing collapse to nothing) */
+  html.touch #mpPanel .mp-box:has(#mpLeave){row-gap:0}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>*{margin-top:7px;grid-column:1}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-h{grid-column:1/-1;grid-row:1;margin-top:0}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-code{grid-row:2;margin-top:2px}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-st{grid-row:3;margin-top:3px}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-pick{grid-row:4}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-note{grid-row:5}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-r-set{grid-row:6}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-r-go{grid-row:7}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-r-end{grid-row:8}
+  html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-list{grid-column:2;grid-row:2/9;align-self:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
 
   /* lobby view */
   html.touch #mpPanel .mp-box:has(#mpCreate)>.mp-row:has(#mpName){grid-column:1;grid-row:2}
@@ -95,3 +97,6 @@ html.touch #mpRes .f{grid-column:1/-1;margin-top:6px;font-size:10px;line-height:
 /* host map + theme line in the room panel */
 #mpPanel .mp-pick{text-transform:uppercase;letter-spacing:.08em;opacity:.9}
 #mpPanel .mp-pick b{color:#5ee7ff;font-weight:800}
+html.touch #mpPanel .mp-pick{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.04em;font-size:11px}
+html.touch #mpPanel .mp-p em{flex:none;padding-left:4px}
+@media (orientation:landscape) and (max-height:345px){html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-note{display:none}html.touch #mpPanel .mp-code{font-size:22px}}

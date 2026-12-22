@@ -336,6 +336,7 @@
     '#mpEnter{position:fixed;inset:0;z-index:36;display:none;align-items:center;justify-content:center;background:rgba(8,6,20,.55);cursor:pointer;font:700 22px system-ui,sans-serif;letter-spacing:4px;color:#fff;text-transform:uppercase;text-align:center}#mpEnter small{display:block;margin-top:8px;font-size:13px;letter-spacing:2px;opacity:.7}' +
     '#mpRes{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;background:rgba(8,6,20,.55);pointer-events:none;font-family:system-ui,sans-serif;color:#eef0f6}#mpRes .box{min-width:min(420px,92vw);padding:20px 26px;border-radius:14px;background:rgba(16,14,32,.9);border:1px solid rgba(255,255,255,.16)}' +
     '#mpRes h2{margin:0 0 10px;font-family:Impact,"Arial Black",sans-serif;font-style:italic;font-size:38px;letter-spacing:2px;color:#ffe45e}#mpRes .r{display:flex;justify-content:space-between;padding:6px 4px;font:700 15px "Courier New",monospace;border-bottom:1px solid rgba(255,255,255,.08)}#mpRes .me{color:#7ff5a0}#mpRes .f{margin-top:12px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:rgba(238,240,246,.6);text-align:center}';
+  css.textContent += 'html.touch.mp-live #modeScr h1,html.touch.mp-live #modeScr .mf-tag{visibility:hidden}#mpBack{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:75;display:none;min-height:44px;padding:0 26px;border:0;border-radius:22px;background:var(--mA,#ffe45e);color:#1a1030;font:800 14px system-ui,sans-serif;letter-spacing:1.5px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.45)}.mp-p em{font-style:normal;font-variant-numeric:tabular-nums;color:#7ff5a0;margin-left:auto;padding-left:8px}.mp-p i{margin-left:8px}';
   document.head.appendChild(css);
 
   var panel = document.createElement('div'); panel.id = 'mpPanel';
@@ -343,7 +344,9 @@
   var big = document.createElement('div'); big.id = 'mpBig';
   var enter = document.createElement('div'); enter.id = 'mpEnter';
   var resEl = document.createElement('div'); resEl.id = 'mpRes';
-  [panel, hud, big, enter, resEl].forEach(function (e) { document.body.appendChild(e); });
+  var back = document.createElement('button'); back.id = 'mpBack'; back.type = 'button'; back.textContent = 'BACK TO RACE';   /* on the pause menu while a round is live */
+  back.addEventListener('click', function (e) { e.stopPropagation(); backToRace(); });
+  [panel, hud, big, enter, resEl, back].forEach(function (e) { document.body.appendChild(e); });
   panel.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.code === 'Escape') closePanel(); else if (e.code === 'Enter' && e.target.id === 'mpJoinCode') { var b = $('mpJoin'); if (b) b.click(); } }, false);
   panel.addEventListener('keyup', function (e) { e.stopPropagation(); }); panel.addEventListener('mousedown', function (e) { e.stopPropagation(); });
   panel.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === panel) closePanel(); });
@@ -351,6 +354,14 @@
 
   function openPanel() { panelOpen = true; panel.classList.add('on'); renderPanel(); }
   function closePanel() { panelOpen = false; panel.classList.remove('on'); }
+  function racing() { var ph = phase(); return !!room && !!R && (ph === 'racing' || ph === 'countdown'); }
+  /* close the panel / menu and carry on with the current round */
+  function backToRace() {
+    closePanel(); var g = window.__g, ov = $('overlay'); if (!racing() || !g) return;
+    try { if (g.state().finished) g.restartRun(); } catch (e) {}
+    if (ov && ov.style.display !== 'none') { var go = $('go'); if (go) go.click(); }
+    else { try { if (window.__lock) window.__lock(); } catch (e) {} }
+  }
   function statusText() { var s = room && room.status; return s === 'joined' ? 'Connected' : s === 'error' ? 'Connection refused, retrying…' : s === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'; }
   function renderPanel() {
     if (!panelOpen) return;
@@ -361,29 +372,34 @@
         '<div class="mp-row"><input id="mpJoinCode" type="text" maxlength="8" placeholder="ROOM CODE"><button class="mp-btn" id="mpJoin">Join</button></div>' +
         '<div class="mp-note">Everyone in a room races the same track (the host\'s menu map and theme, or a generated one if the host picked Random) for a timed round (4 min by default). Restart as often as you like, your best time counts. A new track starts automatically after results.</div>';
     } else {
-      var hid = hostId(), list = Object.keys(players).map(function (k) { return players[k]; }).sort(function (a, b) { return a.joinedAt - b.joinedAt; });
+      var hid = hostId(), live = racing(), list = R ? standings() : Object.keys(players).map(function (k) { return players[k]; }).sort(function (a, b) { return a.joinedAt - b.joinedAt; });
       h += '<div class="mp-code">' + esc(room.code) + '</div><div class="mp-st">' + statusText() + ' · ' + list.length + ' player' + (list.length === 1 ? '' : 's') + (room.code === 'PUBLIC' ? ' · public lobby' : ' · share this code') + '</div><div class="mp-list">';
-      list.forEach(function (p) { h += '<div class="mp-p"><b>' + esc(p.name) + (p.id === me.id ? ' (you)' : '') + '</b>' + (p.id === hid ? '<i>HOST</i>' : '') + '</div>'; });
+      list.forEach(function (p) { h += '<div class="mp-p"><b>' + esc(p.name) + (p.id === me.id ? ' (you)' : '') + '</b>' + (p.id === hid ? '<i>HOST</i>' : '') + (R && p.best ? '<em>' + fmt(p.best) + '</em>' : '') + '</div>'; });
       h += '</div>';
       var ph = phase(), shown = R ? { map: curMap(), theme: R.theme } : isHost() ? hostPick() : null;
       if (shown) h += '<div class="mp-st mp-pick">' + (R ? 'TRACK' : 'NEXT TRACK') + ' <b>' + esc(mapName(shown.map).toUpperCase()) + '</b> · THEME <b>' + esc(themeName(shown.theme).toUpperCase()) + '</b></div>';
       if (isHost() && !R) h += '<div class="mp-note" style="text-align:center">Change map or theme in the menu before starting.</div>';
       if (isHost()) {
-        h += '<div class="mp-row"><select id="mpLen"><option value="short">Short track</option><option value="medium">Medium track</option><option value="long">Long track</option></select>' +
+        h += '<div class="mp-row mp-r-set"><select id="mpLen"><option value="short">Short track</option><option value="medium">Medium track</option><option value="long">Long track</option></select>' +
           '<select id="mpDiff"><option value="normal">Normal</option><option value="hard">Hard</option></select>' +
           '<select id="mpDur"><option value="180000">3 min</option><option value="240000">4 min</option><option value="300000">5 min</option><option value="420000">7 min</option></select></div>' +
-          '<div class="mp-row"><button class="mp-btn go" id="mpStart"' + (room.status === 'joined' ? '' : ' disabled') + '>' + (ph === 'lobby' ? 'Start round' : 'Start new round now') + '</button></div>';
+          (live ? '' : '<div class="mp-row mp-r-go"><button class="mp-btn go" id="mpStart"' + (room.status === 'joined' ? '' : ' disabled') + '>' + (ph === 'lobby' ? 'Start round' : 'Start new round now') + '</button></div>');
       } else h += '<div class="mp-note" style="text-align:center">' + (ph === 'lobby' ? 'Waiting for the host to start…' : 'Round in progress, next track follows the results.') + '</div>';
-      h += '<div class="mp-row"><button class="mp-btn" id="mpLeave">Leave room</button><button class="mp-btn" id="mpClose">Close</button></div>';
+      if (live) h += '<div class="mp-row mp-r-go"><button class="mp-btn go" id="mpClose">Back to race</button></div>';
+      h += '<div class="mp-row mp-r-end"><button class="mp-btn" id="mpLeave">Leave room</button>' + (live ? (isHost() ? '<button class="mp-btn" id="mpStart"' + (room.status === 'joined' ? '' : ' disabled') + '>New round</button>' : '') : '<button class="mp-btn" id="mpClose">Close</button>') + '</div>';
     }
     if (!room) h += '<div class="mp-row"><button class="mp-btn" id="mpClose">Close</button></div>';
     h += '</div>'; panel.innerHTML = h;
     var q = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
-    q('mpClose', closePanel); q('mpLeave', function () { leaveRoom(); });
+    q('mpClose', backToRace); q('mpLeave', function () { leaveRoom(); });
     q('mpCreate', function () { var n = cleanName($('mpName').value); if (!n) { $('mpName').focus(); return; } joinRoom(rid4(), n); });
     q('mpQuick', function () { var n = cleanName($('mpName').value); if (!n) { $('mpName').focus(); return; } joinRoom('PUBLIC', n); });
     q('mpJoin', function () { var n = cleanName($('mpName').value), c = cleanCode($('mpJoinCode').value); if (!n) { $('mpName').focus(); return; } if (c.length < 4) { $('mpJoinCode').focus(); return; } joinRoom(c, n); });
-    q('mpStart', function () { hostStartRound(); closePanel(); });
+    q('mpStart', function () {
+      var b = $('mpStart');
+      if (racing() && b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Restart for all?'; setTimeout(function () { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'New round'; } }, 3000); return; }
+      hostStartRound(); closePanel();
+    });
     [['mpLen', 'len', 'skysurf_mp_len'], ['mpDiff', 'diff', 'skysurf_mp_diff'], ['mpDur', 'dur', 'skysurf_mp_dur']].forEach(function (a) {
       var el = $(a[0]); if (!el) return; el.value = String(opts[a[1]]); if (el.value !== String(opts[a[1]])) el.selectedIndex = 1;
       el.addEventListener('change', function () { opts[a[1]] = a[1] === 'dur' ? +el.value : el.value; lsSet(a[2], String(opts[a[1]])); });
@@ -394,7 +410,7 @@
   }
   function renderHud() {
     var ph = phase();
-    if (!room || !R || ph === 'lobby') { hud.style.display = 'none'; resEl.style.display = 'none'; big.style.display = 'none'; enter.style.display = 'none'; return; }
+    if (!room || !R || ph === 'lobby') { hud.style.display = 'none'; resEl.style.display = 'none'; big.style.display = 'none'; enter.style.display = 'none'; back.style.display = 'none'; return; }
     var now = Date.now(), st = standings(), h = '', i;
     if (ph === 'racing' || ph === 'countdown') {
       hud.style.display = 'block'; resEl.style.display = 'none';
@@ -427,6 +443,7 @@
     var needEnter = menuUp && !enteredOnce && (ph === 'countdown' || ph === 'racing') && !panelOpen;
     if (needEnter) { enter.style.display = 'flex'; enter.innerHTML = '<div>Click to enter the race<small>' + (ph === 'countdown' ? 'starts in ' + Math.max(0, Math.ceil((R.startAt - now) / 1000)) + 's' : 'round in progress') + '</small></div>'; }
     else { enter.style.display = 'none'; if (!menuUp) enteredOnce = true; }
+    var bk = menuUp && enteredOnce && racing() && !panelOpen; back.style.display = bk ? 'block' : 'none'; document.documentElement.classList.toggle('mp-live', bk);
   }
 
   /* ---------- main loops ---------- */
@@ -472,5 +489,5 @@
     joinRoom(st0.code, st0.name, +st0.joinedAt || 0);   /* resets round state, so restore it afterwards */
     R = keepR; myBest = keepB; wasPhase = phase(); if (R && myBest) players[me.id].best = myBest; save();
   }
-  window.Multiplayer = { open: openPanel, leave: function () { leaveRoom(); }, state: function () { return { room: room && room.code, phase: phase(), host: isHost(), round: R, players: Object.keys(players).length, myBest: myBest }; } };
+  window.Multiplayer = { open: openPanel, racing: racing, leave: function () { leaveRoom(); }, state: function () { return { room: room && room.code, phase: phase(), host: isHost(), round: R, players: Object.keys(players).length, myBest: myBest }; } };
 })();

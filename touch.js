@@ -58,6 +58,7 @@
   var TS = parseFloat((function () { try { return localStorage.getItem('skysurf_touch_sens'); } catch (e) { return null; } })() || '1'), looks = {};
   addEventListener('touchstart', function (e) {
     if (!window.__g || !__g.playing || !__g.playing()) return;
+    if (e.target.closest && e.target.closest('#mpPanel')) return;   /* room panel over a live race: its buttons need the tap */
     for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; if (t.target.closest && t.target.closest('#tc .b')) continue; looks[t.identifier] = { x: t.clientX, y: t.clientY }; }
     e.preventDefault();
   }, { passive: false });

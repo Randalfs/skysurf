@@ -60,7 +60,7 @@
 
     // PLAY becomes CONTINUE for multiplayer / hot seat
     go.addEventListener('click', function (e) {
-      if (MODE === 'multi') { e.stopImmediatePropagation(); e.preventDefault(); var b = $('mpBtn'); if (b) b.click(); }
+      if (MODE === 'multi' && !(window.Multiplayer && Multiplayer.racing && Multiplayer.racing())) { e.stopImmediatePropagation(); e.preventDefault(); var b = $('mpBtn'); if (b) b.click(); }
       else if (MODE === 'hot') { e.stopImmediatePropagation(); e.preventDefault(); if (window.HotSeat) HotSeat.open(); }
     }, true);
 

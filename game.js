@@ -1143,6 +1143,25 @@ const TrackClear = (() => {
     }
     return false;
   };
+  /* exact test for big shapes: is any triangle within CR of the riding line? (cut = remove just those triangles) */
+  const wide = path.filter((q, i) => i % 3 === 0 || i === N).map(q => [q.p[0], q.p[1] + 450, q.p[2]]);
+  /* tighter set for floors that follow the track (theme's own ground): centre line + mid-ramp on both sides */
+  const tight = []; { const lw = (G + W * Math.cos(ANG) * .5), lh = W * Math.sin(ANG) * .5; for (let i = 0; i <= N; i += 2) { const q = path[i]; tight.push([q.p[0], q.p[1] + 420, q.p[2]]); for (const sd of [-1, 1]) tight.push([q.p[0] + sd * q.r[0] * lw, q.p[1] + lh + 180, q.p[2] + sd * q.r[2] * lw]); } }
+  const eachTri = (o, fn, line = wide, CR = 1000) => {
+    const g = o.geometry, P = g.attributes.position, ix = g.index, n = (ix ? ix.count : P.count) / 3, V = [0, 1, 2].map(() => new THREE.Vector3()), t = { a: [0, 0, 0], b: [0, 0, 0], c: [0, 0, 0] }, T = [t.a, t.b, t.c];
+    for (let k = 0; k < n; k++) {
+      for (let j = 0; j < 3; j++) V[j].fromBufferAttribute(P, ix ? ix.getX(k * 3 + j) : k * 3 + j).applyMatrix4(o.matrixWorld).toArray(T[j]);
+      const x0 = Math.min(t.a[0], t.b[0], t.c[0]) - CR, x1 = Math.max(t.a[0], t.b[0], t.c[0]) + CR, y0 = Math.min(t.a[1], t.b[1], t.c[1]) - CR, y1 = Math.max(t.a[1], t.b[1], t.c[1]) + CR, z0 = Math.min(t.a[2], t.b[2], t.c[2]) - CR, z1 = Math.max(t.a[2], t.b[2], t.c[2]) + CR;
+      for (const q of line) { if (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1 || q[2] < z0 || q[2] > z1) continue; closest(q[0], q[1], q[2], t); if ((q[0] - cpx) ** 2 + (q[1] - cpy) ** 2 + (q[2] - cpz) ** 2 < CR * CR) { if (fn(k)) return true; break; } }
+    }
+    return false;
+  };
+  const crosses = o => !!(o.geometry.attributes.position && eachTri(o, () => true));
+  const cut = (o, line, CR) => {
+    const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3, bad = new Set(); eachTri(o, k => { bad.add(k); }, line, CR); if (!bad.size) return;
+    if (n <= 12) { if (!line) o.visible = false; return; }
+    const idx = []; for (let k = 0; k < n; k++) if (!bad.has(k)) for (let j = 0; j < 3; j++) idx.push(g.index ? g.index.getX(k * 3 + j) : k * 3 + j); g.setIndex(idx);
+  };
   let prot = null; const box = new THREE.Box3(), sph = new THREE.Sphere(), m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const skip = o => { for (let p = o; p; p = p.parent) if (p.userData && p.userData.noClear) return true; return false; };
   function snapshot() { prot = new Set(); const free = new Set(); [islandsGroup, cloudsGroup].forEach(g => g.traverse(o => free.add(o))); scene.traverse(o => { if (!free.has(o)) { prot.add(o); o.userData.track = 1; } }); }
@@ -1151,7 +1170,11 @@ const TrackClear = (() => {
     scene.updateMatrixWorld();
     scene.traverse(o => {
       if (prot.has(o) || o.userData.tcl || !(o.isMesh || o.isPoints || o.isSprite) || o === sky) return;
-      o.userData.tcl = 1; if (skip(o)) return;
+      o.userData.tcl = 1;
+      if (skip(o)) { /* kept on purpose, but a long floor can still slice across a lower part of a track that curls under itself: open it just there */
+        if (o.isMesh && !o.isInstancedMesh && !o.userData.batched && o.geometry && o.geometry.attributes.position && !/^Sphere/.test(o.geometry.type)) { box.setFromObject(o); if (Math.max(box.max.x - box.min.x, box.max.z - box.min.z) > 9000) cut(o, tight, 400); }
+        return;
+      }
       if (o.isInstancedMesh) {
         const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); let ch = 0;
         for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4); sph.copy(g.boundingSphere).applyMatrix4(m4).applyMatrix4(o.matrixWorld); const c = sph.center, r = sph.radius; if (r < 7000 && hit(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r)) { o.setMatrixAt(k, zero); ch = 1; hidden++; } }
@@ -1164,12 +1187,14 @@ const TrackClear = (() => {
       if (Math.max(sx, sz) > 9000) { /* big flat sheet (sea, ground, glow plane) that a deep course dives through: sink it below the track */
         if (!hit(box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z)) return;
         const hy = box.max.y - box.min.y;
-        if (hy > Math.max(sx, sz) * .2) { /* tall backdrop panel (sun, sky wall, cliff band): slide it outward, away from the course, until clear */
-          const c = box.getCenter(new THREE.Vector3()); let best = null, bd = Infinity;
-          for (const q of path) { const d = (q.p[0] - c.x) ** 2 + (q.p[2] - c.z) ** 2; if (d < bd) { bd = d; best = q; } }
-          let ux = c.x - best.p[0], uz = c.z - best.p[2]; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
-          for (let k = 0; k < 24; k++) { o.position.x += ux * 2500; o.position.z += uz * 2500; o.updateMatrixWorld(true); box.setFromObject(o); if (!hit(box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z)) break; }
-          hidden++; return;
+        if (hy > Math.max(sx, sz) * .2) { /* tall backdrop (mountain ring, cliff band, sun, sky wall). Its box always overlaps the course because it surrounds it, so test the real surface */
+          if (!crosses(o)) return;
+          const c = box.getCenter(new THREE.Vector3()), p0 = o.position.clone(), inv = new THREE.Matrix4(); if (o.parent) inv.copy(o.parent.matrixWorld).invert();
+          const shift = (x, z) => { const v = new THREE.Vector3(x, 0, z).transformDirection(inv).multiplyScalar(Math.hypot(x, z) / (o.parent ? o.parent.getWorldScale(new THREE.Vector3()).x : 1)); o.position.copy(p0).add(v); o.updateMatrixWorld(true); };
+          let best = null, bd = Infinity; for (const q of path) { const d = (q.p[0] - c.x) ** 2 + (q.p[2] - c.z) ** 2; if (d < bd) { bd = d; best = q; } }
+          const a0 = Math.atan2(c.z - best.p[2], c.x - best.p[0]);
+          for (let k = 1; k <= 48; k++) { const an = a0 + (k % 4) * Math.PI / 2, d = 2500 * Math.ceil(k / 4); shift(Math.cos(an) * d, Math.sin(an) * d); if (!crosses(o)) { hidden++; return; } }
+          o.position.copy(p0); o.updateMatrixWorld(true); cut(o); hidden++; return;
         }
         let low = Infinity; for (const q of path) if (q.p[0] > box.min.x - 2000 && q.p[0] < box.max.x + 2000 && q.p[2] > box.min.z - 2000 && q.p[2] < box.max.z + 2000) low = Math.min(low, q.p[1]);
         const dy = low - 1400 - box.max.y; if (dy < 0 && isFinite(dy)) { o.position.y += o.parent ? dy / o.parent.getWorldScale(new THREE.Vector3()).y : dy; o.updateMatrixWorld(true); hidden++; }
