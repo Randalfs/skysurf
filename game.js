@@ -620,7 +620,7 @@ function tick(dt) {
     const isBest = !best || runTime < best; if (isBest) { best = runTime; localStorage.setItem('skysurf_best_' + MAP.id, best); }
     $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
-  if (pos.y < path[curIdx].p[1] - 700 && !finished) { respawn(); toast('RESPAWN'); }
+  if (pos.y < path[curIdx].p[1] - (MAP.killDepth || 700) && !finished) { respawn(); toast('RESPAWN'); }
 }
 function clampVel() { vel.x = Math.max(-MAXVEL, Math.min(MAXVEL, vel.x)); vel.y = Math.max(-MAXVEL, Math.min(MAXVEL, vel.y)); vel.z = Math.max(-MAXVEL, Math.min(MAXVEL, vel.z)); }
 
@@ -1084,7 +1084,8 @@ function setTheme(id) {
   if (window.StaticBatch) StaticBatch.undo();
   try { if (activeDispose) activeDispose(); } catch (e) { console.error(e); }
   activeDispose = null; ctx.reset();
-  try { const d = th.apply(ctx); if (typeof d === 'function') activeDispose = d; } catch (e) { console.error('theme ' + id, e); }
+  if (MAP.ownLook) { if (scene.fog) { scene.fog.near = MAP.fogNear || 12000; scene.fog.far = MAP.fogFar || 70000; } [ctx.islands, ctx.clouds].forEach(o => { if (o && o.isObject3D) o.visible = false; else if (Array.isArray(o)) o.forEach(m => { if (m && m.isObject3D) m.visible = false; }); }); }
+  else try { const d = th.apply(ctx); if (typeof d === 'function') activeDispose = d; } catch (e) { console.error('theme ' + id, e); }
   themeId = th.id; localStorage.setItem('skysurf_theme', themeId);
   if (typeof TrackClear !== 'undefined' && TrackClear) TrackClear.sweep();
   { const f = rampMat.userData.fx; f.uDetOn.value = 0; const fx = window.FloorTex && FloorTex[themeId]; if (fx) { try { const r = floorCache[themeId] || (floorCache[themeId] = fx()); const t = r.detail; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; f.uDetTex.value = t; f.uDetScale.value = r.scale || 1; f.uDetStr.value = r.strength || .8; f.uDetTint.value.setRGB(r.tint[0], r.tint[1], r.tint[2]); f.uDetOn.value = 1; } catch (e) { console.error('floor detail ' + themeId, e); } } }
