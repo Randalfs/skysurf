@@ -1,0 +1,21 @@
+#!/bin/sh
+# Refuses a commit that would put something private or huge into this public repository. Switched on by tools/setup.sh.
+KEYS='sb_secret_[A-Za-z0-9]|service_role["'"'"' ]*[:=]|gh[pousr]_[A-Za-z0-9]{30}|github_pat_[A-Za-z0-9_]{20}|sk-ant-[a-z0-9]|sk-(proj-)?[A-Za-z0-9]{40}|xox[abprs]-[A-Za-z0-9]|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.|(^|[^A-Za-z0-9/+=])AKIA[0-9A-Z]{16}([^A-Za-z0-9/+=]|$)|BEGIN [A-Z ]*PRIVATE KEY|postgres(ql)?://[^ ]+:[^ ]+@'
+PRIVATE='[A-Za-z0-9._%+-]+@(gmail|googlemail|icloud|me|hotmail|outlook|live|yahoo|proton|protonmail)\.[a-z]{2,}|/Users/[A-Za-z][A-Za-z0-9._-]+/'
+check() {
+  for who in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+    if ! git var $who | grep -q '@users\.noreply\.github\.com>'; then echo "this copy signs commits with a private e-mail address. Run: sh tools/setup.sh"; break; fi
+  done
+  git -c core.quotePath=off diff --cached --name-only --diff-filter=ACMR | while IFS= read -r f; do
+    [ "$f" = tools/githooks/pre-commit ] && continue
+    size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+    if [ "$size" -gt 10485760 ]; then echo "$f is $((size / 1048576)) MB, the limit is 10 MB"; continue; fi
+    if git cat-file blob ":$f" 2>/dev/null | LC_ALL=C grep -aEq -e "$KEYS"; then echo "$f seems to contain a secret key"; fi
+    if git cat-file blob ":$f" 2>/dev/null | LC_ALL=C grep -aEq -e "$PRIVATE"; then echo "$f contains a private e-mail address or a folder path from somebody's computer"; fi
+  done
+}
+out=$(check)
+[ -z "$out" ] && exit 0
+echo "COMMIT STOPPED. This repository is public:" >&2
+echo "$out" | sed 's/^/  - /' >&2
+exit 1
