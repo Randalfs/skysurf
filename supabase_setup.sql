@@ -17,7 +17,7 @@ create policy "read scores" on public.scores for select using (true);
 
 -- minimum believable time per map (ms): reject anything faster. Tune these after real runs.
 create table if not exists public.map_floor (map text primary key, min_ms integer not null);
-insert into public.map_floor values ('pipe', 15000), ('sunset', 15000), ('neon', 15000), ('flow', 15000), ('gauntlet', 15000), ('serpent', 15000), ('skyfall', 15000), ('fracture', 15000), ('ribbon', 15000) on conflict do nothing;
+insert into public.map_floor values ('pipe', 15000), ('sunset', 15000), ('neon', 15000), ('flow', 15000), ('gauntlet', 15000), ('serpent', 15000), ('skyfall', 15000), ('fracture', 15000), ('ribbon', 15000), ('surf_saltgarden', 15000), ('surf_cinder', 15000), ('surf_nocturne', 15000) on conflict do nothing;
 alter table public.map_floor enable row level security;
 
 create or replace function public.submit_score(p_map text, p_name text, p_time_ms integer, p_theme text default null)
