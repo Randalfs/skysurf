@@ -471,5 +471,5 @@
     joinRoom(st0.code, st0.name, +st0.joinedAt || 0);   /* resets round state, so restore it afterwards */
     R = keepR; myBest = keepB; wasPhase = phase(); if (R && myBest) players[me.id].best = myBest; save();
   }
-  window.Multiplayer = { open: openPanel, racing: racing, leave: function () { leaveRoom(); }, state: function () { return { room: room && room.code, phase: phase(), host: isHost(), round: R, players: Object.keys(players).length, myBest: myBest }; } };
+  window.Multiplayer = { open: openPanel, racing: racing, look: function () { return room && me.id ? { color: colorFor(me.id), key: me.id } : null; } /* how the others see you */, leave: function () { leaveRoom(); }, state: function () { return { room: room && room.code, phase: phase(), host: isHost(), round: R, players: Object.keys(players).length, myBest: myBest }; } };
 })();

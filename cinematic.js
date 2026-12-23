@@ -72,10 +72,11 @@
           look.copy(V(ahead.p));
           cam.position.copy(cp); cam.up.set(0, 1, 0); cam.lookAt(look); cam.fov = 62;
         } else {
-          var k = E((t - .82) / .18), eye = G.pos;
-          var from = V(P(start + 12).p).add(tmp.set(0, 900, 0)).addScaledVector(V(P(start).r), 1200);
-          cam.position.copy(from).lerp(tmp.set(eye.x, eye.y + 64, eye.z), k);
-          var fwd = V(P(start + 25).p); look.copy(V(P(start + 40).p)).lerp(fwd, k); cam.lookAt(look); cam.fov = 62 + 12 * k;
+          var k = E((t - .82) / .18), eye = G.pos, yw = G.state().yaw, fx = -Math.sin(yw), fz = -Math.cos(yw);   /* from behind him over his shoulder into his eyes */
+          cp.set(eye.x - fx * 250 - fz * 130, eye.y + 120, eye.z - fz * 250 + fx * 130); if (window.Hero) Hero.clear(cp);
+          cam.position.copy(cp).lerp(tmp.set(eye.x, eye.y + 48, eye.z), k); cam.up.set(0, 1, 0);
+          look.set(eye.x + fx * 900, eye.y - 200, eye.z + fz * 900).lerp(tmp.set(eye.x + fx * 40, eye.y + 25, eye.z + fz * 40), 1 - k); cam.lookAt(look); cam.fov = 56 + 18 * k;
+          if (window.Hero) Hero.at(cam, performance.now());           /* your skater waits there; the camera dives into his head */
         }
         if (t >= 1 && !done) finishIntro();
       };
@@ -127,9 +128,9 @@
     finT = t0; document.documentElement.classList.add('cin-on');
     window.__camHook = function (cam) {
       var t = (performance.now() - t0) / D; if (t >= 1) { window.__camHook = null; return; }
-      var p = G.pos, a = base + Math.PI + t * 2.4, r = 520 + 420 * E(Math.min(1, t * 2)), h = 260 + 260 * E(Math.min(1, t * 1.5));
+      var p = G.pos, a = base + Math.PI - .25 - t * 2, r = 170 + 90 * E(Math.min(1, t * 1.4)), h = 50 + 50 * E(Math.min(1, t * 1.2)); /* from the front round to his chest */
       tgt.set(p.x, p.y + 30, p.z);
-      cam.position.set(p.x + Math.sin(a) * r, p.y + h, p.z + Math.cos(a) * r); cam.up.set(0, 1, 0); cam.lookAt(tgt); cam.fov = 70;
+      cam.position.set(p.x + Math.sin(a) * r, p.y + h, p.z + Math.cos(a) * r); if (window.Hero) Hero.clear(cam.position); cam.up.set(0, 1, 0); cam.lookAt(tgt); cam.fov = 54; if (window.Hero) Hero.at(cam, performance.now());
     };
     confetti();
     setTimeout(function () {

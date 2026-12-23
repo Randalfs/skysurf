@@ -5,6 +5,8 @@
      s.ride(x, y, z, yaw, seconds, camera)          a player's position as the game records it; he finds the ramp under him by himself.
                                                     He is drawn 1.4 times life size, so that he can be made out from behind
      s.stand(point, forward, up, air 0..1, seconds)  placed by hand, as in the tutorial
+   For close-ups (hero.js): s.veil(0..1) shows or hides him, s.pose(dt) keeps him in his last pose but alive, s.gaze(point, dt) turns his head
+   to a point (null: back to the ride), s.spin() twirls his knife once. Skater.ready() says whether the model is there.
    s.dispose() when he is no longer needed. He is 58 units tall; forward is -z, up is +y, and his origin is on the ground under the board. */
 (function () {
   var T = window.THREE, BASE = 'skater/', V = '?v=1', P = null, D = null, FEET = 16; /* a recorded position is 16 above the ground, see R in game.js */
@@ -92,7 +94,7 @@
     };
     m.customProgramCacheKey = function () { return 'skaterKnife'; };
     var k = new T.Mesh(g, m), z = new T.Vector3().fromArray(HOLD.tip).negate().normalize(), y = new T.Vector3().fromArray(HOLD.edge).negate(); y.addScaledVector(z, -y.dot(z)).normalize(); var x = new T.Vector3().crossVectors(y, z);
-    k.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); k.scale.setScalar(HOLD.size); k.position.fromArray(HOLD.at).sub(D.at.handR).addScaledVector(z, -HOLD.mid * HOLD.size); k.renderOrder = 7; k.frustumCulled = false; return flag(k);
+    k.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); k.scale.setScalar(HOLD.size); k.position.fromArray(HOLD.at).sub(D.at.handR).addScaledVector(z, -HOLD.mid * HOLD.size); k.renderOrder = 7; k.frustumCulled = false; k.userData.hold = { q: k.quaternion.clone(), p: k.position.clone(), o: new T.Vector3().fromArray(HOLD.at).sub(D.at.handR), x: x.clone().normalize() }; return flag(k);
   }
   var SH = null;
   function shadow() { /* a soft dark spot on the ramp under the board */
@@ -140,6 +142,7 @@
     rot(Qb, l * .07 * (1 + a), 0, a * .15 + w * .015); B.board.quaternion.copy(Qb); /* the board tips up a little in the air */
     rot(Qh, l * .26 + w * .02, l * .10, -a * .05); B.hips.quaternion.copy(Qh); B.hips.position.set(A.hips.x - l * 3.2, A.hips.y - c * 7 + a * 2 + w2 * .25, A.hips.z + a * 1.2);
     rot(B.chest.quaternion, l * .22 + w * .035, l * .22 + w2 * .04, c * .10); rot(B.head.quaternion, -l * .30 - w * .03, l * .28 + w2 * .05, 0); /* the head stays level and looks into the turn */
+    if (S.gz || S.gp) { B.chest.quaternion.premultiply(q1.setFromAxisAngle(Y, S.gz * .22)); B.head.quaternion.premultiply(q1.setFromAxisAngle(Y, S.gz * .78)).multiply(q1.setFromAxisAngle(X, S.gp)); }
     var u = .10 * w + .42 * a + .20 * c + .12 * Math.abs(l), u2 = .10 * w2 + .30 * a + .22 * c;
     rot(B.armL.quaternion, -l * .30, .10 * w2 - .15 * l, u); rot(B.foreL.quaternion, 0, 0, .10 * w2 + .16 * a); rot(B.handL.quaternion, 0, 0, .10 * w);
     rot(B.armR.quaternion, -l * .34, .10 * w - .15 * l, -u2); rot(B.foreR.quaternion, 0, 0, -.10 * w - .10 * a); rot(B.handR.quaternion, 0, 0, -.12 * w2);
@@ -149,7 +152,12 @@
       a1.copy(d1).multiplyScalar(x).addScaledVector(p1, y); k1.copy(h1).add(a1); b1.copy(h1).addScaledVector(d1, len).sub(k1); n1.crossVectors(d1, p1).normalize();
       turnTo(Qt, L.a, L.n, a1, n1); turnTo(Qs, L.b, L.n, b1, n1); B['thigh' + L.s].quaternion.copy(qa.copy(Qh).invert()).multiply(Qt); B['shin' + L.s].quaternion.copy(qa.copy(Qt).invert()).multiply(Qs); B['foot' + L.s].quaternion.copy(qa.copy(Qs).invert()).multiply(Qb);
     }
+    if (S.knife && S.sp >= 0) twirl(S);
     S.shadow.material.opacity = S.fade * (1 - a); S.shadow.visible = a < .95 && S.fade > .02;
+  }
+  function twirl(S) { /* one and a half turns around his finger would end the wrong way round, so it is two */
+    var K = S.knife, h = K.userData.hold, k = Math.min(1, (S.t - S.sp) / .85), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; if (k >= 1) S.sp = -1;
+    q1.setFromAxisAngle(h.x, e * Math.PI * 4); K.quaternion.copy(q1).multiply(h.q); K.position.copy(h.p).sub(h.o).applyQuaternion(q1).add(h.o);
   }
   var pp = new T.Vector3(), up = new T.Vector3(), fw = new T.Vector3(), rt = new T.Vector3(), vi = new T.Vector3(), ft = new T.Vector3();
   function flat(S) { fw.copy(S.f).addScaledVector(S.up, -S.f.dot(S.up)); if (fw.lengthSq() < 1e-4) fw.set(1, 0, 0).addScaledVector(S.up, -S.up.x); return fw.normalize(); }
@@ -162,7 +170,7 @@
   }
   function show(S) { if (!S.ready) return; var m = S.mesh.material, on = S.fade > .02; if (m.transparent) m.opacity = S.fade; S.mesh.visible = on; if (S.back) S.back.visible = on; if (S.edge) { S.edge.visible = on; S.edge.material.opacity = S.fade; } if (S.knife) { S.knife.visible = on; S.knife.material.opacity = S.fade; } }
   function make(o) {
-    o = o || {}; var base = o.ghost ? .86 : 1, S = { root: flag(new T.Group()), ready: false, gone: false, bones: null, shadow: null, fade: base, t: 0, ph: (hash(o.key) % 97) * .7 + Math.random() * 3, last: new T.Vector3(), lt: -1, vel: new T.Vector3(), off: new T.Vector3(0, -FEET, 0), f: new T.Vector3(0, 0, -1), was: new T.Vector3(0, 0, -1), up: new T.Vector3(0, 1, 0), turn: 0, lean: 0, air: 0, sink: .1, dv: 0 };
+    o = o || {}; var base = o.ghost ? .86 : 1, S = { root: flag(new T.Group()), ready: false, gone: false, bones: null, shadow: null, fade: base, t: 0, ph: (hash(o.key) % 97) * .7 + Math.random() * 3, last: new T.Vector3(), lt: -1, vel: new T.Vector3(), off: new T.Vector3(0, -FEET, 0), f: new T.Vector3(0, 0, -1), was: new T.Vector3(0, 0, -1), up: new T.Vector3(0, 1, 0), turn: 0, lean: 0, air: 0, sink: .1, dv: 0, gz: 0, gp: 0, sp: -1 };
     S.ride = function (x, y, z, yaw, time, cam) {
       S.root.scale.setScalar(SIZE);
       pp.set(x, y, z); var dt = time - S.lt, far = pp.distanceTo(S.last), fresh = S.lt < 0 || dt > .5 || dt < 0 || far > 400 + 6000 * dt; S.lt = time; dt = cl(dt, 0, .1);
@@ -178,6 +186,13 @@
       var fresh = S.lt < 0 || p.distanceTo(S.root.position) > 500, dt = fresh ? 0 : cl(time - S.lt, 0, .1); S.lt = time; S.f.copy(f); S.up.copy(u); S.root.position.copy(p);
       if (fresh) { S.was.copy(flat(S)); S.turn = S.lean = S.dv = 0; S.air = air; } settle(S, dt, air);
     };
+    S.veil = function (v) { S.fade = base * v; show(S); };
+    S.pose = function (dt) { S.t += dt; body(S); };
+    S.spin = function () { if (S.knife) S.sp = S.t; };
+    S.gaze = function (p, dt) { /* not further round than a neck goes; behind him he gives up and looks ahead */
+      var z = 0, x = 0; if (p) { vi.copy(S.up).multiplyScalar(74).add(S.root.position).sub(p).negate().applyQuaternion(qa.copy(S.root.quaternion).invert()); z = Math.atan2(-vi.x, -vi.z); x = Math.atan2(vi.y, Math.hypot(vi.x, vi.z)); if (Math.abs(z) > 2.1) z = x = 0; z = cl(z, -1.45, 1.45); x = cl(x, -.45, .45); }
+      var k = dt === undefined ? 1 : ease(4.5, dt); S.gz += (z - S.gz) * k; S.gp += (x - S.gp) * k;
+    };
     S.dispose = function () { S.gone = true; if (!S.mesh) return; S.root.clear(); S.mesh.material.dispose(); if (S.back) S.back.material.dispose(); if (S.edge) S.edge.material.dispose(); if (S.knife) S.knife.material.dispose(); S.mesh.skeleton.dispose(); S.shadow.material.dispose(); S.ready = false; };
     load().then(function () {
       if (S.gone) return; var B = {}, L = D.bones.map(function (b) { var x = new T.Bone(); x.name = b[0]; B[b[0]] = x; return x; }), own = null; try { own = o.knife ? knife(o.knife, o.finish) : null; } catch (e) { console.warn('knife', e); } var body0 = own ? D.bare : D.g, mesh = new T.SkinnedMesh(body0, material(o));
@@ -192,5 +207,5 @@
     }).catch(function () {});
     return S;
   }
-  window.Skater = { make: make, load: load, _ground: ground, _knife: knife };
+  window.Skater = { make: make, load: load, ready: function () { return !!D; }, _ground: ground, _knife: knife };
 })();

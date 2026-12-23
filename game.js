@@ -587,6 +587,7 @@ function accelerate(wx, wz, wishspeed, dt) {
   vel.x += wx * a; vel.z += wz * a;
 }
 function tick(dt) {
+  if (window.__onStep) window.__onStep(); /* hero.js writes the ride down for the pause screen */
   ppos.copy(pos);
   const ox = pos.x, oy = pos.y, oz = pos.z;
   if (vel.y > NON_JUMP_VEL) grounded = false; // CategorizePosition: moving up rapidly => airborne
@@ -780,7 +781,7 @@ function updateStreaks() {
 }
 let menuSkip = 0; const ovEl = $('overlay');
 /* menu open: draw the world every other frame (it sits behind a dark overlay) so the menu's animations stay buttery */
-function frame(now) { requestAnimationFrame(frame); if (window.StaticBatch) StaticBatch.tick(); if (!playing && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); Minimap.draw(); }
+function frame(now) { requestAnimationFrame(frame); if (window.StaticBatch) StaticBatch.tick(); if (!playing && !window.__film && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); Minimap.draw(); }
 let qEma = 16, qCnt = 0, qHold = 0, lastFrameT = performance.now();
 function adaptQuality(dtMs) {
   qEma += (dtMs - qEma) * .06;
@@ -809,10 +810,11 @@ function renderFrame(now) {
   camera.position.y += stp.bob; camera.rotation.set(pitch + stp.pit, yaw + stp.yaw, stp.roll);
   camera.fov = 74 + Math.min(6, hs * 0.002);
   if (window.__camHook) { try { window.__camHook(camera, now, dt); } catch (e) { window.__camHook = null; } }
+  if (!window.__camHook && window.Hero) Hero.off(); /* looking through his eyes again: he must not stand in the picture */
   camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
   if ((shadowFr++ & 1) === 0) { sun.position.copy(rpos).addScaledVector(SUN, 6000); sun.target.position.copy(rpos); renderer.shadowMap.needsUpdate = true; } /* shadow pass every 2nd frame; light only moves when the map is refreshed so they stay aligned */
-  updateStreaks();
+  updateStreaks(); if (window.__film) streakMat.opacity = 0; /* the player is filmed from outside: no speed lines, no blur */
   hudSet('spd', 'textContent', Math.round(hs));
   hudSet('timer', 'textContent', fmt(runTime));
   hudSet('best', 'textContent', best ? 'BEST ' + fmt(best) : '');
@@ -829,7 +831,7 @@ function renderFrame(now) {
   renderer.render(scene, camera);
   if (curModel && !window.__camHook) { renderer.clearDepth(); renderer.render(weaponScene, weaponCam); }
   renderer.setRenderTarget(null);
-  post.run(now / 1000, Math.max(0, Math.min(1, (hs - 1200) / 2500)));
+  post.run(now / 1000, window.__film ? 0 : Math.max(0, Math.min(1, (hs - 1200) / 2500)));
 }
 
 
