@@ -1,7 +1,7 @@
 /* MODE FLOW: first pick Single player / Multiplayer / Hot seat, then theme + map + PLAY. */
 (function () {
   var html = document.documentElement, MODE = null;
-  var ART = { single: 'img/mode_single.jpg', multi: 'img/mode_online.jpg', hot: 'img/mode_local.jpg' };
+  var ART = { single: 'img/mode_single.jpg', multi: 'img/mode_online.jpg?v=2', hot: 'img/mode_local.jpg?v=2' };
   var MODES = {
     single: { t: 'SINGLE PLAYER', s: 'Chase your best time and the world ghosts', go: 'PLAY' },
     multi: { t: 'ONLINE MULTIPLAYER', s: 'Online rooms · race friends live', go: 'CONTINUE' },
