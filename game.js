@@ -172,6 +172,7 @@ const rings = [];
 const DS = 170, path = [], palette = [], tris = [], trackThings = [];
 let N, G, W, ANG, L, FINISH0;
 const lay = o => { scene.add(o); trackThings.push(o); return o; };
+const nest = (o, put) => put(new THREE.Group()).add(o); /* some worlds take everything instanced that stands directly in the scene for a piece of theirs and build around it: rings and drones get a group */
 function layPath() {
 N = MAP.N; G = MAP.G; W = MAP.W; ANG = MAP.ang * Math.PI / 180; L = MAP.L; FINISH0 = N - 10; path.length = 0;
 if (MAP.makePath) { const pp = MAP.makePath({ N, DS, FINISH0 }); for (const q of pp) path.push(q); if (path.length !== N + 1 || path.some(q => !q || !q.p || !q.f || !q.r || typeof q.th !== 'number')) throw new Error('makePath must return N+1 frames {p,th,f,r}'); }
@@ -410,7 +411,7 @@ function layRings() { // boost rings
   const gm = c => { const mt = new THREE.MeshBasicMaterial({ color: c }); ringMats.push(mt); return mt; }, one = new THREE.Object3D();
   const at = MAP.rings || Array.from({ length: Math.ceil(FINISH0 / 12) - 1 }, (_, k) => (k + 1) * 12).filter(i => i < FINISH0);
   /* all rings are one draw step. Worlds paint them one by one through ringMats, paintRings() brings the colours over */
-  ringMesh = at.length ? lay(new THREE.InstancedMesh(new THREE.TorusGeometry(520, 11, 8, 40), new THREE.MeshBasicMaterial(), at.length)) : null;
+  ringMesh = at.length ? new THREE.InstancedMesh(new THREE.TorusGeometry(520, 11, 8, 40), new THREE.MeshBasicMaterial(), at.length) : null; if (ringMesh) nest(ringMesh, lay);
   at.forEach((i, k) => {
     const q = path[i]; gm(MAP.pal[(i / 12) % MAP.pal.length | 0]);
     one.position.set(q.p[0], q.p[1] + 420, q.p[2]); one.rotation.y = -q.th; one.updateMatrix(); ringMesh.setMatrixAt(k, one.matrix);
@@ -815,7 +816,7 @@ document.addEventListener('fullscreenchange', onFullscreen); document.addEventLi
 { const ex = document.exitPointerLock; if (ex) document.exitPointerLock = function () { letGo = !!document.pointerLockElement; ex.call(document); }; } /* whoever in the game lets go of the mouse: it was not the browser */
 window.__mouseWait = () => Math.max(0, 1300 - (performance.now() - letGoAt)); /* after the browser itself took the mouse away it refuses to hand it back for a second */
 window.__mouseOurs = () => ours; /* the game let go of the mouse itself: it can have it back without a click */
-function lockMouse() { try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} } }
+function lockMouse() { const plain = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }; try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(plain); } catch (e) { plain(); } }
 window.__lock = () => { if (!matchMedia('(pointer: coarse)').matches && document.pointerLockElement !== canvas) lockMouse(); };
 canvas.addEventListener('click', () => { if (playing && !freeMode) window.__lock(); });
 $('go').addEventListener('click', () => {
@@ -877,28 +878,28 @@ function frame(now) {
 /* ---------- picture quality ----------
    AUTO counts the pictures that come too late. A screen shows 60 a second, so one that misses its turn stays twice as long: that is the jerk you feel, even when the average looks fine.
    Too many late ones: fewer points per picture, at once. If that does not help, the picture is not the reason: back to the sharper one.
-   Sharper again only between two rides, after a long smooth stretch, and never to a level that was too much a moment ago. The level is remembered for every world. */
+   Sharper again only between two rides, after a long smooth stretch. A level that was too much gets another try after a minute and a half, then after three, six ... A level that proved itself is remembered for every world. */
 const Q = (() => {
-  const LV = [1, .875, .75, .625, .5], BUDGET = 3.2e6; let lv = 0, n = 0, late = 0, sum = 0, bad = 0, good = 0, hold = 0, was = 0, idle = 0, from = 0, key = ''; const tooMuch = {};
+  const LV = [1, .875, .75, .625, .5], BUDGET = 3.2e6; let lv = 0, n = 0, late = 0, sum = 0, bad = 0, good = 0, hold = 0, was = 0, idle = 0, from = 0, key = '', kept = '', futile = 0; const tooMuch = {};
   const full = () => canvas.clientWidth * canvas.clientHeight * Math.min(devicePixelRatio, 2) ** 2 || 1;
   const put = s => { if (qScale === s) return; qScale = s; renderer.setPixelRatio(basePR()); resize(); };
-  const set = (l, keep) => { lv = l; n = late = sum = bad = good = 0; hold = 20; put(LV[l]); if (keep) try { localStorage.setItem('skysurf_lv_' + key, l + '@' + Math.round(full() / 1e5)); } catch (e) {} };
+  const set = l => { lv = l; n = late = sum = bad = good = 0; hold = 20; put(LV[l]); }, keep = () => { const v = lv + '@' + Math.round(full() / 1e5); if (kept !== key + v) try { localStorage.setItem('skysurf_lv_' + key, v); kept = key + v; } catch (e) {} };
   function world(id) { /* where to begin: the level that was good here last time on this screen, else about as many points as a good laptop draws in time */
     key = id; if (qMode !== 'auto') { mode(); return; } let l = 0; while (l < LV.length - 1 && full() * LV[l] * LV[l] > BUDGET) l++;
     const m = /^(\d)@(\d+)$/.exec(localStorage.getItem('skysurf_lv_' + id) || ''); if (m && Math.abs(m[2] * 1e5 / full() - 1) < .15) l = Math.min(LV.length - 1, +m[1]); was = idle = 0; set(l);
   }
   function mode() { if (qMode === 'auto') world(key); else put({ high: 1, med: .75, low: .5 }[qMode] || 1); }
   function sharper() { /* a new ride begins */
-    if (qMode !== 'auto' || !lv || good < 40 || performance.now() - (tooMuch[key + (lv - 1)] || -1e9) < 6e5) return; was = 0; set(lv - 1, true);
+    const t = tooMuch[key + (lv - 1)]; if (qMode !== 'auto' || !lv || good < 40 || t && performance.now() - t.at < 45e3 * 2 ** t.n) return; was = 0; set(lv - 1);
   }
   function frame(ms) {
     if (qMode !== 'auto' || !playing || document.hidden || window.__freeze || ms > 250) return; if (hold > 0) { hold--; return; }
     n++; sum += ms; if (ms > 22) late++; if (n < 60) return;
-    const avg = sum / n, share = late / n; n = late = sum = 0; good = share < .03 ? good + avg * .06 : 0; /* seconds */
+    const avg = sum / n, share = late / n; n = late = sum = 0; good = share < .03 ? good + avg * .06 : 0; /* seconds */ if (good > 8) keep();
     if (idle > 0) { idle--; return; }
-    if (was) { const helped = avg < was * .94; was = 0; if (!helped && share > .12) { if (!from) from = lv - 1; else { const back = from - 1 < 0 ? 0 : from - 1; from = 0; idle = 45; set(back); return; } } else from = 0; }
+    if (was) { const helped = avg < was * .94; was = 0; if (helped) keep(); if (!helped && share > .12) { if (!from) from = lv - 1; else { const back = from - 1 < 0 ? 0 : from - 1; from = 0; idle = 45 * ++futile; set(back); return; } } else from = 0; }
     bad = share > .12 ? bad + (avg > 28 ? 2 : 1) : 0; if (bad < 2 || lv === LV.length - 1) return;
-    tooMuch[key + lv] = performance.now(); set(Math.min(LV.length - 1, lv + (avg > 36 ? 2 : 1)), true); was = avg;
+    const t = tooMuch[key + lv] || (tooMuch[key + lv] = { n: 0 }); t.n++; t.at = performance.now(); set(Math.min(LV.length - 1, lv + (avg > 36 ? 2 : 1))); was = avg;
   }
   return { world, mode, sharper, frame, state: () => ({ level: lv, scale: qScale, good, idle }) };
 })();
@@ -960,13 +961,13 @@ const bursts = []; let drones = []; const _d1 = new THREE.Object3D(), GONE = new
 function makeBurst() { const n = 40, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 26, color: new THREE.Color(4, 1.8, .6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })); p.visible = false; p.frustumCulled = false; p.userData = { v: new Float32Array(n * 3), t: 0 }; scene.add(p); return p; }
 for (let i = 0; i < 8; i++) bursts.push(makeBurst());
 function spawnDrones() {
-  drones.forEach(m => { scene.remove(m); m.dispose(); }); targets.length = 0;
+  drones.forEach(m => { scene.remove(m.parent); m.dispose(); }); targets.length = 0;
   for (let i = 18; i < N - 14; i += 22) {
     const pp = path[i], side = ((i / 22) | 0) % 2 ? 1 : -1, off = side * (80 + (Math.random() * 200 | 0));
     const home = new THREE.Vector3(pp.p[0] + pp.r[0] * off, pp.p[1] + 230, pp.p[2] + pp.r[2] * off);
     targets.push({ pos: home.clone(), home, vel: new THREE.Vector3(), radius: 55, alive: true, respawn: 0, ph: i });
   }
-  drones = targets.length ? [droneMat, droneCore].map(m => { const d = new THREE.InstancedMesh(droneGeo, m, targets.length); d.frustumCulled = false; scene.add(d); return d; }) : []; /* the shells, and the glowing hearts in them: two draw steps for all */
+  drones = targets.length ? [droneMat, droneCore].map(m => { const d = new THREE.InstancedMesh(droneGeo, m, targets.length); d.frustumCulled = false; nest(d, g => { scene.add(g); return g; }); return d; }) : []; /* the shells, and the glowing hearts in them: two draw steps for all */
 }
 function explodeAt(pos) {
   const b = bursts.find(x => !x.visible) || bursts[0], a = b.geometry.attributes.position.array, v = b.userData.v;
@@ -1192,7 +1193,7 @@ const animCbs = [];
 let tseed = 1234;
 const ownTex = [];
 const ctx = {
-  THREE, scene, renderer, camera, canvas, hemi, sun, sky, get map() { return MAP; }, fog: scene.fog, path, get N() { return N; }, rampMat, rimMat, slabMat, outlineMat, scenery: scen, ringMats, finishMats, islands: islandsGroup, clouds: cloudsGroup,
+  THREE, scene, renderer, camera, canvas, hemi, sun, sky, get map() { return MAP; }, get ringMesh() { return ringMesh; }, fog: scene.fog, path, get N() { return N; }, rampMat, rimMat, slabMat, outlineMat, scenery: scen, ringMats, finishMats, islands: islandsGroup, clouds: cloudsGroup,
   rnd: () => (tseed = (tseed * 16807) % 2147483647) / 2147483647,
   add(o) { scene.add(o); decor.push(o); return o; },
   setSky(top, mid, bot, glow = 1) { uSky.top.value.set(...top); uSky.mid.value.set(...mid); uSky.bot.value.set(...bot); uSky.glow.value = glow; scene.fog.color.setRGB(mid[0], mid[1], mid[2], THREE.SRGBColorSpace); updateEnv(); },

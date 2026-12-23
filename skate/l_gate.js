@@ -14,7 +14,13 @@ SkateCity.layer('gate', function (ctx) {
   /* ---- hoops: painted steel tube that takes light and shade. A little glow keeps them readable in the shadows */
   var paint = ['#d99a16', '#d8d3c4', '#b23a26', '#2c7d84'].map(function (c) { var m = mat(c, { r: .42, m: .15 }); m.emissive.set(c); m.emissiveIntensity = .16; return m; }), hoops = [];
   ctx.scene.traverse(function (o) { if (o.isMesh && ctx.ringMats.indexOf(o.material) >= 0) hoops.push(o); });
-  hoops.forEach(function (o, k) { swap(o, paint[k % 4]); var c = o.castShadow; o.castShadow = true; undo.push(function () { o.castShadow = c; }); });
+  /* the game draws all hoops but the last as one piece (ctx.ringMesh) and gives each its colour from ctx.ringMats, so they share one paint here; the glow takes the hoop's own colour too */
+  var all = ctx.ringMesh, n = all ? all.count : 0; if (all) {
+    var tube = mat('#ffffff', { r: .42, m: .15 }); tube.emissive.set('#ffffff'); tube.emissiveIntensity = .16;
+    tube.onBeforeCompile = function (s) { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor;'); };
+    for (var h = 0; h < n; h++) ctx.ringMats[h].color.copy(paint[h % 4].color); hoops.unshift(all);
+  }
+  hoops.forEach(function (o, k) { swap(o, o === all ? tube : paint[(k + n - (all ? 1 : 0)) % 4]); var c = o.castShadow; o.castShadow = true; undo.push(function () { o.castShadow = c; }); });
 
   /* ---- finish line */
   var fx = window.__gateFx, G = fx && fx.group; if (G) {
