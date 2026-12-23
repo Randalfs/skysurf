@@ -51,7 +51,7 @@
     front: { a: [14, 34], r: [214, 158], h: [-8, 6], fov: 56, face: 1 },
     back: { a: [158, 128], r: [230, 196], h: [58, 26], fov: 56 }
   };
-  var on = false, stage = '', shot = null, sideOf = 1, clock = 0, t0 = 0, rt = 0, ride = 0, path0 = null, turns = 0, pausedAt = 0, spin = -1, len = 0, pull = 0, near = 1;
+  var on = false, stage = '', shot = null, sideOf = 1, clock = 0, t0 = 0, rt = 0, ride = 0, turns = 0, spin = -1, len = 0, pull = 0, near = 1;
   var fp = { p: new T.Vector3(), q: new T.Quaternion(), fov: 74 }, from = { p: new T.Vector3(), q: new T.Quaternion(), fov: 74 }, c = new T.Vector3(), up = new T.Vector3(), fw = new T.Vector3(), rt3 = new T.Vector3(), eye = new T.Vector3(), aim = new T.Vector3(), q2 = new T.Quaternion(), probe = new T.Vector3();
   function frameOf(dt) { /* a camera on a drone: it follows him a little late, so his own movements stay visible */
     var u = me.up, f = v1.copy(me.f).addScaledVector(me.up, -me.f.dot(me.up)); if (f.lengthSq() < 1e-4) f.copy(fw); f.normalize(); var k = dt === null ? 1 : 1 - Math.exp(-5 * dt); up.lerp(u, k).normalize(); fw.lerp(f, k).normalize(); rt3.crossVectors(fw, up).normalize(); c.copy(me.root.position).addScaledVector(me.up, 44);
@@ -74,7 +74,7 @@
 
   function hook(cam, now, dt) {
     var G = g(), S = G.state(); fp.p.copy(cam.position); fp.q.copy(cam.quaternion); fp.fov = cam.fov; dt = cl(dt, 0, .05); clock += dt; seen = performance.now();
-    if (G.path !== path0 || !body() || (hot() && !html.classList.contains('hs-on')) || S.finished) { close(); return; }
+    if (!body() || (hot() && !html.classList.contains('hs-on')) || S.finished) { close(); return; }
     if (stage === 'in' || stage === 'hero') {
       if (stage === 'in' && !me.ready) return; if (stage === 'in') hero();
       var k = (clock - t0) / shot.s; me.pose(dt); if (clock > spin && !calm) { spin = clock + 4.2; me.spin(); }
@@ -103,6 +103,7 @@
     '#psBox dl{display:flex;gap:clamp(16px,2vw,28px);margin:0}#psBox dt{font:600 10px system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(238,240,246,.6)}#psBox dd{margin:3px 0 0;font:700 clamp(17px,1.7vw,22px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff}',
     '#psBox button{border:0;border-radius:10px;cursor:pointer;color:#fff;font:600 14px system-ui,sans-serif;min-height:44px;transition:transform .15s,background .15s,filter .15s}#psBox button:active{transform:scale(.97)}',
     '#psBox .ps-go{padding:clamp(10px,2.2vh,16px) 22px;background:var(--mA,#ffe45e);color:#1a1030;text-align:left;font:italic 400 clamp(26px,min(3vw,7.4vh),34px)/1.1 Impact,"Arial Black",sans-serif;letter-spacing:2px;box-shadow:0 10px 30px rgba(0,0,0,.35)}#psBox .ps-go:hover{filter:brightness(1.07);transform:translateY(-2px)}',
+    '#psBox kbd{display:inline-block;margin-left:9px;padding:3px 7px 2px;border-radius:5px;background:rgba(255,255,255,.14);font:600 10.5px/1.2 system-ui,sans-serif;letter-spacing:.06em;color:rgba(255,255,255,.82);vertical-align:1px}#psBox .ps-go kbd{float:right;margin-top:.62em;background:rgba(26,16,48,.12);color:rgba(26,16,48,.72);font-style:normal}html.touch #psBox kbd{display:none}',
     '#psBox .ps-row{display:flex;gap:10px}#psBox .ps-row button{flex:1;background:rgba(20,18,40,.66);border:1px solid rgba(255,255,255,.2)}#psBox .ps-row button:hover{background:rgba(70,64,110,.8)}#psBox button:focus-visible{outline:2px solid #5ee7ff;outline-offset:2px}',
     '#psBox .ps-in>*{animation:psIn .5s cubic-bezier(.2,.8,.2,1) both}#psBox .ps-in>:nth-child(2){animation-delay:.06s}#psBox .ps-in>:nth-child(3){animation-delay:.12s}#psBox .ps-in>:nth-child(4){animation-delay:.18s}@keyframes psIn{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}',
     '#psBox .ps-tag{position:absolute;right:max(20px,calc(var(--sar,0px) + 14px));bottom:max(16px,calc(var(--sab,0px) + 10px));display:flex;align-items:center;gap:8px;font:700 12px system-ui,sans-serif;letter-spacing:.18em;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7);opacity:0;transition:opacity .3s}#psBox .ps-tag.on{opacity:.92}#psBox .ps-tag i{width:9px;height:9px;border-radius:50%;background:#ff4757;animation:psDot 1.1s infinite}@keyframes psDot{50%{opacity:.25}}',
@@ -110,14 +111,14 @@
     'html.ps-out #overlay{opacity:0!important;pointer-events:none;animation:none!important;transition:opacity .25s}'
   ].join('\n'); document.head.appendChild(css);
   var box = document.createElement('div'); box.id = 'psBox';
-  box.innerHTML = '<div class="ps-in"><div><h2>PAUSED</h2><div class="ps-map"></div></div><dl><div><dt>Time</dt><dd></dd></div><div><dt>Speed</dt><dd></dd></div><div class="ps-best"><dt>Best</dt><dd></dd></div></dl><button type="button" class="ps-go">RESUME</button><div class="ps-row"><button type="button" class="ps-re">Restart</button><button type="button" class="ps-menu">Menu</button></div></div><div class="ps-tag"><i></i>REPLAY</div>';
+  box.innerHTML = '<div class="ps-in"><div><h2>PAUSED</h2><div class="ps-map"></div></div><dl><div><dt>Time</dt><dd></dd></div><div><dt>Speed</dt><dd></dd></div><div class="ps-best"><dt>Best</dt><dd></dd></div></dl><button type="button" class="ps-go">RESUME<kbd></kbd></button><div class="ps-row"><button type="button" class="ps-re">Restart<kbd>Space</kbd></button><button type="button" class="ps-menu">Menu</button></div></div><div class="ps-tag"><i></i>REPLAY</div>';
   ov.appendChild(box); var q = function (s) { return box.querySelector(s); };
   ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach(function (n) { box.addEventListener(n, function (e) { e.stopPropagation(); }, { passive: true }); });
   function tag(v) { q('.ps-tag').classList.toggle('on', v); }
   function fmt(t) { var m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); }
   function fill() {
     var G = g(), I = window.__mapInfo ? __mapInfo() : { id: '', name: '' }, w = $('themeSel'), o = w && w.options[w.selectedIndex], d = box.querySelectorAll('dd'), b = 0; try { b = parseFloat(localStorage.getItem('skysurf_best_' + I.id)) || 0; } catch (e) {}
-    q('.ps-map').textContent = I.name + (o ? ' · ' + o.textContent.replace(/\s*\(default\)/i, '') : ''); d[0].textContent = fmt(G.state().runTime); d[1].textContent = Math.round(Math.hypot(G.vel.x, G.vel.z)); d[2].textContent = b ? fmt(b) : ''; q('.ps-best').style.display = b ? '' : 'none'; q('.ps-re').style.display = window.__noRestart ? 'none' : '';
+    q('.ps-map').textContent = I.name + (o ? ' · ' + o.textContent.replace(/\s*\(default\)/i, '') : ''); d[0].textContent = fmt(G.state().runTime); d[1].textContent = Math.round(Math.hypot(G.vel.x, G.vel.z)); d[2].textContent = b ? fmt(b) : ''; q('.ps-best').style.display = b ? '' : 'none'; q('.ps-re').style.display = window.__noRestart ? 'none' : ''; q('.ps-go kbd').textContent = window.__mouseOurs && window.__mouseOurs() ? 'Esc' : 'Enter';
   }
 
   /* ---------- pausing and going on ---------- */
@@ -129,13 +130,13 @@
     return !(C.contains('tut') || C.contains('rs-on') || C.contains('cin-on') || C.contains('booting') || (hot() && !C.contains('hs-on')));
   }
   function open() {
-    if (on || !mine() || !body()) return; on = true; stage = 'in'; pull = 0; turns = 0; clock = 0; len = (count - 1) / RATE; path0 = g().path; pausedAt = performance.now(); me.veil(0); fill(); html.classList.add('ps-on'); window.__film = true; window.__camHook = hook; try { q('.ps-go').focus({ preventScroll: true }); } catch (e) {}
+    if (on || !mine() || !body()) return; on = true; stage = 'in'; pull = 0; turns = 0; clock = 0; len = (count - 1) / RATE; me.veil(0); fill(); html.classList.add('ps-on'); window.__film = true; window.__camHook = hook; try { q('.ps-go').focus({ preventScroll: true }); } catch (e) {}
   }
   function close() { /* back to the ride, or to the plain menu if the overlay is still there */
     if (!on) return; on = false; stage = ''; ticket++; html.classList.remove('ps-on', 'ps-out'); tag(false); window.__film = false; if (window.__camHook === hook) window.__camHook = null; if (outAt) window.__freeze = false; outAt = 0; hide();
   }
-  function go() { /* the browser only hands the mouse back about a second after Escape */
-    var n = ++ticket, wait = html.classList.contains('touch') ? 0 : Math.max(0, 1300 - (performance.now() - pausedAt)); html.classList.add('ps-out');
+  function go() { /* when the browser itself took the mouse away, it only hands it back a second later */
+    var n = ++ticket, wait = html.classList.contains('touch') || !window.__mouseWait ? 0 : window.__mouseWait(); html.classList.add('ps-out');
     setTimeout(function () { if (n !== ticket) return; if (hot()) { if (window.__lock) window.__lock(); g().start(); } else $('go').click(); setTimeout(function () { if (n === ticket) html.classList.remove('ps-out'); }, 1500); }, wait);
   }
   function resume() {
@@ -144,10 +145,17 @@
   }
   q('.ps-go').addEventListener('click', resume);
   q('.ps-menu').addEventListener('click', close);
-  q('.ps-re').addEventListener('click', function () { if (!on || stage === 'out') return; close(); count = 0; g().restartRun(); go(); });
-  addEventListener('keydown', function (e) { if (!on || stage === 'out' || e.repeat || (e.code !== 'Space' && e.code !== 'Enter')) return; var a = document.activeElement; if (a && a !== q('.ps-go') && box.contains(a) && a.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); resume(); }, true);
+  function again() { if (!on || stage === 'out') return; close(); count = 0; g().restartRun(); go(); }
+  q('.ps-re').addEventListener('click', again);
+  /* Space and T: from the start again. Enter and Esc: go on. Esc only if the game itself let go of the mouse: if the browser did, it wants a click or another key before it hands the mouse back */
+  addEventListener('keydown', function (e) {
+    var c = e.code, a = document.activeElement, start = c === 'Space' || c === 'KeyT'; if (!on || stage === 'out' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !(start || c === 'Enter' || c === 'Escape')) return;
+    if ((c === 'Space' || c === 'Enter') && a && a !== q('.ps-go') && box.contains(a) && a.tagName === 'BUTTON') return; /* somebody walks through the buttons with Tab */
+    e.preventDefault(); e.stopImmediatePropagation(); if (c === 'Escape' && !(window.__mouseOurs && window.__mouseOurs())) return; if (start && !window.__noRestart) again(); else resume();
+  }, true);
+  addEventListener('skysurf:map', function () { close(); count = 0; stepAt = -1e9; }); /* another track under his feet: nothing to pause or to replay yet */
   var up0 = ov.style.display !== 'none';
-  new MutationObserver(function () { var u = ov.style.display !== 'none'; if (u === up0) return; up0 = u; if (u && on && stage === 'out') { html.classList.remove('ps-out'); window.__freeze = false; outAt = 0; pausedAt = performance.now(); hero(); pull = 1; fill(); } else if (u) open(); else if (on && stage !== 'out') close(); else if (!on) html.classList.remove('ps-out'); }).observe(ov, { attributes: true, attributeFilter: ['style'] });
+  new MutationObserver(function () { var u = ov.style.display !== 'none'; if (u === up0) return; up0 = u; if (u && on && stage === 'out') { html.classList.remove('ps-out'); window.__freeze = false; outAt = 0; hero(); pull = 1; fill(); } else if (u) open(); else if (on && stage !== 'out') close(); else if (!on) html.classList.remove('ps-out'); }).observe(ov, { attributes: true, attributeFilter: ['style'] });
   (function tidy() { requestAnimationFrame(tidy); if (on && window.__camHook !== hook) { var f = window.__freeze; close(); window.__freeze = f; } if (me && me.root.parent && performance.now() - seen > 120) hide(); })();
 
   window.Hero = { at: at, clear: clear, off: function () { if (me && me.root.parent) hide(); }, open: open, close: close, resume: resume, state: function () { return { on: on, stage: stage, shot: shot, seconds: len, me: me }; } };

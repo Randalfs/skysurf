@@ -95,6 +95,7 @@
 
     if (!build()) { var t = setInterval(function () { if (build()) clearInterval(t); }, 200); }
     addEventListener('resize', build);
+    addEventListener('skysurf:map', function () { cur = null; build(); }); /* picked somewhere else (online, tutorial, random track): show that map */
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') html.classList.remove('pm-sheet'); });
   });
 })();

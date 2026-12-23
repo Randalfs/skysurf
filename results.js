@@ -3,7 +3,7 @@
    hotseat.js fires 'skysurf:hsresults'. Reads only existing hooks: window.__g, __mapInfo, HotSeat, Multiplayer. */
 (function () {
   'use strict';
-  var root, splits = [], lastCp = -1, prevFin = false, prevRun = false, poll = null;
+  var root, splits = [], lastCp = -1, prevFin = false, prevRun = false, poll = null, waiting = false; /* waiting: finished, but the card is not there yet */
   function $(id) { return document.getElementById(id); }
   function fmt(t) { if (t == null || isNaN(t)) return '—'; var m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3); }
   function dfmt(d) { if (d == null) return ''; return (d < 0 ? '−' : '+') + Math.abs(d).toFixed(3); }
@@ -48,7 +48,7 @@
     return '<div class="rs-btns"><button type="button" class="rs-b rs-ghost" data-rs="menu">MENU</button>' +
       (standings ? '<button type="button" class="rs-b rs-ghost" data-rs="standings">STANDINGS</button>' : '') +
       (canMap ? '<button type="button" class="rs-b rs-ghost" data-rs="map">CHANGE MAP</button>' : '') +
-      '<button type="button" class="rs-b rs-go" data-rs="rematch">REMATCH</button></div>';
+      '<button type="button" class="rs-b rs-go" data-rs="rematch">REMATCH' + (document.documentElement.classList.contains('touch') ? '' : '<kbd>Space</kbd>') + '</button></div>';
   }
   function show(kind, html) {
     ensure(); root.dataset.kind = kind;
@@ -89,17 +89,23 @@
       '<div class="rs-scroll"><table><tr class="rs-h"><td>#</td><td>PLAYER</td><td>BEST</td><td>GAP</td></tr>' + rows + '</table></div>' + buttons(true));
   });
 
+  /* Space (or T) begins the run again, here and on the top 10 that comes first, unless somebody is typing a name */
+  addEventListener('keydown', function (e) {
+    if ((e.code !== 'Space' && e.code !== 'KeyT') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
+    if (!waiting && !(root && root.classList.contains('on'))) return; e.preventDefault(); e.stopImmediatePropagation(); waiting = false; act('rematch');
+  }, true);
+
   /* ---------- run tracking via window.__g.state() ---------- */
   function tick() {
     var g = window.__g; if (!g || !g.state) return;
     var st; try { st = g.state(); } catch (e) { return; }
-    if (st.running && (!prevRun || st.runTime < 0.2 && splits.length)) { splits = []; lastCp = -1; hide(); }
+    if (st.running && (!prevRun || st.runTime < 0.2 && splits.length)) { splits = []; lastCp = -1; waiting = false; hide(); }
     if (st.running && st.cpIdx > lastCp) { for (var k = lastCp + 1; k <= st.cpIdx; k++) splits.push(st.runTime); lastCp = st.cpIdx; }
     if (st.running && st.cpIdx < lastCp) { lastCp = st.cpIdx; splits.length = Math.max(0, st.cpIdx + 1); }
     if (st.finished && !prevFin && !hsActive()) {
-      splits.push(st.runTime);
+      splits.push(st.runTime); waiting = true;
       var t = st.runTime;
-      var wait = function () { var l = $('lb'); if (l && l.style.display !== 'none' && getComputedStyle(l).display !== 'none') return setTimeout(wait, 250); try { if (!__g.state().finished) return; } catch (e) {} /* a new run already started: never pop up mid-race */ var f = $('fin'); if (f) f.style.display = 'none'; showRun(t); }; setTimeout(wait, 900);
+      var wait = function () { if (!waiting) return; var l = $('lb'); if (l && l.style.display !== 'none' && getComputedStyle(l).display !== 'none') return setTimeout(wait, 250); try { if (!__g.state().finished) return; } catch (e) {} /* a new run already started: never pop up mid-race */ var f = $('fin'); if (f) f.style.display = 'none'; waiting = false; showRun(t); }; setTimeout(wait, 900);
     }
     prevFin = !!st.finished; prevRun = !!st.running;
   }

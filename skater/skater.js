@@ -15,7 +15,9 @@
   /* ---------- loading ---------- */
   function load() {
     if (P) return P;
-    var tl = new T.TextureLoader(), tex = function (n, srgb) { return new Promise(function (ok, no) { tl.load(BASE + n + V, function (t) { if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no); }); };
+    var tl = new T.TextureLoader(), own = window.createImageBitmap && /Chrome|Firefox/.test(navigator.userAgent), plain = function (n) { return new Promise(function (ok, no) { tl.load(BASE + n + V, ok, undefined, no); }); };
+    var beside = function (n) { /* the browser unpacks the picture beside the running game, otherwise that costs four frames at the worst moment */ return fetch(BASE + n + V).then(function (r) { if (!r.ok) throw new Error(n + ' ' + r.status); return r.blob(); }).then(function (b) { return createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }).then(function (i) { var t = new T.Texture(i); t.flipY = false; t.needsUpdate = true; return t; }).catch(function () { return plain(n); }); };
+    var tex = function (n, srgb) { return (own ? beside(n) : plain(n)).then(function (t) { if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }); };
     P = Promise.all([fetch(BASE + 'skater.bin' + V).then(function (r) { if (!r.ok) throw new Error('skater ' + r.status); return r.arrayBuffer(); }), tex('col.jpg', 1), tex('nor.jpg'), tex('mask.png')]).then(function (a) {
       var b = a[0], n = new DataView(b).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n, v = m.v, g = new T.BufferGeometry(), q = new Uint16Array(b.slice(o, o += v * 6)), p = new Float32Array(v * 3), i;
       for (i = 0; i < v * 3; i++) p[i] = m.lo[i % 3] + (m.hi[i % 3] - m.lo[i % 3]) * q[i] / 65535;
@@ -32,11 +34,15 @@
     for (i = 0; i < x.length; i += 3) { var h = u.getX(x[i]) * 2048, v = (1 - u.getY(x[i])) * 2048; (h < 230 && v > 402 && v < 462 ? k : a).push(x[i], x[i + 1], x[i + 2]); }
     x.set(a); x.set(k, a.length); for (n in g.attributes) b.setAttribute(n, g.attributes[n]); b.setIndex(g.index); b.setDrawRange(0, a.length); b.boundingSphere = g.boundingSphere; return b;
   }
-  function warm() { /* show him once, too small to see, so the first ghost of a run does not make the picture stutter */
-    var n = 0, s = null; (function go() {
-      var c = window.__ctx; if (!c || !c.scene || !c.camera) { if (n++ < 600) requestAnimationFrame(go); return; }
-      if (!s) { n = 0; s = make({ ghost: true }); s.root.scale.setScalar(1e-4); c.scene.add(s.root); }
-      s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n++ < 6) requestAnimationFrame(go); else { c.scene.remove(s.root); s.dispose(); }
+  var spare = null, turn = 0; /* he stays, never seen: without anybody using them his shaders would be thrown away again */
+  function warm() { /* show him once, too small to see and with the knife you picked, so that neither the pause screen nor the first ghost makes the picture stutter. Again after every change of world (curtain.js): another light and another fog need other shaders */
+    var n = 0, s = spare, made = false, mine = ++turn, pics = s ? [] : ['col', 'nor', 'mask']; if (D) (function go() {
+      var c = window.__ctx; if (mine !== turn) return; if (n++ > 900) { if (s) s.root.removeFromParent(); return; } if (!c || !c.scene || !c.camera) { requestAnimationFrame(go); return; }
+      if (!s) { var fin = 0; try { fin = parseInt(localStorage.getItem('skysurf_skin')) || 0; } catch (e) {} s = spare = make({ ghost: true, knife: window.__knifeId, finish: fin }); s.root.scale.setScalar(1e-4); }
+      if (!s.ready) { requestAnimationFrame(go); return; }
+      if (pics.length) { c.renderer.initTexture(D[pics.shift()]); requestAnimationFrame(go); return; } /* one picture at a time onto the graphics card */
+      if (!made) { made = true; n = 0; var on = function () { c.scene.add(s.root); go(); }; if (window.__compile) window.__compile(s.root).then(on, on); else on(); return; } /* his shaders are made beside the running game */
+      s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n < 8) requestAnimationFrame(go); else c.scene.remove(s.root);
     })();
   }
   function flag(o) { o.userData.noClear = 1; o.userData.noBatch = 1; o.userData.tcl = 1; return o; }
@@ -103,11 +109,11 @@
   }
 
   /* ---------- the ramp under him ---------- */
-  var CELL = 500, map = null, mapN = -1, SIZE = 1.4, hit = { d: 0, p: new T.Vector3(), n: new T.Vector3() }, tri = new T.Triangle(), vp = new T.Vector3(), vq = new T.Vector3();
+  var CELL = 500, map = null, mapN = -1, mapNo = 0, SIZE = 1.4, hit = { d: 0, p: new T.Vector3(), n: new T.Vector3() }, tri = new T.Triangle(), vp = new T.Vector3(), vq = new T.Vector3();
   function ground(p, reach) { /* the closest piece of track within reach: fills hit, or returns null */
     var L = window.__g && window.__g.tris, i, j, k, t; if (!L) return null;
-    if (mapN !== L.length) {
-      map = new Map(); mapN = L.length;
+    if (mapN !== L.length || mapNo !== window.__mapNo) { /* a new track */
+      map = new Map(); mapN = L.length; mapNo = window.__mapNo;
       for (i = 0; i < L.length; i++) {
         t = L[i]; var j1 = Math.floor(Math.max(t.a[0], t.b[0], t.c[0]) / CELL), k0 = Math.floor(Math.min(t.a[2], t.b[2], t.c[2]) / CELL), k1 = Math.floor(Math.max(t.a[2], t.b[2], t.c[2]) / CELL);
         for (j = Math.floor(Math.min(t.a[0], t.b[0], t.c[0]) / CELL); j <= j1; j++) for (k = k0; k <= k1; k++) { var key = j + ',' + k, a = map.get(key); if (!a) map.set(key, a = []); a.push(t); }
@@ -207,5 +213,5 @@
     }).catch(function () {});
     return S;
   }
-  window.Skater = { make: make, load: load, ready: function () { return !!D; }, _ground: ground, _knife: knife };
+  window.Skater = { make: make, load: load, warm: warm, ready: function () { return !!D; }, _ground: ground, _knife: knife };
 })();

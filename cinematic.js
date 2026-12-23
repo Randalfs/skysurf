@@ -80,7 +80,7 @@
         }
         if (t >= 1 && !done) finishIntro();
       };
-      function skip(e) { if (o.noSkip || done) return; if (e && e.type === 'keydown' && e.repeat) return; finishIntro(); }
+      function skip(e) { if (o.noSkip || done) return; if (e && e.type === 'keydown') { if (e.repeat) return; e.preventDefault(); e.stopImmediatePropagation(); } finishIntro(); } /* the key that skips the flight does nothing else: Esc would pause at once, Space restart */
       setTimeout(function () { addEventListener('keydown', skip, true); addEventListener('pointerdown', skip, true); }, 400);
       function finishIntro() {
         if (done) return; done = true;

@@ -1,4 +1,4 @@
-/* Premium control buttons: sound, fullscreen, phone/PC switch, touch controls */
+/* Premium control buttons: sound, fullscreen, phone/PC switch, touch controls. No blurred glass here: it lies over the moving picture, and blurring that again for every picture costs smoothness */
 :root {
   --bc-glass: linear-gradient(180deg, rgba(34, 40, 62, .78), rgba(14, 17, 30, .82));
   --bc-edge: rgba(255, 255, 255, .16);
@@ -14,12 +14,12 @@
   width: 44px !important; height: 44px !important; border-radius: 14px !important; padding: 0 !important;
   background: var(--bc-glass) !important; border: 1px solid var(--bc-edge) !important; box-shadow: var(--bc-hi), var(--bc-shadow) !important;
   color: var(--bc-text) !important; font-size: 0 !important; display: flex !important; align-items: center; justify-content: center;
-  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
   transition: transform .12s ease, background .2s, color .2s, border-color .2s; cursor: pointer;
 }
 #muteBtn:hover, #fsBtn:hover { border-color: rgba(94, 231, 255, .55) !important; color: #fff !important; }
 #muteBtn:active, #fsBtn:active { transform: scale(.94); }
 @media (max-width: 1360px) { html:not(.touch) #fsBtn::after { content: '(O)'; } } /* no room for the word next to the Controls tab */
+@media (max-width: 1290px) { html:not(.touch) .mn-tabs { padding-right: 104px; } html:not(.touch) .mn-tabs button { letter-spacing: 1px; } } /* in a small window these two buttons stand above the tabs' right end */
 #muteBtn.off { color: #ff7a8a !important; border-color: rgba(255, 122, 138, .45) !important; }
 
 /* phone / PC segmented switch */
@@ -27,7 +27,7 @@
   top: auto !important; bottom: max(8px, env(safe-area-inset-bottom)) !important; left: max(10px, var(--sal)) !important; right: auto !important; transform: none !important; height: auto !important; width: auto !important;
   display: inline-flex; gap: 2px; padding: 3px !important; border-radius: 999px !important;
   background: var(--bc-glass) !important; border: 1px solid var(--bc-edge) !important; box-shadow: var(--bc-hi), var(--bc-shadow);
-  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); font-size: 0 !important; cursor: pointer;
+  font-size: 0 !important; cursor: pointer;
 }
 #inpSw .seg { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; color: rgba(238, 243, 255, .6);
   font: 700 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: .1em; text-transform: uppercase; transition: background .2s, color .2s; }
@@ -38,7 +38,6 @@
 #tc .b {
   border-radius: 18px !important; background: var(--bc-glass) !important; border: 1px solid var(--bc-edge) !important;
   box-shadow: var(--bc-hi), var(--bc-shadow) !important; color: var(--bc-text) !important;
-  backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
   flex-direction: column; gap: 4px; font: 700 9px/1 system-ui, -apple-system, sans-serif !important; letter-spacing: .12em !important;
   transition: transform .1s ease, background .15s, border-color .15s;
 }
@@ -53,7 +52,7 @@
 #tc .sup { border-radius: 4px 16px 16px 4px !important; left: max(74px, calc(var(--sal) + 56px)) !important; }
 #tc .sens-cap { position: absolute; left: max(18px, var(--sal)); bottom: 82px; width: 110px; text-align: center;
   color: rgba(238, 243, 255, .55); font: 700 9px system-ui; letter-spacing: .18em; text-shadow: 0 1px 3px #000; pointer-events: none; }
-#tc .hint { padding: 6px 12px; border-radius: 999px; background: rgba(10, 14, 28, .55); backdrop-filter: blur(8px); letter-spacing: .04em; }
+#tc .hint { padding: 6px 12px; border-radius: 999px; background: rgba(10, 14, 28, .66); letter-spacing: .04em; }
 
 #a2hs { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 14, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 16px; }
 #a2hs .a2-card { width: min(420px, 100%); max-height: 100%; overflow: hidden; padding: 18px 20px; border-radius: 20px; background: linear-gradient(180deg, rgba(34,40,62,.96), rgba(14,17,30,.97)); border: 1px solid rgba(255,255,255,.16);

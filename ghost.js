@@ -180,6 +180,9 @@
     if (better && lsSet('skysurf_ghost_' + mapId, data)) { toast('GHOST SAVED'); loadPB(); }
   }
 
+  /* another map: its own ghosts, and what was written down of the last run does not belong to it */
+  addEventListener('skysurf:map', function () { disposeGhost(pb); disposeGhost(world); pb = world = mapId = last = null; prevRun = prevFin = false; prevRT = recN = 0; recOver = false; });
+
   function frame(now) {
     requestAnimationFrame(frame);
     var g = window.__g, ctx = window.__ctx; if (!g || !ctx || !g.state) return;
