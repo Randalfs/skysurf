@@ -1310,7 +1310,7 @@ const TrackClear = (() => {
   }
   fill();
   const eachTri = (o, fn, line = wide, CR = 1000) => {
-    const g = o.geometry, P = g.attributes.position, ix = g.index, n = (ix ? ix.count : P.count) / 3, V = [0, 1, 2].map(() => new THREE.Vector3()), t = { a: [0, 0, 0], b: [0, 0, 0], c: [0, 0, 0] }, T = [t.a, t.b, t.c];
+    const g = o.geometry, P = g.attributes.position, ix = g.index, n = Math.floor((ix ? ix.count : P.count) / 3), V = [0, 1, 2].map(() => new THREE.Vector3()), t = { a: [0, 0, 0], b: [0, 0, 0], c: [0, 0, 0] }, T = [t.a, t.b, t.c];
     for (let k = 0; k < n; k++) {
       for (let j = 0; j < 3; j++) V[j].fromBufferAttribute(P, ix ? ix.getX(k * 3 + j) : k * 3 + j).applyMatrix4(o.matrixWorld).toArray(T[j]);
       const x0 = Math.min(t.a[0], t.b[0], t.c[0]) - CR, x1 = Math.max(t.a[0], t.b[0], t.c[0]) + CR, y0 = Math.min(t.a[1], t.b[1], t.c[1]) - CR, y1 = Math.max(t.a[1], t.b[1], t.c[1]) + CR, z0 = Math.min(t.a[2], t.b[2], t.c[2]) - CR, z1 = Math.max(t.a[2], t.b[2], t.c[2]) + CR;
@@ -1320,7 +1320,7 @@ const TrackClear = (() => {
   };
   const crosses = o => !!(o.geometry.attributes.position && eachTri(o, () => true));
   const cut = (o, line, CR) => {
-    const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3, bad = new Set(); eachTri(o, k => { bad.add(k); }, line, CR); if (!bad.size) return;
+    const g = o.geometry, n = Math.floor((g.index ? g.index.count : g.attributes.position.count) / 3) /* clouds of points are not always a multiple of three, and one corner too many makes the graphics card refuse all of it */, bad = new Set(); eachTri(o, k => { bad.add(k); }, line, CR); if (!bad.size) return;
     if (n <= 12) { if (!line) o.visible = false; return; }
     const idx = []; for (let k = 0; k < n; k++) if (!bad.has(k)) for (let j = 0; j < 3; j++) idx.push(g.index ? g.index.getX(k * 3 + j) : k * 3 + j); g.setIndex(idx);
   };
