@@ -283,7 +283,7 @@ function layFinish() { // finish platform + back wall
   const ft = checker(8); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(6, Math.max(1, len / 330));
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, len), new THREE.MeshPhysicalMaterial({ map: ft, roughness: .35, clearcoat: .8, clearcoatRoughness: .15, metalness: .05 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, 1.5, dz * len / 2); floor.receiveShadow = true; G.add(floor); finishMats.push(floor.material);
-  const glow = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+  const glows = {}, glow = c => glows[c] || (glows[c] = new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); /* same colour, same material: batcher.js can draw them together */
   [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.BoxGeometry(28, 8, len), glow(0x38f5ff)); e.position.set(s * (half - 14), 4, dz * len / 2); G.add(e); });
   // FINISH arch at the entry
   const archMat = new THREE.MeshPhysicalMaterial({ color: 0x23262e, metalness: .85, roughness: .28, clearcoat: .5 });
@@ -505,7 +505,7 @@ function spawnAt(i, s, o, v) { // on the ramp surface, already moving down-cours
   yaw = -q.th; pitch = 0; curIdx = i; grounded = false; sync = 0; ppos.copy(pos);
 }
 const spawnStart = () => spawnAt(MAP.start ? MAP.start.i : 3, MAP.start ? MAP.start.s : -1, MAP.start && MAP.start.o);
-function restartRun() { cpIdx = -1; fallCp = -2; fallN = 0; cpTime = 0; slowT = goneT = 0; goneAt = -1; slowCp = -2; running = true; finished = false; runTime = 0; spawnStart(); $('fin').style.display = 'none'; }
+function restartRun() { if (playing) Q.sharper(); cpIdx = -1; fallCp = -2; fallN = 0; cpTime = 0; slowT = goneT = 0; goneAt = -1; slowCp = -2; running = true; finished = false; runTime = 0; spawnStart(); $('fin').style.display = 'none'; }
 /* Nobody may fall in the same place for ever. A place to come back to has enough ramp ahead and gives enough speed for the next gap.
    Who falls three times without reaching the next checkpoint is put on the first good ramp behind the place where he lost the ramp, and further on with every fall. */
 const BACK_V = 1200, AHEAD = 7;
@@ -875,7 +875,7 @@ const Q = (() => {
   const put = s => { if (qScale === s) return; qScale = s; renderer.setPixelRatio(basePR()); resize(); };
   const set = (l, keep) => { lv = l; n = late = sum = bad = good = 0; hold = 20; put(LV[l]); if (keep) try { localStorage.setItem('skysurf_lv_' + key, l + '@' + Math.round(full() / 1e5)); } catch (e) {} };
   function world(id) { /* where to begin: the level that was good here last time on this screen, else about as many points as a good laptop draws in time */
-    key = id; if (qMode !== 'auto') return; let l = 0; while (l < LV.length - 1 && full() * LV[l] * LV[l] > BUDGET) l++;
+    key = id; if (qMode !== 'auto') { mode(); return; } let l = 0; while (l < LV.length - 1 && full() * LV[l] * LV[l] > BUDGET) l++;
     const m = /^(\d)@(\d+)$/.exec(localStorage.getItem('skysurf_lv_' + id) || ''); if (m && Math.abs(m[2] * 1e5 / full() - 1) < .15) l = Math.min(LV.length - 1, +m[1]); was = idle = 0; set(l);
   }
   function mode() { if (qMode === 'auto') world(key); else put({ high: 1, med: .75, low: .5 }[qMode] || 1); }
@@ -1270,7 +1270,7 @@ function setTheme(id) {
   if (window.ThemeMusic) ThemeMusic.set(themeId); if (window.Ambience) Ambience.set(themeId); if (window.Loco) Loco.set(themeId);
   const sel = $('themeSel'); if (sel) sel.value = themeId;
   /* merge scenery that stays still into a few big meshes (fewer draw calls) once the theme has settled */
-  if (window.StaticBatch && localStorage.getItem('skysurf_batch') !== '0') StaticBatch.watch(scene, 2200, o => o === rampMeshRef || (typeof TrackClear !== 'undefined' && TrackClear && (o.isMesh || o.isInstancedMesh) && !o.userData.tcl), r => { window.__batchInfo = r; });
+  if (window.StaticBatch && localStorage.getItem('skysurf_batch') !== '0') StaticBatch.watch(scene, 2200, o => o === rampMeshRef || (typeof TrackClear !== 'undefined' && TrackClear && (o.isMesh || o.isInstancedMesh) && !o.userData.tcl && !o.userData.track), r => { window.__batchInfo = r; drawOnce(scene); }); /* and once more for what the world built a little later */
 }
 
 /* custom maps bend the track through scenery that themes laid out for the straight course: hide anything in the flight corridor */
