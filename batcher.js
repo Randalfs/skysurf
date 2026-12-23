@@ -1,12 +1,16 @@
-/* StaticBatch: cuts draw calls by merging scenery meshes that never move.
-   A mesh is merged only if: it is a plain Mesh (not instanced/skinned/morphed, single material, no geometry groups),
-   it is visible, and its world matrix stayed identical over a watch window (so anything animated is left alone).
-   Meshes are grouped by material + attribute layout + spatial cell (so frustum culling still works), baked into world
-   space and drawn as one mesh per group. Originals are only hidden (themes still own and dispose them); undo() restores. */
+/* StaticBatch: fewer draw steps, the same picture.
+   1. Scenery that never moves: meshes and line drawings that share a material become one mesh per piece of land (so what is behind you still costs nothing), baked into world space.
+      "Never moves" = its place in the world stayed the same during a watch window; anything animated is left alone.
+      The originals are only hidden: worlds still own them and throw them away. If a world later moves, hides, changes or removes one, the piece it is in is taken apart and put together again without it.
+      The work is done in slices of a few thousandths of a second, so no picture comes late because of it.
+   2. Sprites that share a material (clouds, haze) are drawn together, from far to near like before. They may move and fade.
+   game.js calls watch() after every change of world, tick() once per picture, draw(camera) right before the world is drawn, undo() before the world goes. */
 (function () {
-  var T = window.THREE, SB = {}, merged = [], hidden = [], pending = null, CELL = 1200, MAXV = 400000;
+  var T = window.THREE, SB = {}, CELL = 3000, PIECE = 40000, pieces = [], bundles = [], hidden = [], queue = [], pending = null, scene = null, finished = null, turn = 0, info = null;
   function visibleChain(o) { for (var p = o; p; p = p.parent) if (!p.visible) return false; return true; }
+  function attached(o) { for (var p = o; p; p = p.parent) if (p.isScene) return true; return false; }
   function sig(g) { var k = Object.keys(g.attributes).sort(); return k.map(function (n) { var a = g.attributes[n]; return n + a.itemSize + (a.normalized ? 'n' : '') + a.array.constructor.name; }).join(',') + (g.index ? '|i' : '|n'); }
+  function version(g) { var v = g.index ? g.index.version : 0; for (var n in g.attributes) { var a = g.attributes[n]; v += a.isInterleavedBufferAttribute ? a.data.version : a.version; } return v; }
   function unsafeMaterial(m) {
     /* custom vertex code that reads object-space position/transformed or the object's own transform would change once baked to world space */
     var src = m.isShaderMaterial ? (m.vertexShader || '') : (m.onBeforeCompile && m.onBeforeCompile.toString().length > 40 ? m.onBeforeCompile.toString() : '');
@@ -15,93 +19,144 @@
     var s = src.replace(/vec4\s*\(\s*(position|transformed)\s*,\s*1\.0\s*\)/g, '').replace(/#include\s*<[a-z_]+>/g, '');
     return /\bposition\b|\btransformed\b/.test(s);
   }
-  function candidates(scene, skip) {
-    var out = [];
+  function groupOrder(o) { for (var p = o.parent; p; p = p.parent) if (p.isGroup) return p.renderOrder; return 0; }
+  function candidates(skip) {
+    var out = [], P = T.Object3D.prototype;
     scene.traverse(function (o) {
-      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isPoints || o.isLine) return;
-      if (skip && skip(o)) return;
-      if (Array.isArray(o.material) || !o.material || o.morphTargetInfluences || (o.geometry && o.geometry.groups && o.geometry.groups.length > 1)) return;
-      if (o.userData.noBatch || typeof o.userData.update === 'function' || o.onBeforeRender !== T.Object3D.prototype.onBeforeRender) return;
-      if (!o.geometry || !o.geometry.attributes.position || o.geometry.attributes.position.count > 60000) return;
-      if (!visibleChain(o)) return;
+      if (!(o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isBatchedMesh) && !o.isLineSegments) return;
+      if (skip && skip(o)) return; var g = o.geometry, m = o.material;
+      if (!m || Array.isArray(m) || !g || !g.attributes.position || g.attributes.position.count > 60000 || o.morphTargetInfluences || g.drawRange.start || g.drawRange.count !== Infinity) return;
+      if (o.userData.noBatch || o.userData.batched || typeof o.userData.update === 'function' || o.onBeforeRender !== P.onBeforeRender || o.onAfterRender !== P.onAfterRender || o.customDepthMaterial || o.layers.mask !== 1) return;
+      if (groupOrder(o) || !visibleChain(o)) return;
       out.push(o);
     });
     return out;
   }
-  /* watch(scene, ms, skip): snapshot matrices now, merge after ms if they did not move */
-  SB.watch = function (scene, ms, skip, done) {
-    SB.cancel();
-    scene.updateMatrixWorld(true);
-    var list = candidates(scene, skip), snap = list.map(function (o) { return o.matrixWorld.elements.slice(); });
+
+  /* ---------- 1. scenery that never moves ---------- */
+  /* watch(scene, ms, skip, done): note where everything is now, merge after ms what is still there */
+  SB.watch = function (sc, ms, skip, done) {
+    SB.cancel(); scene = sc; scene.updateMatrixWorld(true); bundle();
+    var list = candidates(skip), snap = list.map(function (o) { return { m: o.matrixWorld.elements.slice(), v: version(o.geometry), mat: o.material }; });
     pending = setTimeout(function () {
       pending = null; scene.updateMatrixWorld(true);
-      var still = list.filter(function (o, i) { if (!o.parent || !visibleChain(o)) return false; var e = o.matrixWorld.elements, s = snap[i]; for (var k = 0; k < 16; k++) if (Math.abs(e[k] - s[k]) > 1e-5) return false; return true; });
-      var r = SB.merge(scene, still); if (done) done(r);
+      var still = list.filter(function (o, i) { var s = snap[i]; return o.parent && attached(o) && visibleChain(o) && o.material === s.mat && version(o.geometry) === s.v && same(o.matrixWorld.elements, s.m); });
+      info = { candidates: list.length, merged: 0, into: 0 }; finished = done; plan(still);
     }, ms);
   };
-  SB.cancel = function () { if (pending) { clearTimeout(pending); pending = null; } };
-  SB.merge = function (scene, list) {
-    var groups = {}, nm = new T.Matrix3(), v = new T.Vector3(), before = list.length;
+  SB.cancel = function () { if (pending) { clearTimeout(pending); pending = null; } queue.length = 0; finished = null; };
+  function same(a, b) { for (var k = 0; k < 16; k++) if (Math.abs(a[k] - b[k]) > 1e-4 * Math.max(1, Math.abs(b[k]) * .01)) return false; return true; }
+  var v = new T.Vector3();
+  function plan(list) { /* what belongs together: same material, same kind of data, same piece of land */
+    var groups = {}, unsafe = new Map();
     list.forEach(function (o) {
-      var m = o.material; if (unsafeMaterial(m)) return;
-      var bb = o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere); v.copy(bb.center).applyMatrix4(o.matrixWorld);
-      var key = m.uuid + '|' + sig(o.geometry) + '|' + o.renderOrder + '|' + (o.frustumCulled ? 1 : 0) + '|' + o.castShadow + o.receiveShadow + '|' + Math.floor(v.x / CELL) + ',' + Math.floor(v.z / CELL);
+      var m = o.material, g = o.geometry; if (!unsafe.has(m)) unsafe.set(m, unsafeMaterial(m)); if (unsafe.get(m)) return;
+      if (!g.boundingSphere) g.computeBoundingSphere(); v.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
+      var key = [o.isLineSegments ? 'l' : 'm', m.uuid, sig(g), o.renderOrder, o.frustumCulled ? 1 : 0, o.castShadow, o.receiveShadow, Math.floor(v.x / CELL), Math.floor(v.z / CELL)].join('|');
       (groups[key] = groups[key] || []).push(o);
     });
-    var made = 0, removed = 0;
     Object.keys(groups).forEach(function (key) {
-      var g = groups[key]; if (g.length < 2) return;
-      var total = 0; g.forEach(function (o) { total += o.geometry.attributes.position.count; }); if (total > MAXV) return;
-      var g0 = g[0].geometry, names = Object.keys(g0.attributes), out = new T.BufferGeometry(), idx = [], off = 0, arrs = {};
-      names.forEach(function (n) { var a = g0.attributes[n]; arrs[n] = new a.array.constructor(total * a.itemSize); });
-      g.forEach(function (o) {
-        var geo = o.geometry, cnt = geo.attributes.position.count, mw = o.matrixWorld; nm.getNormalMatrix(mw);
-        names.forEach(function (n) {
-          var a = geo.attributes[n], dst = arrs[n], isz = a.itemSize, i;
-          if (n === 'position') for (i = 0; i < cnt; i++) { v.fromBufferAttribute(a, i).applyMatrix4(mw); dst[(off + i) * 3] = v.x; dst[(off + i) * 3 + 1] = v.y; dst[(off + i) * 3 + 2] = v.z; }
-          else if (n === 'normal') for (i = 0; i < cnt; i++) { v.fromBufferAttribute(a, i).applyMatrix3(nm).normalize(); var s = a.normalized ? 127 : 1; dst[(off + i) * 3] = v.x * s; dst[(off + i) * 3 + 1] = v.y * s; dst[(off + i) * 3 + 2] = v.z * s; }
-          else if (n === 'tangent') for (i = 0; i < cnt; i++) { v.set(a.getX(i), a.getY(i), a.getZ(i)).transformDirection(mw); dst[(off + i) * 4] = v.x; dst[(off + i) * 4 + 1] = v.y; dst[(off + i) * 4 + 2] = v.z; dst[(off + i) * 4 + 3] = a.getW(i); }
-          else if (a.isInterleavedBufferAttribute) for (i = 0; i < cnt; i++) for (var c = 0; c < isz; c++) dst[(off + i) * isz + c] = a.getComponent ? a.getComponent(i, c) : [a.getX(i), a.getY(i), a.getZ(i), a.getW(i)][c];
-          else dst.set(a.array.subarray(0, cnt * isz), off * isz);
-        });
-        var flip = mw.determinant() < 0;
-        if (geo.index) { var ia = geo.index.array; for (var k = 0; k < ia.length; k += 3) { if (flip) idx.push(ia[k] + off, ia[k + 2] + off, ia[k + 1] + off); else idx.push(ia[k] + off, ia[k + 1] + off, ia[k + 2] + off); } }
-        else if (flip) for (var q = 0; q < cnt; q += 3) idx.push(off + q, off + q + 2, off + q + 1);
-        off += cnt;
-      });
-      names.forEach(function (n) { var a = g0.attributes[n]; out.setAttribute(n, new T.BufferAttribute(arrs[n], a.itemSize, a.normalized)); });
-      if (g0.index || idx.length) out.setIndex(idx);
-      out.computeBoundingSphere(); out.computeBoundingBox();
-      var mesh = new T.Mesh(out, g[0].material); mesh.renderOrder = g[0].renderOrder; mesh.frustumCulled = g[0].frustumCulled; mesh.castShadow = g[0].castShadow; mesh.receiveShadow = g[0].receiveShadow; mesh.matrixAutoUpdate = false; mesh.userData.batched = true;
-      mesh.userData.noClear = 1; scene.add(mesh); merged.push(mesh); made++;
-      g.forEach(function (o) { hideTracked(o); removed++; });
+      var piece = [], n = 0; groups[key].forEach(function (o) { var c = o.geometry.attributes.position.count; if (piece.length && n + c > PIECE) { if (piece.length > 1) queue.push(piece); piece = []; n = 0; } piece.push(o); n += c; });
+      if (piece.length > 1) queue.push(piece);
     });
-    return { candidates: before, merged: removed, into: made };
-  };
-  /* hide an original but keep watching its 'visible' flag: if the theme later shows or hides it on purpose,
-     the baked copy would be wrong, so the whole batch is dropped and everything goes back to normal */
-  var tripped = false;
-  function hideTracked(o) {
-    var want = true;
-    Object.defineProperty(o, 'visible', { configurable: true, enumerable: true,
-      get: function () { return false; },
-      set: function (v) { if (v !== want) { want = v; tripped = true; } } });
-    o.userData.__sbWant = function () { return want; };
-    hidden.push(o);
   }
-  function restore(o) { var w = o.userData.__sbWant ? o.userData.__sbWant() : true; delete o.visible; o.visible = w; delete o.userData.__sbWant; }
-  var tk = 0;
-  function attached(o) { for (var p = o; p; p = p.parent) if (p.isScene) return true; return false; }
-  SB.tick = function () {
-    if (!tripped && hidden.length && (++tk % 30) === 0) for (var i = 0; i < hidden.length; i++) if (!attached(hidden[i])) { tripped = true; break; }
-    if (tripped) { tripped = false; SB.undo(); SB.lastTrip = true; }
+  function bake(g) {
+    var g0 = g[0].geometry, names = Object.keys(g0.attributes), nv = 0, ni = 0, flips = false, out = new T.BufferGeometry(), arrs = {}, off = 0, at = 0, nm = new T.Matrix3(), idx = null, i, c, k;
+    g.forEach(function (o) { nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; if (o.matrixWorld.determinant() < 0) flips = true; });
+    var lines = !!g[0].isLineSegments; if (lines) flips = false; names.forEach(function (n) { var a = g0.attributes[n]; arrs[n] = new a.array.constructor(nv * a.itemSize); });
+    if (g0.index || flips) idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    g.forEach(function (o) {
+      var geo = o.geometry, cnt = geo.attributes.position.count, mw = o.matrixWorld, e = mw.elements; nm.getNormalMatrix(mw);
+      names.forEach(function (n) {
+        var a = geo.attributes[n], dst = arrs[n], isz = a.itemSize, q = off * isz, plain = !a.isInterleavedBufferAttribute, src = a.array, x, y, z;
+        if (n === 'position') for (i = 0; i < cnt; i++, q += 3) {
+          if (plain && !a.normalized) { x = src[i * 3]; y = src[i * 3 + 1]; z = src[i * 3 + 2]; } else { x = a.getX(i); y = a.getY(i); z = a.getZ(i); }
+          dst[q] = e[0] * x + e[4] * y + e[8] * z + e[12]; dst[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; dst[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        }
+        else if (n === 'normal') for (i = 0; i < cnt; i++, q += 3) { v.fromBufferAttribute(a, i).applyMatrix3(nm).normalize(); var s = a.normalized ? 127 : 1; dst[q] = v.x * s; dst[q + 1] = v.y * s; dst[q + 2] = v.z * s; }
+        else if (n === 'tangent') for (i = 0; i < cnt; i++, q += 4) { v.set(a.getX(i), a.getY(i), a.getZ(i)).transformDirection(mw); dst[q] = v.x; dst[q + 1] = v.y; dst[q + 2] = v.z; dst[q + 3] = a.getW(i); }
+        else if (!plain) for (i = 0; i < cnt; i++) for (c = 0; c < isz; c++) dst[q++] = a.data.array[i * a.data.stride + a.offset + c];
+        else dst.set(src.subarray(0, cnt * isz), q);
+      });
+      if (idx) {
+        var ia = geo.index ? geo.index.array : null, m = ia ? geo.index.count : cnt, flip = !lines && mw.determinant() < 0;
+        if (flip) for (k = 0; k < m; k += 3) { idx[at++] = off + (ia ? ia[k] : k); idx[at++] = off + (ia ? ia[k + 2] : k + 2); idx[at++] = off + (ia ? ia[k + 1] : k + 1); }
+        else for (k = 0; k < m; k++) idx[at++] = off + (ia ? ia[k] : k);
+      }
+      off += cnt;
+    });
+    names.forEach(function (n) { var a = g0.attributes[n]; out.setAttribute(n, new T.BufferAttribute(arrs[n], a.itemSize, a.normalized)); });
+    if (idx) out.setIndex(new T.BufferAttribute(idx, 1)); out.computeBoundingSphere();
+    var first = g[0], mesh = lines ? new T.LineSegments(out, first.material) : new T.Mesh(out, first.material);
+    mesh.renderOrder = first.renderOrder; mesh.frustumCulled = first.frustumCulled; mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; mesh.matrixAutoUpdate = false; mesh.userData.batched = true; mesh.userData.noClear = 1; mesh.userData.tcl = 1;
+    return mesh;
+  }
+  function join(list) {
+    list = list.filter(function (o) { return !o.userData.__sbOut && attached(o) && visibleChain(o); }); if (list.length < 2) return;
+    list.forEach(function (o) { o.updateWorldMatrix(true, false); }); var p = { mesh: bake(list), list: [], dirty: false }; scene.add(p.mesh);
+    list.forEach(function (o) { var h = { o: o, piece: p, auto: o.matrixAutoUpdate, at: o.matrixWorld.elements.slice(), mat: o.material, geo: o.geometry, ver: version(o.geometry), want: true }; hide(h, function () { out(h); }); o.matrixAutoUpdate = false; p.list.push(h); hidden.push(h); });
+    pieces.push(p); if (info) { info.merged += list.length; info.into++; }
+  }
+  /* hide an original, but notice when its world shows or hides it on purpose */
+  function hide(h, changed) {
+    Object.defineProperty(h.o, 'visible', { configurable: true, enumerable: true, get: function () { return false; }, set: function (x) { if (x !== h.want) { h.want = x; if (changed) changed(); } } });
+  }
+  function show(h) { delete h.o.visible; h.o.visible = h.want; if (h.auto !== undefined) h.o.matrixAutoUpdate = h.auto; }
+  function out(h) { h.o.userData.__sbOut = 1; h.piece.dirty = true; }
+  var mw = new T.Matrix4();
+  function strayed(h) { /* moved, repainted, reshaped or gone since it was merged? */
+    var o = h.o; if (o.material !== h.mat || o.geometry !== h.geo || !attached(o) || version(o.geometry) !== h.ver) return true;
+    if (h.auto) o.updateMatrix(); mw.multiplyMatrices(o.parent.matrixWorld, o.matrix); return !same(mw.elements, h.at);
+  }
+  function apart(p) { scene.remove(p.mesh); p.mesh.geometry.dispose(); p.list.forEach(show); hidden = hidden.filter(function (h) { return h.piece !== p; }); queue.push(p.list.map(function (h) { return h.o; })); }
+  /* once per picture. free: nobody is riding, so there is more time */
+  SB.tick = function (free) {
+    for (var i = Math.min(hidden.length, 40); i > 0; i--) { turn = (turn + 1) % hidden.length; var h = hidden[turn]; if (!h.piece.dirty && strayed(h)) out(h); }
+    if (pieces.some(function (p) { return p.dirty; })) { SB.lastTrip = (SB.lastTrip || 0) + 1; pieces = pieces.filter(function (p) { if (p.dirty) apart(p); return !p.dirty; }); }
+    if (!queue.length) return; var t0 = performance.now(), ms = free ? 9 : 2; do join(queue.shift()); while (queue.length && performance.now() - t0 < ms);
+    if (!queue.length && finished) { var f = finished; finished = null; f(info); }
   };
+
+  /* ---------- 2. sprites ---------- */
+  var FAR = [24000, 12000, 6000, 2500, -1e9], quad = null, keys = new Float32Array(64), eye = new T.Vector3(), fwd = new T.Vector3(), fr = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere();
+  function together(sh) { /* the place and size of a sprite come from the instance instead of the object */
+    sh.vertexShader = sh.vertexShader.replace('vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );', '#ifdef USE_INSTANCING\n#define modelMatrix instanceMatrix\nvec4 mvPosition = viewMatrix * vec4( instanceMatrix[ 3 ].xyz, 1.0 );\n#else\nvec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );\n#endif');
+  }
+  function bundle() {
+    var by = new Map(), none = T.Material.prototype.onBeforeCompile;
+    scene.traverse(function (o) { if (!o.isSprite || !o.material || !o.material.isSpriteMaterial || o.userData.noBatch || o.layers.mask !== 1 || groupOrder(o) || (o.material.onBeforeCompile !== none && o.material.onBeforeCompile !== together)) return; var k = o.material.uuid + '|' + o.renderOrder + '|' + o.center.x + '|' + o.center.y; if (!by.has(k)) by.set(k, []); by.get(k).push(o); });
+    by.forEach(function (list) {
+      if (list.length < 8) return; var m = list[0].material; if (m.onBeforeCompile !== together) { m.onBeforeCompile = together; m.needsUpdate = true; }
+      if (!quad) { quad = new T.BufferGeometry(); quad.setAttribute('position', new T.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); quad.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); quad.setIndex([0, 1, 2, 0, 2, 3]); }
+      var b = { list: [], order: new Uint16Array(list.length), meshes: FAR.map(function () { /* one draw step for each distance, so that the clouds of the other materials come in between at the right depth */
+        var x = new T.InstancedMesh(quad, m, list.length); x.instanceMatrix.setUsage(T.DynamicDrawUsage); x.center = list[0].center; x.renderOrder = list[0].renderOrder; x.frustumCulled = false; x.matrixAutoUpdate = false; x.count = 0; x.visible = false; x.userData.batched = true; x.userData.noClear = 1; x.userData.tcl = 1; x.userData.noBatch = 1; scene.add(x); return x; }) };
+      list.forEach(function (o) { var h = { o: o, want: o.visible }; hide(h); b.list.push(h); }); if (keys.length < list.length) keys = new Float32Array(list.length); bundles.push(b);
+    });
+  }
+  /* right before the world is drawn: which ones the camera sees, from far to near */
+  SB.draw = function (cam) {
+    if (!bundles.length) return; cam.updateMatrixWorld(); fr.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); var w = cam.matrixWorldInverse.elements; eye.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(fwd);
+    for (var bi = 0; bi < bundles.length; bi++) {
+      var b = bundles[bi], n = 0, i, e, L = b.list, ord = b.order;
+      for (i = 0; i < L.length; i++) {
+        if (!L[i].want) continue; var o = L[i].o, p = o.parent; while (p && p.visible && !p.isScene) p = p.parent; if (!p || !p.visible) continue;
+        e = o.matrixWorld.elements; ball.center.set(e[12], e[13], e[14]); ball.radius = .7072 * Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6])); if (!fr.intersectsSphere(ball)) continue;
+        keys[i] = -(w[2] * e[12] + w[6] * e[13] + w[10] * e[14] + w[14]); ord[n++] = i;
+      }
+      var seen = ord.subarray(0, n); seen.sort(farFirst); i = 0;
+      for (var r = 0; r < FAR.length; r++) {
+        var x = b.meshes[r], a = x.instanceMatrix.array, c = 0, sum = 0;
+        for (; i < n && keys[seen[i]] > FAR[r]; i++, c++) { e = L[seen[i]].o.matrixWorld.elements; for (var k = 0; k < 16; k++) a[c * 16 + k] = e[k]; sum += keys[seen[i]]; }
+        x.count = c; x.visible = c > 0; if (c) { x.instanceMatrix.needsUpdate = true; x.matrixWorld.setPosition(eye.x + fwd.x * sum / c, eye.y + fwd.y * sum / c, eye.z + fwd.z * sum / c); } /* only to be sorted among the other see-through things */
+      }
+    }
+  };
+  function farFirst(a, b) { return keys[b] - keys[a]; }
+
   SB.undo = function () {
-    SB.cancel();
-    merged.forEach(function (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); });
-    hidden.forEach(restore);
-    merged = []; hidden = [];
+    SB.cancel(); pieces.forEach(function (p) { if (p.mesh.parent) p.mesh.parent.remove(p.mesh); p.mesh.geometry.dispose(); }); hidden.forEach(function (h) { show(h); delete h.o.userData.__sbOut; });
+    bundles.forEach(function (b) { b.list.forEach(show); b.meshes.forEach(function (x) { if (x.parent) x.parent.remove(x); x.dispose(); }); }); pieces = []; hidden = []; bundles = []; SB.lastTrip = 0;
   };
-  SB.audit = function () { return { hidden: hidden.length, merged: merged.length, tripped: !!SB.lastTrip }; };
+  SB.audit = function () { return { hidden: hidden.length, merged: pieces.length, waiting: queue.length, sprites: bundles.reduce(function (s, b) { return s + b.list.length; }, 0), apart: SB.lastTrip || 0 }; };
   window.StaticBatch = SB;
 })();

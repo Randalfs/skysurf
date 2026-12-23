@@ -6,6 +6,7 @@
 
 html:not(.touch) #fsBtn{width:auto!important;padding:0 14px 0 10px!important;border-radius:21px!important;display:flex!important;align-items:center;gap:6px}
 html:not(.touch) #fsBtn::after{content:'FULLSCREEN (O)';font:800 11px/1 system-ui,sans-serif;letter-spacing:.08em}
+html:not(.touch):fullscreen #fsBtn::after{content:'EXIT FULLSCREEN (O)'}
 html:not(.touch) #fsBtn{right:62px!important}
 </style>
 <script>(function(){var h=document.documentElement,q=location.search,m=/[?&]touch=1/.test(q)?'touch':/[?&]pc=1/.test(q)?'pc':null,s=null;try{s=localStorage.getItem('skysurf_input')}catch(e){}var a=matchMedia('(pointer: coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);if((m||s||(a?'touch':'pc'))==='touch')h.classList.add('touch');h.classList.add('booting');function done(){requestAnimationFrame(function(){requestAnimationFrame(function(){h.classList.remove('booting');var b=document.getElementById('bootL');if(b)setTimeout(function(){b.remove()},400)})})}addEventListener('DOMContentLoaded',function(){setTimeout(done,250)});setTimeout(function(){h.classList.remove('booting')},8000)})();</script>
@@ -155,13 +156,13 @@ html:not(.touch) #maps .map{flex:none}
   <div id="wname"></div>
   <div id="state">AIRBORNE</div>
   <div id="bar"><i id="prog"></i></div><div id="syncw" style="bottom:22px"><div id="sync"></div></div>
-  <div id="help">MOUSE aim &amp; steer · SPACE hop (hold) · M A/D strafing · 1-9/wheel knife · F inspect · V finish · B glove skin · click slash · G theme<br>R respawn · T restart run · ESC menu</div>
+  <div id="help">MOUSE aim &amp; steer · SPACE restart from the start · R back to the checkpoint · ESC pause<br>M A/D strafing · 1-9/wheel knife · F inspect · V finish · B glove skin · click slash · G theme</div>
 </div>
-<div id="fin"><h2>FINISH!</h2><div id="ft"></div><p id="fb"></p><p>Press T to run again</p></div>
+<div id="fin"><h2>FINISH!</h2><div id="ft"></div><p id="fb"></p><p>Press SPACE to run again</p></div>
 <div id="overlay">
   <div class="mn-shell">
     <section class="mn-left">
-      <div class="mn-logo"><h1>SKYSURF</h1><span class="mn-tag">browser surf · mouse + jump</span></div>
+      <div class="mn-logo"><h1>SKYSURF</h1><span class="mn-tag">browser surf · mouse only</span></div>
       <div class="mn-label">Select map</div>
       <div id="maps"></div>
       <div id="go"><span>PLAY</span><small>click · ESC to pause</small></div>
@@ -201,14 +202,14 @@ html:not(.touch) #maps .map{flex:none}
       <div class="mn-pane" data-pane="controls">
         <div class="mn-field" id="sens"><span>Sensitivity</span><input id="sensr" type="range" min="0.3" max="8" step="0.1" value="6.1"><output id="sensv">6.1</output></div>
         <div class="mn-keys">
-          <div><kbd>Mouse</kbd>aim &amp; steer</div><div><kbd>Space</kbd>hop (hold)</div><div><kbd>M</kbd>A/D strafing mode</div><div><kbd>1-9</kbd><kbd>Wheel</kbd>switch knife</div>
+          <div><kbd>Mouse</kbd>aim &amp; steer</div><div><kbd>Space</kbd>restart run</div><div><kbd>M</kbd>A/D strafing mode</div><div><kbd>1-9</kbd><kbd>Wheel</kbd>switch knife</div>
           <div><kbd>F</kbd>inspect</div><div><kbd>V</kbd>next finish</div><div><kbd>B</kbd>next glove skin</div><div><kbd>Click</kbd>slash / stab</div><div><kbd>G</kbd>next theme</div>
-          <div><kbd>R</kbd>respawn</div><div><kbd>T</kbd>restart run (<kbd>Space</kbd> after finishing)</div><div><kbd>N</kbd>/<kbd>End</kbd> mute all</div><div><kbd>H</kbd>ghosts</div><div><kbd>J</kbd>minimap</div><div><kbd>Esc</kbd>menu</div>
+          <div><kbd>R</kbd>back to checkpoint</div><div><kbd>N</kbd>/<kbd>End</kbd> mute all</div><div><kbd>H</kbd>ghosts</div><div><kbd>J</kbd>minimap</div><div><kbd>Esc</kbd>pause</div><div><kbd>O</kbd>full screen</div>
         </div>
       </div>
       <div id="howTo" class="mn-pane" data-pane="how">
-        <p><b>Mouse + jump only.</b> Aim where you want to go and move the mouse smoothly: turning makes you strafe that way automatically, and on a ramp you are pressed into the slope for you.</p>
-        <p>Hold <b>Space</b> to hop (auto-bhop). Wide, smooth curves keep speed; jerky flicks lose it. Press <b>M</b> for classic A/D strafing.</p>
+        <p><b>Mouse only.</b> Aim where you want to go and move the mouse smoothly: turning makes you strafe that way automatically, and on a ramp you are pressed into the slope for you.</p>
+        <p>Wide, smooth curves keep speed; jerky flicks lose it. <b>Space</b> begins the run again, <b>R</b> puts you back at the last checkpoint. Press <b>M</b> for classic A/D strafing.</p>
       </div>
     </section>
   </div>

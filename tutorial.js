@@ -122,7 +122,7 @@
     el.hand = mk('div', 'tutHand'); labs = [mk('div', '', 'tut-lab good'), mk('div', '', 'tut-lab bad')]; el.skip = mk('button', 'tutSkip', 'tut-ui'); el.spot = mk('div', 'tutSpot'); el.tip = mk('div', 'tutTip'); el.card = mk('div', 'tutCard', 'tut-ui'); el.card.setAttribute('role', 'dialog');
     ['click', 'mousedown', 'pointerdown', 'touchstart'].forEach(function (n) { [el.card, el.skip].forEach(function (e) { e.addEventListener(n, function (ev) { ev.stopPropagation(); }); }); });
     el.skip.addEventListener('click', function () { skip(); });
-    addEventListener('keydown', function (e) { if (state === 'off' || e.repeat) return; if (state === 'card') { if (e.code === 'Escape' && el.card._esc) { e.stopImmediatePropagation(); el.card._esc(); } return; } if (e.code === 'Enter') { e.stopImmediatePropagation(); e.preventDefault(); skip(); } else if (state === 'tips' && e.code === 'Space') { e.stopImmediatePropagation(); e.preventDefault(); nextTip(); } else if (/^Key[RTGVBFMJH]$|^Digit/.test(e.code)) e.stopImmediatePropagation(); }, true);
+    addEventListener('keydown', function (e) { if (state === 'off' || e.repeat) return; if (state === 'card') { if (e.code === 'Escape' && el.card._esc) { e.stopImmediatePropagation(); el.card._esc(); } return; } if (e.code === 'Enter') { e.stopImmediatePropagation(); e.preventDefault(); skip(); } else if (state === 'tips' && e.code === 'Space') { e.stopImmediatePropagation(); e.preventDefault(); nextTip(); } else if (/^Key[RTGVBFMJH]$|^Digit|^Space$/.test(e.code)) { e.stopImmediatePropagation(); if (e.code === 'Space') e.preventDefault(); } }, true);
     addEventListener('pointerdown', function (e) { if (state === 'tips' && !(e.target.closest && e.target.closest('.tut-ui'))) { tipTap = performance.now(); } }, true); addEventListener('pointerup', function () { if (state === 'tips' && tipTap) { tipTap = 0; nextTip(); } }, true);
   }
   var tipTap = 0, tipK = 0;
@@ -193,7 +193,7 @@
     ['#tc .resp', 'FELL OFF?', 'Respawn puts you back at your last checkpoint.'], ['#tc .rest', 'BAD START?', 'Restart begins the run again from zero.'], ['#tc .sup', 'TURNING SPEED', 'Minus is slower, plus is faster. Find what feels right.'], ['#tc .pause', 'PAUSE', 'Change your map, world, knife or sound here.'],
     ['#timer', 'YOUR GOAL', 'Reach the finish gate as fast as you can. The clock starts by itself.'], [null, 'GOOD TO KNOW', 'See-through skaters are ghosts of the best runs. You can’t hit them. Fly through glowing rings for a speed boost.']];
   function tips() { clearLines(); show3D(false); window.__timeScale = 1;
-    if (!touch()) { window.__freeze = true; unlock(); card('<h2>GOOD TO KNOW</h2><div class="k"><kbd>R</kbd><span>Fell off? Back to your last checkpoint</span><kbd>T</kbd><span>Restart the run from zero</span><kbd>Esc</kbd><span>Menu: maps, worlds, knives, sound, turning speed</span><kbd>O</kbd><span>Fullscreen</span></div><p>Reach the finish gate as fast as you can. See-through skaters are ghosts of the best runs. Glowing rings give you a boost.</p>', [['Got it', finish, 1]], finish); return; }
+    if (!touch()) { window.__freeze = true; unlock(); card('<h2>GOOD TO KNOW</h2><div class="k"><kbd>Space</kbd><span>Bad start? Begin the run again from zero</span><kbd>R</kbd><span>Fell off? Back to your last checkpoint</span><kbd>Esc</kbd><span>Pause, and the menu with maps, worlds, knives, sound</span><kbd>O</kbd><span>Fullscreen</span></div><p>Reach the finish gate as fast as you can. See-through skaters are ghosts of the best runs. Glowing rings give you a boost.</p>', [['Got it', finish, 1]], finish); return; }
     state = 'tips'; hideAll(); cls('tut-tips'); window.__camHook = null; window.__freeze = true; tipK = -1; root.classList.add('tipsOn'); el.skip.style.display = 'block'; el.skip.textContent = 'Skip'; nextTip(); }
   function nextTip() {
     tipK++; while (tipK < TIPS.length && TIPS[tipK][0] && TIPS[tipK][0] !== '#timer') { var q = document.querySelector(TIPS[tipK][0]); if (q && q.getBoundingClientRect().width > 4) break; tipK++; } if (tipK >= TIPS.length) { finish(); return; }
@@ -201,9 +201,10 @@
     if (e) { var r = e.getBoundingClientRect(), m = 8; if (t[0] === '#tc .sup') { var r2 = document.querySelector('#tc .sdn').getBoundingClientRect(); r = { left: Math.min(r.left, r2.left), top: Math.min(r.top, r2.top), right: Math.max(r.right, r2.right), bottom: Math.max(r.bottom, r2.bottom) }; } el.spot.style.left = r.left - m + 'px'; el.spot.style.top = r.top - m + 'px'; el.spot.style.width = r.right - r.left + m * 2 + 'px'; el.spot.style.height = r.bottom - r.top + m * 2 + 'px'; } else { el.spot.style.left = '50%'; el.spot.style.top = '-60px'; el.spot.style.width = el.spot.style.height = '1px'; }
   }
   function finish() { ls('skysurf_tut', 'done'); unlock(); try { g.pause(); } catch (e) {} html.classList.remove('tut-clock'); sfx('record', .7); card('<h2>YOU CAN SURF!</h2><p>Your top speed was <b>' + Math.round(topV).toLocaleString('en-US') + '</b>. Now try to reach the finish.</p>', [['Choose a map', function () { leave(false); }], ['Play now', function () { leave(true); }, 1]], function () { leave(false); }); }
-  function leave(go) {
-    var prev = ls('skysurf_tut_prev'); stop(); ls('skysurf_tut_prev', null); if (prev && prev !== MAP_ID) { ls('skysurf_map', prev); if (!go) { location.reload(); return; } }
-    try { g.restartRun(); } catch (e) {} if (go) { if (window.ModeFlow) ModeFlow.pick('single'); var b = $('go'); if (b) b.click(); } else { try { g.pause(); } catch (e) {} }
+  function leave(go) { /* go: straight into a ride on this map; otherwise back to the map from before, with the menu open */
+    var prev = ls('skysurf_tut_prev'); stop(); ls('skysurf_tut_prev', null);
+    try { g.restartRun(); } catch (e) {} if (go) { if (window.ModeFlow) ModeFlow.pick('single'); var b = $('go'); if (b) b.click(); return; }
+    try { g.pause(); } catch (e) {} if (prev && prev !== MAP_ID) window.__changeMap(prev);
   }
   function quit() { if (ls('skysurf_tut') !== 'done') ls('skysurf_tut', 'skipped'); unlock(); leave(false); }
   function stop() { cancelAnimationFrame(raf); raf = 0; state = 'off'; window.__freeze = false; window.__timeScale = 1; window.__camHook = null; if (root) { hideAll(); root.classList.remove('on'); } html.classList.remove('tut', 'tut-clock'); cls(null); dispose3D(); if (gOn && window.Ghost) Ghost.setEnabled(true); gOn = null; ls('skysurf_tut_ghost', null); }
@@ -221,7 +222,14 @@
   }
   var allow = false;
   function intro(first) { if (!bind()) return; ui(); window.Skater.load(); /* so he is there when the first demo starts */ card('<h2>' + (first ? 'FIRST TIME SURFING?' : 'LEARN TO SURF') + '</h2><p>' + (first ? 'Learn it in about a minute. You watch each move, then you try it.' : 'Five short lessons. You watch each move, then you try it.') + '</p>', [[first ? 'Skip' : 'Not now', function () { if (first) { ls('skysurf_tut', 'skipped'); stop(); allow = true; $('go').click(); allow = false; } else stop(); }], ['Teach me', start, 1]], function () { stop(); }); html.classList.add('tut'); }
-  function start() { if (!bind()) return; var m = window.__mapInfo ? __mapInfo().id : ''; if (m !== MAP_ID) { ls('skysurf_tut_prev', ls('skysurf_map') || ''); ls('skysurf_map', MAP_ID); try { sessionStorage.setItem('skysurf_tut_go', '1'); } catch (e) {} location.reload(); return; } run(); }
+  function start() {
+    if (!bind()) return; var m = window.__mapInfo ? __mapInfo().id : ''; if (m === MAP_ID) { run(); return; }
+    stop(); ls('skysurf_tut_prev', m);
+    window.__changeMap(MAP_ID, { cover: true, title: 'LEARN TO SURF', sub: 'Five short lessons' }).then(function () {
+      if (document.fullscreenElement || !navigator.userActivation || navigator.userActivation.isActive) run(); /* the click that started it still counts */
+      else { ui(); html.classList.add('tut'); card('<h2>READY?</h2><p>Lesson 1: staying on the wall.</p>', [['Start', run, 1]], quit); }
+    });
+  }
   function isNew() { if (ls('skysurf_tut')) return false; try { for (var i = 0; i < localStorage.length; i++) if (/^skysurf_(best_|ghost_|splits_)/.test(localStorage.key(i))) return false; } catch (e) {} return true; }
 
   function wire() {
@@ -230,8 +238,6 @@
     go.addEventListener('click', function (e) { if (allow || state !== 'off' || !isNew()) return; var m = window.ModeFlow && ModeFlow.mode(); if (m === 'multi' || m === 'hot') return; try { if (Multiplayer.state().room) return; } catch (x) {} e.stopImmediatePropagation(); e.preventDefault(); intro(true); }, true);
     var add = function () { var r = document.querySelector('#modeScr .mf-mini'); if (!r || $('tutBtn')) return !!r; var b = document.createElement('button'); b.type = 'button'; b.id = 'tutBtn'; b.textContent = 'Learn to surf'; b.style.cssText = 'background:#ffe45e;color:#1a1030;border-color:transparent'; b.addEventListener('click', function (e) { e.stopPropagation(); intro(false); }); r.insertBefore(b, r.firstChild); var h = r.querySelector('[data-cl="howBtn"]'); if (h) h.textContent = 'Controls'; return true; };
     if (!add()) { var n = 0, iv = setInterval(function () { if (add() || ++n > 40) clearInterval(iv); }, 150); }
-    var flag = null; try { flag = sessionStorage.getItem('skysurf_tut_go'); sessionStorage.removeItem('skysurf_tut_go'); } catch (e) {}
-    if (flag) { var w = setInterval(function () { if (!bind()) return; clearInterval(w); ui(); html.classList.add('tut'); card('<h2>READY?</h2><p>Lesson 1: staying on the wall.</p>', [['Start', run, 1]], quit); }, 100); }
   }
   window.Tutorial = { start: start, offer: intro, active: function () { return state !== 'off'; }, isNew: isNew, _record: record, _sim: sim, _state: function () { return { state: state, lesson: cur, tries: tries, wins: wins, S: S }; }, _go: function (k, m) { m === 'try' ? play(k) : demo(k); } };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', wire); else wire();

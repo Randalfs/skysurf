@@ -6,6 +6,8 @@
   var opt = { len: RandomTrack.len || 'medium', diff: RandomTrack.diff || 'hard', seed: RandomTrack.seed };
   var root, cv, ctx, info, model = null, yaw = .7, pitch = .62, dragging = false, lx = 0, ly = 0, spin = true, raf = 0, mode = 'map';
 
+  var LABEL = { short: 'Short', medium: 'Medium', long: 'Long', easy: 'Easy', hard: 'Hard', expert: 'Expert' };
+
   function newSeed() { return Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 46655).toString(36); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -192,9 +194,10 @@
     if (!raf) raf = requestAnimationFrame(frame);
   }
   function close() { if (root) root.classList.remove('on'); }
-  function play() {
-    try { LS.setItem('skysurf_seed', opt.seed); LS.setItem('skysurf_len', opt.len); LS.setItem('skysurf_diff', opt.diff); LS.setItem('skysurf_map', 'random'); } catch (e) {}
-    location.reload();
+  function play() { /* the track is laid behind the loading screen, then the ride starts (or the players are chosen, when you take turns) */
+    try { LS.setItem('skysurf_seed', opt.seed); LS.setItem('skysurf_len', opt.len); LS.setItem('skysurf_diff', opt.diff); } catch (e) {}
+    window.__changeMap('random', { cover: true, title: 'RANDOM TRACK', sub: LABEL[opt.len] + ' · ' + LABEL[opt.diff] }).then(function () { var go = document.getElementById('go'); if (go) go.click(); });
+    close();
   }
   window.RandomPreview = { open: open, close: close };
 

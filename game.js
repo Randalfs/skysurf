@@ -17,7 +17,7 @@ const camera = new THREE.PerspectiveCamera(74, 1, 4, 60000);
 camera.rotation.order = 'YXZ';
 const weaponScene = new THREE.Scene(), weaponCam = new THREE.PerspectiveCamera(58, 1, 0.01, 30);
 let rampMat, rimMat, rampGeo, rimGeo, scen = {}, islandsGroup = new THREE.Group(), cloudsGroup = new THREE.Group();
-const ringMats = [], finishMats = [];
+const ringMats = [], finishMats = []; let ringMesh = null;
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1b0f3a, side: THREE.BackSide });
 let rampMeshRef = null;
 const slabMat = new THREE.MeshStandardMaterial({ color: 0x3b2a73, roughness: .75, metalness: .15, side: THREE.DoubleSide });
@@ -403,17 +403,20 @@ if(uTileOn>0.){vec3 px=dFdx(vWP),py=dFdy(vWP);vec2 ux=vec2(dFdx(vTile.y),-dFdx(v
 layRamps();
 function layRings() { // boost rings
   rings.length = ringMats.length = 0;
-  const ringGeo = new THREE.TorusGeometry(520, 11, 8, 40);
-  const gm = c => { const mt = new THREE.MeshBasicMaterial({ color: c }); ringMats.push(mt); return mt; };
-  for (const i of (MAP.rings || Array.from({ length: Math.ceil(FINISH0 / 12) - 1 }, (_, k) => (k + 1) * 12).filter(i => i < FINISH0))) {
-    const q = path[i];
-    const ring = new THREE.Mesh(ringGeo, gm(MAP.pal[(i / 12) % MAP.pal.length | 0]));
-    ring.position.set(q.p[0], q.p[1] + 420, q.p[2]); ring.rotation.y = -q.th; lay(ring);
+  const gm = c => { const mt = new THREE.MeshBasicMaterial({ color: c }); ringMats.push(mt); return mt; }, one = new THREE.Object3D();
+  const at = MAP.rings || Array.from({ length: Math.ceil(FINISH0 / 12) - 1 }, (_, k) => (k + 1) * 12).filter(i => i < FINISH0);
+  /* all rings are one draw step. Worlds paint them one by one through ringMats, paintRings() brings the colours over */
+  ringMesh = at.length ? lay(new THREE.InstancedMesh(new THREE.TorusGeometry(520, 11, 8, 40), new THREE.MeshBasicMaterial(), at.length)) : null;
+  at.forEach((i, k) => {
+    const q = path[i]; gm(MAP.pal[(i / 12) % MAP.pal.length | 0]);
+    one.position.set(q.p[0], q.p[1] + 420, q.p[2]); one.rotation.y = -q.th; one.updateMatrix(); ringMesh.setMatrixAt(k, one.matrix);
     rings.push({ x: q.p[0], y: q.p[1] + 420, z: q.p[2], f: q.f, r: 520 });
-  }
+  });
+  paintRings();
   const fin = new THREE.Mesh(new THREE.TorusGeometry(900, 20, 8, 40), gm(0xffe45e));
   const q = path[N - 4]; fin.position.set(q.p[0], q.p[1] + 600, q.p[2]); fin.rotation.y = -q.th; lay(fin);
 }
+function paintRings() { if (!ringMesh) return; for (let k = 0; k < ringMesh.count; k++) ringMesh.setColorAt(k, ringMats[k].color); ringMesh.instanceColor.needsUpdate = true; }
 layRings();
 
 // ---------- scenery ----------
@@ -759,7 +762,7 @@ function beep(f) {
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   K[e.code] = true;
-  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'Space' && !/^(BUTTON|SELECT)$/.test(e.target && e.target.tagName)) e.preventDefault();
   if (!playing) return;
   if (e.code === 'Escape') { if (!e.repeat && !document.documentElement.classList.contains('cin-on')) pauseRide(); return; } /* during the intro flight Esc only skips it */
   const again = e.code === 'Space' || e.code === 'KeyT'; /* from the start, clock at zero */
@@ -769,7 +772,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') startAnim('inspect');
   if (e.code === 'KeyV') { wSkin++; buildKnife(); }
   if (e.code === 'KeyB' && HL.length) { hSkin++; buildKnife(); }
-  if (e.code === 'KeyG' && TL().length) { const L = TL(), i = L.findIndex(t => t.id === themeId); setTheme(L[(i + 1) % L.length].id); toast('THEME: ' + L[(i + 1) % L.length].name.toUpperCase()); }
+  if (e.code === 'KeyG' && TL().length && !e.repeat) { const L = TL(), i = L.findIndex(t => t.id === themeId); changeWorld(L[(i + 1) % L.length].id); toast('THEME: ' + L[(i + 1) % L.length].name.toUpperCase()); }
   if (/^Digit[1-9]$/.test(e.code)) { const n = +e.code.slice(5) - 1; if (n < WL.length) { wIdx = n; wSkin = 0; buildKnife(); } }
   if (e.code === 'KeyM') { mouseMode = !mouseMode; toast(mouseMode ? 'MOUSE-ONLY CONTROLS' : 'KEYBOARD STRAFE (A/D)'); }
 });
@@ -799,32 +802,41 @@ window.__mapInfo = () => ({ id: MAP.id, name: MAP.name });
 /* In full screen Chrome and Edge can hand Esc to the game: a short press only pauses, holding it leaves full screen, and the mouse comes straight back.
    Other browsers end full screen and take the mouse away themselves: then the mouse is back after a second (mouseWait), and going on asks for full screen again. */
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-let escOurs = false, letGoAt = -1e9, fsBack = false, letGo = false;
+let escOurs = false, letGoAt = -1e9, fsBack = false, letGo = false, ours = false;
 function onFullscreen() {
   const KB = navigator.keyboard; if (fsEl()) { fsBack = false; if (KB && KB.lock) KB.lock(['Escape']).then(() => { escOurs = true; }, () => {}); }
   else { fsBack = !escOurs && (playing || performance.now() - letGoAt < 600); escOurs = false; try { if (KB && KB.unlock) KB.unlock(); } catch (e) {} }
 }
 document.addEventListener('fullscreenchange', onFullscreen); document.addEventListener('webkitfullscreenchange', onFullscreen);
+{ const ex = document.exitPointerLock; if (ex) document.exitPointerLock = function () { letGo = !!document.pointerLockElement; ex.call(document); }; } /* whoever in the game lets go of the mouse: it was not the browser */
 window.__mouseWait = () => Math.max(0, 1300 - (performance.now() - letGoAt)); /* after the browser itself took the mouse away it refuses to hand it back for a second */
+window.__mouseOurs = () => ours; /* the game let go of the mouse itself: it can have it back without a click */
 function lockMouse() { try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) {} }); } catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} } }
 window.__lock = () => { if (!matchMedia('(pointer: coarse)').matches && document.pointerLockElement !== canvas) lockMouse(); };
 canvas.addEventListener('click', () => { if (playing && !freeMode) window.__lock(); });
 $('go').addEventListener('click', () => {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
-  const ride = () => { lockMouse(); setTimeout(() => { if (document.pointerLockElement !== canvas && !playing) { freeMode = true; playing = true; $('overlay').style.display = 'none'; canvas.style.cursor = 'none'; document.body.style.cursor = 'none'; if (!matchMedia('(pointer: coarse)').matches) toast('POINTER LOCK BLOCKED: free-mouse mode (ESC to pause)'); } }, 450); };
-  const el = document.documentElement, full = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (fsBack && full && !fsEl()) { fsBack = false; let p = null; try { p = full.call(el); } catch (e) {} if (p && p.then) p.then(ride, ride); else ride(); } else ride();
+  lockMouse(); const el = document.documentElement, full = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (fsBack && full && !fsEl()) try { const p = full.call(el); if (p && p.then) p.then(() => { if (!freeMode) window.__lock(); }, () => {}); } catch (e) {} /* should the mouse get lost on the way: take it once more */
+  fsBack = false;
+  setTimeout(() => { if (document.pointerLockElement !== canvas && !playing) { freeMode = true; playing = true; $('overlay').style.display = 'none'; canvas.style.cursor = 'none'; document.body.style.cursor = 'none'; if (!matchMedia('(pointer: coarse)').matches) toast('POINTER LOCK BLOCKED: free-mouse mode (ESC to pause)'); } }, 450);
 });
 function pauseRide() { /* the game itself lets go of the mouse, so it can have it back at once */
-  freeMode = false; playing = false; letGo = document.pointerLockElement === canvas; $('overlay').style.display = 'flex'; document.body.style.cursor = canvas.style.cursor = ''; for (const k in K) K[k] = false;
+  freeMode = false; playing = false; ours = true; $('overlay').style.display = 'flex'; document.body.style.cursor = canvas.style.cursor = ''; for (const k in K) K[k] = false;
   try { document.exitPointerLock(); } catch (e) {}
 }
+/* Esc outside a ride: closes what is open, like a back button (in full screen it does not end full screen any more) */
+addEventListener('keydown', e => {
+  if (e.code !== 'Escape' || e.repeat || playing) return; const open = s => { const el = document.querySelector(s); return !!el && getComputedStyle(el).display !== 'none'; }, back = document.querySelector('#hsRoot.on [data-close]');
+  if (open('#lb')) Leaderboard.close(); else if (open('#rtp')) RandomPreview.close(); else if (open('#mpPanel')) Multiplayer.close(); else if (back) back.click(); else if (open('#rsRoot') && window.Results) Results.act('menu'); else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
 addEventListener('blur', () => { for (const k in K) K[k] = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) for (const k in K) K[k] = false; });
 document.addEventListener('pointerlockchange', () => {
   if (freeMode && document.pointerLockElement !== canvas) return;
-  if (document.pointerLockElement === canvas) freeMode = false; else if (!letGo) letGoAt = performance.now();
-  letGo = false; playing = document.pointerLockElement === canvas;
+  playing = document.pointerLockElement === canvas; if (playing) freeMode = false; else { ours = letGo; if (!letGo) letGoAt = performance.now(); }
+  letGo = false;
   $('overlay').style.display = playing ? 'none' : 'flex';
   if (!playing) for (const k in K) K[k] = false;
 });
@@ -852,16 +864,36 @@ function updateStreaks() {
 }
 let menuSkip = 0; const ovEl = $('overlay');
 /* menu open: draw the world every other frame (it sits behind a dark overlay) so the menu's animations stay buttery */
-function frame(now) { requestAnimationFrame(frame); if (window.StaticBatch) StaticBatch.tick(); if (!playing && !window.__film && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); Minimap.draw(); }
-let qEma = 16, qCnt = 0, qHold = 0, lastFrameT = performance.now();
-function adaptQuality(dtMs) {
-  qEma += (dtMs - qEma) * .06;
-  if (qMode !== 'auto') { const t = { high: 1, med: .75, low: .5 }[qMode] || 1; if (qScale !== t) { qScale = t; renderer.setPixelRatio(basePR()); resize(); } return; }
-  if (!playing || document.hidden) return;
-  if (--qHold > 0) return;
-  if (qEma > 21 && qScale > .5) { qScale = Math.max(.5, qScale - .125); qHold = 90; renderer.setPixelRatio(basePR()); resize(); }
-  else if (qEma < 13.5 && qScale < 1) { qScale = Math.min(1, qScale + .0625); qHold = 150; renderer.setPixelRatio(basePR()); resize(); }
-}
+function frame(now) { requestAnimationFrame(frame); if (window.StaticBatch) StaticBatch.tick(!playing); if (!playing && !window.__film && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); Minimap.draw(); }
+/* ---------- picture quality ----------
+   AUTO counts the pictures that come too late. A screen shows 60 a second, so one that misses its turn stays twice as long: that is the jerk you feel, even when the average looks fine.
+   Too many late ones: fewer points per picture, at once. If that does not help, the picture is not the reason: back to the sharper one.
+   Sharper again only between two rides, after a long smooth stretch, and never to a level that was too much a moment ago. The level is remembered for every world. */
+const Q = (() => {
+  const LV = [1, .875, .75, .625, .5], BUDGET = 3.2e6; let lv = 0, n = 0, late = 0, sum = 0, bad = 0, good = 0, hold = 0, was = 0, idle = 0, from = 0, key = ''; const tooMuch = {};
+  const full = () => canvas.clientWidth * canvas.clientHeight * Math.min(devicePixelRatio, 2) ** 2 || 1;
+  const put = s => { if (qScale === s) return; qScale = s; renderer.setPixelRatio(basePR()); resize(); };
+  const set = (l, keep) => { lv = l; n = late = sum = bad = good = 0; hold = 20; put(LV[l]); if (keep) try { localStorage.setItem('skysurf_lv_' + key, l + '@' + Math.round(full() / 1e5)); } catch (e) {} };
+  function world(id) { /* where to begin: the level that was good here last time on this screen, else about as many points as a good laptop draws in time */
+    key = id; if (qMode !== 'auto') return; let l = 0; while (l < LV.length - 1 && full() * LV[l] * LV[l] > BUDGET) l++;
+    const m = /^(\d)@(\d+)$/.exec(localStorage.getItem('skysurf_lv_' + id) || ''); if (m && Math.abs(m[2] * 1e5 / full() - 1) < .15) l = Math.min(LV.length - 1, +m[1]); was = idle = 0; set(l);
+  }
+  function mode() { if (qMode === 'auto') world(key); else put({ high: 1, med: .75, low: .5 }[qMode] || 1); }
+  function sharper() { /* a new ride begins */
+    if (qMode !== 'auto' || !lv || good < 40 || performance.now() - (tooMuch[key + (lv - 1)] || -1e9) < 6e5) return; was = 0; set(lv - 1, true);
+  }
+  function frame(ms) {
+    if (qMode !== 'auto' || !playing || document.hidden || window.__freeze || ms > 250) return; if (hold > 0) { hold--; return; }
+    n++; sum += ms; if (ms > 22) late++; if (n < 60) return;
+    const avg = sum / n, share = late / n; n = late = sum = 0; good = share < .03 ? good + avg * .06 : 0; /* seconds */
+    if (idle > 0) { idle--; return; }
+    if (was) { const helped = avg < was * .94; was = 0; if (!helped && share > .12) { if (!from) from = lv - 1; else { const back = from - 1 < 0 ? 0 : from - 1; from = 0; idle = 45; set(back); return; } } else from = 0; }
+    bad = share > .12 ? bad + (avg > 28 ? 2 : 1) : 0; if (bad < 2 || lv === LV.length - 1) return;
+    tooMuch[key + lv] = performance.now(); set(Math.min(LV.length - 1, lv + (avg > 36 ? 2 : 1)), true); was = avg;
+  }
+  return { world, mode, sharper, frame, state: () => ({ level: lv, scale: qScale, good, idle }) };
+})();
+let lastFrameT = performance.now();
 let shadowFr = 0;
 const hudEls = {}, hudVal = {};
 function hudSet(id, prop, v) {
@@ -870,7 +902,7 @@ function hudSet(id, prop, v) {
   if (prop === 'width') el.style.width = v; else el[prop] = v;
 }
 function renderFrame(now) {
-  adaptQuality(Math.min(100, Math.max(1, (now - lastFrameT) || 16))); lastFrameT = now; renderer.info.reset();
+  Q.frame(Math.max(1, (now - lastFrameT) || 16)); lastFrameT = now; renderer.info.reset();
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (playing && !window.__freeze) { acc += dt * (window.__timeScale || 1); /* tutorial slow motion */ while (acc >= DT) { tick(DT); acc -= DT; } }
   const a = playing ? acc / DT : 1;
@@ -898,7 +930,7 @@ function renderFrame(now) {
   castCd -= dt; updateSpellFx(dt, now / 1000);
   animCbs.forEach(f => f(now / 1000, dt));
   renderer.autoClear = false;
-  renderer.setRenderTarget(post.rt); renderer.clear();
+  renderer.setRenderTarget(post.rt); renderer.clear(); if (window.StaticBatch) StaticBatch.draw(camera);
   renderer.render(scene, camera);
   if (curModel && !window.__camHook) { renderer.clearDepth(); renderer.render(weaponScene, weaponCam); }
   renderer.setRenderTarget(null);
@@ -915,17 +947,17 @@ const rcast = new THREE.Raycaster(), rcP = new THREE.Vector3(), rcN = new THREE.
 const targets = [];
 const droneGeo = new THREE.OctahedronGeometry(1, 0), droneMat = new THREE.MeshStandardMaterial({ color: 0x1b1f33, metalness: .9, roughness: .25, emissive: new THREE.Color(1.6, 0.5, 0.2), emissiveIntensity: 1 });
 const droneCore = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2, 0.6) });
-const bursts = [];
+const bursts = []; let drones = []; const _d1 = new THREE.Object3D(), GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 function makeBurst() { const n = 40, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 26, color: new THREE.Color(4, 1.8, .6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })); p.visible = false; p.frustumCulled = false; p.userData = { v: new Float32Array(n * 3), t: 0 }; scene.add(p); return p; }
 for (let i = 0; i < 8; i++) bursts.push(makeBurst());
 function spawnDrones() {
-  targets.forEach(t => scene.remove(t.mesh)); targets.length = 0;
+  drones.forEach(m => { scene.remove(m); m.dispose(); }); targets.length = 0;
   for (let i = 18; i < N - 14; i += 22) {
     const pp = path[i], side = ((i / 22) | 0) % 2 ? 1 : -1, off = side * (80 + (Math.random() * 200 | 0));
-    const mesh = new THREE.Group(); const o = new THREE.Mesh(droneGeo, droneMat); o.scale.setScalar(34); const c = new THREE.Mesh(droneGeo, droneCore); c.scale.setScalar(14); mesh.add(o, c); scene.add(mesh);
     const home = new THREE.Vector3(pp.p[0] + pp.r[0] * off, pp.p[1] + 230, pp.p[2] + pp.r[2] * off);
-    targets.push({ pos: home.clone(), home, vel: new THREE.Vector3(), radius: 55, alive: true, mesh, respawn: 0, ph: i });
+    targets.push({ pos: home.clone(), home, vel: new THREE.Vector3(), radius: 55, alive: true, respawn: 0, ph: i });
   }
+  drones = targets.length ? [droneMat, droneCore].map(m => { const d = new THREE.InstancedMesh(droneGeo, m, targets.length); d.frustumCulled = false; scene.add(d); return d; }) : []; /* the shells, and the glowing hearts in them: two draw steps for all */
 }
 function explodeAt(pos) {
   const b = bursts.find(x => !x.visible) || bursts[0], a = b.geometry.attributes.position.array, v = b.userData.v;
@@ -933,11 +965,13 @@ function explodeAt(pos) {
   b.geometry.attributes.position.needsUpdate = true; b.userData.t = 0; b.visible = true; b.material.opacity = 1;
 }
 function updateDrones(dt, tm) {
-  for (const t of targets) {
-    if (!t.alive) { t.respawn -= dt; if (t.respawn <= 0) { t.alive = true; t.pos.copy(t.home); t.vel.set(0, 0, 0); t.mesh.visible = true; } continue; }
+  for (let i = 0; i < targets.length; i++) {
+    const t = targets[i]; if (!t.alive) { t.respawn -= dt; if (t.respawn <= 0) { t.alive = true; t.pos.copy(t.home); t.vel.set(0, 0, 0); } drones.forEach(d => d.setMatrixAt(i, GONE)); continue; }
     t.pos.addScaledVector(t.vel, dt); t.vel.multiplyScalar(Math.max(0, 1 - 1.5 * dt)); t.pos.x += (t.home.x - t.pos.x) * 0.4 * dt; t.pos.y += (t.home.y - t.pos.y) * 0.4 * dt; t.pos.z += (t.home.z - t.pos.z) * 0.4 * dt;
-    t.mesh.position.set(t.pos.x, t.pos.y + Math.sin(tm * 1.7 + t.ph) * 14, t.pos.z); t.mesh.rotation.y = tm * 0.8 + t.ph; t.mesh.rotation.x = Math.sin(tm + t.ph) * .3;
+    _d1.position.set(t.pos.x, t.pos.y + Math.sin(tm * 1.7 + t.ph) * 14, t.pos.z); _d1.rotation.set(Math.sin(tm + t.ph) * .3, tm * 0.8 + t.ph, 0);
+    _d1.scale.setScalar(34); _d1.updateMatrix(); drones[0].setMatrixAt(i, _d1.matrix); _d1.scale.setScalar(14); _d1.updateMatrix(); drones[1].setMatrixAt(i, _d1.matrix);
   }
+  drones.forEach(d => { d.instanceMatrix.needsUpdate = true; });
   for (const b of bursts) if (b.visible) { b.userData.t += dt; const a = b.geometry.attributes.position.array, v = b.userData.v; for (let i = 0; i < 40; i++) { a[i * 3] += v[i * 3] * dt; a[i * 3 + 1] += (v[i * 3 + 1] - 600 * b.userData.t) * dt; a[i * 3 + 2] += v[i * 3 + 2] * dt; } b.geometry.attributes.position.needsUpdate = true; b.material.opacity = Math.max(0, 1 - b.userData.t / 1.4); if (b.userData.t > 1.4) b.visible = false; }
 }
 const spellEnv = {
@@ -955,7 +989,7 @@ const spellEnv = {
     for (const t of targets) {
       if (!t.alive) continue; const dx = t.pos.x - pos.x, dy = t.pos.y - pos.y, dz = t.pos.z - pos.z, dd = Math.hypot(dx, dy, dz);
       if (dd > radius + t.radius) continue; n++;
-      if (strength >= 1) { t.alive = false; t.respawn = 7; t.mesh.visible = false; explodeAt(t.pos); score += 100; toast('DRONE DOWN +100'); }
+      if (strength >= 1) { t.alive = false; t.respawn = 7; explodeAt(t.pos); score += 100; toast('DRONE DOWN +100'); }
       else { const k = strength * 900 / Math.max(1, dd / 200 + 1); if (dir) t.vel.addScaledVector(dir, k); else t.vel.set(dx, dy, dz).normalize().multiplyScalar(k); }
     }
     return n;
@@ -1213,6 +1247,15 @@ const ctx = {
   }
 };
 const floorCache = {};
+/* three.js draws a see-through thing with two sides twice, the back and then the front, and works its shader out again both times. Where light is only added, or the thing is flat, drawing it once looks the same */
+function drawOnce(root) {
+  const flat = new Map(), size = new THREE.Vector3(); root.traverse(o => {
+    if (!o.isMesh || !o.material || !o.geometry) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      if (!m.transparent || m.side !== THREE.DoubleSide || m.forceSinglePass) return; if (m.blending === THREE.AdditiveBlending && !m.depthWrite) { m.forceSinglePass = true; return; }
+      const g = o.geometry; let f = !o.isInstancedMesh && !!g.attributes.position; if (f) { if (!g.boundingBox) g.computeBoundingBox(); g.boundingBox.getSize(size); f = Math.min(size.x, size.y, size.z) < 1e-3 * Math.max(size.x, size.y, size.z); } flat.set(m, f && flat.get(m) !== false);
+    });
+  }); flat.forEach((f, m) => { if (f) m.forceSinglePass = true; });
+}
 function setTheme(id) {
   if (!TL().length) return;
   const th = TL().find(t => t.id === id) || TL()[0]; if (!th) return;
@@ -1221,7 +1264,7 @@ function setTheme(id) {
   activeDispose = null; ctx.reset();
   if (MAP.ownLook) { if (scene.fog) { scene.fog.near = MAP.fogNear || 12000; scene.fog.far = MAP.fogFar || 70000; } [ctx.islands, ctx.clouds].forEach(o => { if (o && o.isObject3D) o.visible = false; else if (Array.isArray(o)) o.forEach(m => { if (m && m.isObject3D) m.visible = false; }); }); }
   else try { const d = th.apply(ctx); if (typeof d === 'function') activeDispose = d; } catch (e) { console.error('theme ' + id, e); }
-  themeId = th.id; localStorage.setItem('skysurf_theme', themeId);
+  themeId = th.id; localStorage.setItem('skysurf_theme', themeId); drawOnce(scene); paintRings(); Q.world(themeId);
   if (typeof TrackClear !== 'undefined' && TrackClear) TrackClear.sweep();
   { const f = rampMat.userData.fx; f.uDetOn.value = 0; const fx = window.FloorTex && FloorTex[themeId]; if (fx) { try { const r = floorCache[themeId] || (floorCache[themeId] = fx()); const t = r.detail; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; f.uDetTex.value = t; f.uDetScale.value = r.scale || 1; f.uDetStr.value = r.strength || .8; f.uDetTint.value.setRGB(r.tint[0], r.tint[1], r.tint[2]); f.uDetOn.value = 1; } catch (e) { console.error('floor detail ' + themeId, e); } } }
   if (window.ThemeMusic) ThemeMusic.set(themeId); if (window.Ambience) Ambience.set(themeId); if (window.Loco) Loco.set(themeId);
@@ -1324,7 +1367,7 @@ function freeThings(list) { /* out of the world, and their memory on the graphic
     (Array.isArray(c.material) ? c.material : c.material ? [c.material] : []).forEach(m => { if (own.has(m)) return; own.add(m); for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); });
   }); });
 }
-function swapMap(id) {
+function swapMap(id, world) {
   if (id === 'random' && window.RandomTrack && RandomTrack.fresh) { const i = MAPS.findIndex(m => m.id === id), m = RandomTrack.fresh(); if (i >= 0) MAPS[i] = m; } /* made from the seed, length and difficulty that are saved now */
   const next = MAPS.find(m => m.id === id); if (!next) return false;
   if (window.StaticBatch) StaticBatch.undo();
@@ -1334,19 +1377,26 @@ function swapMap(id) {
   MAP = next; localStorage.setItem('skysurf_map', id);
   layPath(); layCourse(); layBack(); layFinish(); layRamps(); layRings(); layScenery(); layLight(); layGates(); keepDefaults();
   best = parseFloat(localStorage.getItem('skysurf_best_' + id) || '0') || 0;
-  TrackClear.fill(); spawnDrones(); TrackClear.snapshot(); setTheme(themeId); TrackClear.sweep(); restartRun(); paintMaps();
+  TrackClear.fill(); spawnDrones(); TrackClear.snapshot(); setTheme(world || themeId); TrackClear.sweep(); restartRun(); paintMaps();
   window.__mapNo = (window.__mapNo || 0) + 1; dispatchEvent(new CustomEvent('skysurf:map', { detail: { id } })); /* for everybody who keeps something about the track */
   return true;
 }
-/* resolves when the new map is ready to ride. o = what the curtain says (curtain.js); without the curtain it just happens */
+/* Both resolve when the new map or world is there. curtain.js keeps the picture alive meanwhile; without it, it just happens.
+   o: { theme: also change the world, cover: hide everything behind the loading screen, title, sub: what it says } */
 let changing = null;
-function changeMap(id, o) {
-  if (changing) return changing.then(() => changeMap(id, o));
-  const work = () => { try { return swapMap(id); } catch (e) { console.error('map ' + id, e); localStorage.setItem('skysurf_map', id); location.reload(); return new Promise(() => {}); } };
-  changing = Promise.resolve(window.Curtain ? Curtain.map(id, o || {}, work) : work()).finally(() => { changing = null; });
-  return changing;
+function change(o, work) {
+  if (changing) return changing.then(() => change(o, work));
+  return changing = Promise.resolve(window.Curtain ? Curtain.run(o, work) : work()).finally(() => { changing = null; });
 }
-window.__changeMap = changeMap;
+function changeMap(id, o) {
+  o = Object.assign({ map: id }, o);
+  return change(o, () => { try { return swapMap(id, o.theme); } catch (e) { console.error('map ' + id, e); localStorage.setItem('skysurf_map', id); if (o.theme) localStorage.setItem('skysurf_theme', o.theme); location.reload(); return new Promise(() => {}); } });
+}
+let wantWorld = null;
+function changeWorld(id) { /* the last one wins when somebody clicks through them quickly */
+  const first = !wantWorld; wantWorld = id; if (first) change({ theme: id }, () => { const w = wantWorld; wantWorld = null; if (w !== themeId) setTheme(w); });
+}
+window.__changeMap = changeMap; window.__changeWorld = changeWorld;
 
 /* minimap: track-up, shows where the course goes next (J toggles) */
 const Minimap = (() => {
@@ -1383,12 +1433,12 @@ window.__ctx = ctx;
   const ts = $('themeSel'), ks = $('knifeSel'), ss = $('skinSel');
   [ts, ks, ss].forEach(el => { el.addEventListener('click', e => e.stopPropagation()); });
   if (TL().length) TL().forEach(t => { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; ts.appendChild(o); }); else $('themeBox').style.display = 'none';
-  ts.addEventListener('change', () => setTheme(ts.value));
+  ts.addEventListener('change', () => changeWorld(ts.value));
   WL.forEach((w, i) => { const o = document.createElement('option'); o.value = i; o.textContent = w.name; ks.appendChild(o); });
   if (!WL.length) $('knifeBox').style.display = 'none';
   ks.addEventListener('change', () => { wIdx = +ks.value; wSkin = 0; buildKnife(); });
   ss.addEventListener('change', () => { wSkin = +ss.value; buildKnife(); });
-  const qs = $('qualSel'); qs.value = qMode; qs.addEventListener('click', e => e.stopPropagation()); qs.addEventListener('change', () => { qMode = qs.value; localStorage.setItem('skysurf_q', qMode); qHold = 0; });
+  const qs = $('qualSel'); qs.value = qMode; qs.addEventListener('click', e => e.stopPropagation()); qs.addEventListener('change', () => { qMode = qs.value; localStorage.setItem('skysurf_q', qMode); Q.mode(); });
   const hs = $('handSel'); HL.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; hs.appendChild(o); }); if (!HL.length) $('handBox').style.display = 'none'; hs.addEventListener('change', () => { hSkin = +hs.value; buildKnife(); });
   const hm = $('hmSel'); if (hm) { hm.value = handModel; hm.addEventListener('change', () => { handModel = hm.value; localStorage.setItem('skysurf_handModel', handModel); applyHandModel(); buildKnife(); }); }
   updateEnv();

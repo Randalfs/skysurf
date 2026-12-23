@@ -103,11 +103,11 @@
   }
 
   /* ---------- the ramp under him ---------- */
-  var CELL = 500, map = null, mapN = -1, SIZE = 1.4, hit = { d: 0, p: new T.Vector3(), n: new T.Vector3() }, tri = new T.Triangle(), vp = new T.Vector3(), vq = new T.Vector3();
+  var CELL = 500, map = null, mapN = -1, mapNo = 0, SIZE = 1.4, hit = { d: 0, p: new T.Vector3(), n: new T.Vector3() }, tri = new T.Triangle(), vp = new T.Vector3(), vq = new T.Vector3();
   function ground(p, reach) { /* the closest piece of track within reach: fills hit, or returns null */
     var L = window.__g && window.__g.tris, i, j, k, t; if (!L) return null;
-    if (mapN !== L.length) {
-      map = new Map(); mapN = L.length;
+    if (mapN !== L.length || mapNo !== window.__mapNo) { /* a new track */
+      map = new Map(); mapN = L.length; mapNo = window.__mapNo;
       for (i = 0; i < L.length; i++) {
         t = L[i]; var j1 = Math.floor(Math.max(t.a[0], t.b[0], t.c[0]) / CELL), k0 = Math.floor(Math.min(t.a[2], t.b[2], t.c[2]) / CELL), k1 = Math.floor(Math.max(t.a[2], t.b[2], t.c[2]) / CELL);
         for (j = Math.floor(Math.min(t.a[0], t.b[0], t.c[0]) / CELL); j <= j1; j++) for (k = k0; k <= k1; k++) { var key = j + ',' + k, a = map.get(key); if (!a) map.set(key, a = []); a.push(t); }
