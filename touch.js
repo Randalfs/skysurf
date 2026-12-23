@@ -23,7 +23,7 @@
     '#tc { position: fixed; inset: 0; z-index: 40; display: none; pointer-events: none; }',
     '#tc.on { display: block; }',
     '#tc .b { position: absolute; pointer-events: auto; border-radius: 50%; background: rgba(15,20,35,.38); border: 2px solid rgba(255,255,255,.55);',
-    '  color: #fff; font: 700 13px/1 system-ui, sans-serif; letter-spacing: .08em; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px); }',
+    '  color: #fff; font: 700 13px/1 system-ui, sans-serif; letter-spacing: .08em; display: flex; align-items: center; justify-content: center; }',
     '#tc .b.dn { background: rgba(255,220,90,.55); }',
     '#tc .jump { width: 96px; height: 96px; right: max(22px, env(safe-area-inset-right)); bottom: 34px; font-size: 16px; }',
     '#tc .sm { width: 50px; height: 50px; font-size: 11px; }',

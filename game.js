@@ -101,6 +101,9 @@ gl_FragColor=vec4(clamp(col,0.,1.),1.);}`, { t: { value: null }, res: { value: n
       for (let i = 0; i < 4; i++) { const w = Math.max(2, W >> (i + 1)), h = Math.max(2, H >> (i + 1)); bl.push(new THREE.WebGLRenderTarget(w, h, { ...opt, depthBuffer: false })); tmp.push(new THREE.WebGLRenderTarget(w, h, { ...opt, depthBuffer: false })); }
       mComp.uniforms.res.value.set(W, H);
     },
+    warm() { /* its own shaders */
+      const c = (m, t) => { quad.material = m; renderer.setRenderTarget(t); return renderer.compileAsync(psc, cam); }, L = [mBright, mDown, mBlur].map(m => c(m, bl[0])).concat(P.paint > .001 ? [c(mComp, rt), c(mPaint, null)] : c(mComp, null)); renderer.setRenderTarget(null); return Promise.all(L);
+    },
     run(time, speed) {
       const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(psc, cam); };
       if (P.bloom > 0 || P.rays > 0) {
@@ -864,7 +867,12 @@ function updateStreaks() {
 }
 let menuSkip = 0; const ovEl = $('overlay');
 /* menu open: draw the world every other frame (it sits behind a dark overlay) so the menu's animations stay buttery */
-function frame(now) { requestAnimationFrame(frame); if (window.StaticBatch) StaticBatch.tick(!playing); if (!playing && !window.__film && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; } renderFrame(now); Minimap.draw(); }
+function frame(now) {
+  requestAnimationFrame(frame); const dark = window.Curtain && Curtain.dark; if (window.StaticBatch) StaticBatch.tick(dark ? 40 : playing ? 2 : 9);
+  if (dark) { const s = now / 1000, dt = Math.min(.1, (now - last) / 1000); last = lastFrameT = now; animCbs.forEach(f => f(s, dt)); return; } /* nobody sees it: the world only moves, so that the merging knows what stays still */
+  if (!playing && !window.__film && ovEl.style.display !== 'none' && (menuSkip++ & 1)) { lastFrameT = now; return; }
+  renderFrame(now); Minimap.draw();
+}
 /* ---------- picture quality ----------
    AUTO counts the pictures that come too late. A screen shows 60 a second, so one that misses its turn stays twice as long: that is the jerk you feel, even when the average looks fine.
    Too many late ones: fewer points per picture, at once. If that does not help, the picture is not the reason: back to the sharper one.
@@ -1049,9 +1057,10 @@ var curModel = null, anim = { type: 'draw', t: 0 }, vmT = 0, sway = 0, lean = 0;
 var handModel = localStorage.getItem('skysurf_handModel') || 'real';
 function applyHandModel() { window.__hand4 = handModel !== 'classic'; }
 applyHandModel();
+function oldHands() { const p = window.Packs && handModel !== 'real' && Packs.hands(); if (p) p.then(buildKnife); else buildKnife(); } /* their files only come when somebody wants them (packs.js) */
 function buildKnife() {
   if (curModel) { const h5o = curModel.userData.h5; if (h5o) { weaponScene.remove(h5o.group); Hand5.dispose(h5o); } else vm.remove(curModel); curModel.traverse(o => { if (o.geometry) o.geometry.dispose(); }); curModel = null; }
-  if (handModel === 'real' && window.Hand5 && !Hand5.ready()) { Hand5.load().then(buildKnife, e => { console.error(e); handModel = 'h4'; applyHandModel(); buildKnife(); }); }
+  if (handModel === 'real' && window.Hand5 && !Hand5.ready()) { Hand5.load().then(buildKnife, e => { console.error(e); handModel = 'h4'; applyHandModel(); oldHands(); }); return; }
   const w = WL[wIdx]; if (!w) { $('wname').textContent = ''; return; }
   const skins = w.skins || ['Default']; wSkin = ((wSkin % skins.length) + skins.length) % skins.length;
   try {
@@ -1246,7 +1255,7 @@ const ctx = {
     tseed = 1234; updateEnv();
   }
 };
-const floorCache = {};
+const floorCache = {}, spare = [], useSpare = () => spare.splice(0).forEach(f => f());
 /* three.js draws a see-through thing with two sides twice, the back and then the front, and works its shader out again both times. Where light is only added, or the thing is flat, drawing it once looks the same */
 function drawOnce(root) {
   const flat = new Map(), size = new THREE.Vector3(); root.traverse(o => {
@@ -1259,7 +1268,7 @@ function drawOnce(root) {
 function setTheme(id) {
   if (!TL().length) return;
   const th = TL().find(t => t.id === id) || TL()[0]; if (!th) return;
-  if (window.StaticBatch) StaticBatch.undo();
+  if (window.StaticBatch) StaticBatch.undo(); window.__batchInfo = null;
   try { if (activeDispose) activeDispose(); } catch (e) { console.error(e); }
   activeDispose = null; ctx.reset();
   if (MAP.ownLook) { if (scene.fog) { scene.fog.near = MAP.fogNear || 12000; scene.fog.far = MAP.fogFar || 70000; } [ctx.islands, ctx.clouds].forEach(o => { if (o && o.isObject3D) o.visible = false; else if (Array.isArray(o)) o.forEach(m => { if (m && m.isObject3D) m.visible = false; }); }); }
@@ -1267,10 +1276,11 @@ function setTheme(id) {
   themeId = th.id; localStorage.setItem('skysurf_theme', themeId); drawOnce(scene); paintRings(); Q.world(themeId);
   if (typeof TrackClear !== 'undefined' && TrackClear) TrackClear.sweep();
   { const f = rampMat.userData.fx; f.uDetOn.value = 0; const fx = window.FloorTex && FloorTex[themeId]; if (fx) { try { const r = floorCache[themeId] || (floorCache[themeId] = fx()); const t = r.detail; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; f.uDetTex.value = t; f.uDetScale.value = r.scale || 1; f.uDetStr.value = r.strength || .8; f.uDetTint.value.setRGB(r.tint[0], r.tint[1], r.tint[2]); f.uDetOn.value = 1; } catch (e) { console.error('floor detail ' + themeId, e); } } }
-  if (window.ThemeMusic) ThemeMusic.set(themeId); if (window.Ambience) Ambience.set(themeId); if (window.Loco) Loco.set(themeId);
-  const sel = $('themeSel'); if (sel) sel.value = themeId;
+  const sound = () => { if (window.ThemeMusic) ThemeMusic.set(themeId); if (window.Ambience) Ambience.set(themeId); if (window.Loco) Loco.set(themeId); };
+  if (window.Curtain && Curtain.dark) { spare.push(sound); setTimeout(useSpare, 5000); } else sound(); /* the browser needs up to half a second to open the loudspeakers: while the graphics card is busy anyway, see warm() */
+  const sel = $('themeSel'); if (sel) sel.value = themeId; localStorage.setItem('skysurf_where', [th.name.replace(/\s*\(.*\)/, ''), MAP.name].slice(MAP.ownLook ? 1 : 0).join(' · ')); /* the loading screen says it next time */
   /* merge scenery that stays still into a few big meshes (fewer draw calls) once the theme has settled */
-  if (window.StaticBatch && localStorage.getItem('skysurf_batch') !== '0') StaticBatch.watch(scene, 2200, o => o === rampMeshRef || (typeof TrackClear !== 'undefined' && TrackClear && (o.isMesh || o.isInstancedMesh) && !o.userData.tcl && !o.userData.track), r => { window.__batchInfo = r; drawOnce(scene); }); /* and once more for what the world built a little later */
+  if (!window.StaticBatch || localStorage.getItem('skysurf_batch') === '0') window.__batchInfo = {}; else StaticBatch.watch(scene, window.Curtain && Curtain.dark ? 350 : 2200, o => o === rampMeshRef || (typeof TrackClear !== 'undefined' && TrackClear && (o.isMesh || o.isInstancedMesh) && !o.userData.tcl && !o.userData.track), r => { window.__batchInfo = r; drawOnce(scene); }); /* and once more for what the world built a little later */
 }
 
 /* custom maps bend the track through scenery that themes laid out for the straight course: hide anything in the flight corridor */
@@ -1386,17 +1396,43 @@ function swapMap(id, world) {
 let changing = null;
 function change(o, work) {
   if (changing) return changing.then(() => change(o, work));
-  return changing = Promise.resolve(window.Curtain ? Curtain.run(o, work) : work()).finally(() => { changing = null; });
+  const to = MAPS.find(m => m.id === (o.map || MAP.id)) || MAP, files = window.Packs && !to.ownLook ? Packs.need(o.theme || themeId) : null;
+  const go = async () => { if (files) await files; const r = await work(), more = window.Packs && Packs.lacking(themeId); if (more) { await more; setTheme(themeId); } return r; };
+  return changing = Promise.resolve(window.Curtain ? Curtain.run(o, go) : go()).catch(e => console.error(e)).finally(() => { changing = null; });
 }
+addEventListener('click', e => { /* PLAY while the new world is still on its way: the ride begins when it stands */
+  if (!changing || !e.target.closest || !e.target.closest('#go')) return; e.stopImmediatePropagation(); e.preventDefault(); changing.then(() => $('go').click());
+}, true);
 function changeMap(id, o) {
-  o = Object.assign({ map: id }, o);
+  o = Object.assign({ map: id }, o); mapCards.forEach(b => b.classList.toggle('sel', b.dataset.map === id));
   return change(o, () => { try { return swapMap(id, o.theme); } catch (e) { console.error('map ' + id, e); localStorage.setItem('skysurf_map', id); if (o.theme) localStorage.setItem('skysurf_theme', o.theme); location.reload(); return new Promise(() => {}); } });
 }
 let wantWorld = null;
 function changeWorld(id) { /* the last one wins when somebody clicks through them quickly */
-  const first = !wantWorld; wantWorld = id; if (first) change({ theme: id }, () => { const w = wantWorld; wantWorld = null; if (w !== themeId) setTheme(w); });
+  const first = !wantWorld; wantWorld = id; if (!first) return;
+  change({ get theme() { return wantWorld || themeId; } }, async () => { let w, p; do { w = wantWorld; p = window.Packs && Packs.need(w); if (p) await p; } while (w !== wantWorld); wantWorld = null; if (w !== themeId) setTheme(w); });
 }
 window.__changeMap = changeMap; window.__changeWorld = changeWorld;
+
+/* Everything of this world goes onto the graphics card now: shaders, shapes, pictures. Otherwise each of them holds up the ride at the moment it first comes into view. Resolves when the card has it all */
+const kindOf = o => { const a = o.geometry ? o.geometry.attributes : {}; return [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, !!a.tangent, a.color ? a.color.itemSize : 0, !!a.uv1, !!o.morphTargetInfluences].join(); };
+let loading = false; THREE.DefaultLoadingManager.onStart = () => { loading = true; }; THREE.DefaultLoadingManager.onLoad = () => { loading = false; };
+async function warm(most) {
+  const gl = renderer.getContext(), one = [], known = new Map(), pause = ms => new Promise(r => setTimeout(r, ms)), left = () => end - performance.now(), end = performance.now() + (most || 3000);
+  while (loading && left() > 900) await pause(25); /* pictures that are still coming */
+  post.resize(); scene.updateMatrixWorld(); if (window.StaticBatch) StaticBatch.draw(camera);
+  scene.traverse(o => { if (!o.material || (window.StaticBatch && StaticBatch.hides(o))) return; const k = kindOf(o); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { let s = known.get(m); if (!s) known.set(m, s = new Set()); if (!s.has(k)) { s.add(k); one.push(o); } }); });
+  renderer.setRenderTarget(post.rt); /* the shaders depend on where they draw to */
+  const jobs = [renderer.compileAsync({ traverse: f => one.forEach(f), traverseVisible() {} }, camera, scene), renderer.compileAsync(weaponScene, weaponCam), post.warm()]; useSpare(); await Promise.race([Promise.all(jobs), pause(Math.max(0, left()))]); if (left() < 0) return; /* too slow: then it comes while riding, as before */
+  /* then draw all of it once, very small and without leaving anything out */
+  const back = [], dim = [], rt = post.rt; scene.traverse(o => { if (o.isLight) for (let q = o; q; q = q.parent) if (!q.visible) { dim.push([o, o.layers.mask]); o.layers.mask = 0; break; } }); /* lights that are off stay off: with another number of lights every shader would be a new one */
+  scene.traverse(o => { if (window.StaticBatch && StaticBatch.hides(o)) return; const v = o.visible, f = o.frustumCulled; if (!v || f) { back.push([o, v, f]); o.visible = true; o.frustumCulled = false; } });
+  try { rt.viewport.set(0, 0, 4, 4); renderer.autoClear = false; renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); if (curModel) renderer.render(weaponScene, weaponCam); renderer.setRenderTarget(null); post.run(0, 0); }
+  finally { rt.viewport.set(0, 0, rt.width, rt.height); back.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; }); dim.forEach(([o, m]) => { o.layers.mask = m; }); }
+  const done = gl.fenceSync && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (done) { for (let i = 0; i < 200 && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await pause(8); gl.deleteSync(done); }
+}
+window.__warm = warm;
+window.__compile = o => { renderer.setRenderTarget(post.rt); const p = renderer.compileAsync(o, camera, scene); renderer.setRenderTarget(null); return p; }; /* the same for one thing that comes later, without holding up the game */
 
 /* minimap: track-up, shows where the course goes next (J toggles) */
 const Minimap = (() => {
@@ -1440,9 +1476,10 @@ window.__ctx = ctx;
   ss.addEventListener('change', () => { wSkin = +ss.value; buildKnife(); });
   const qs = $('qualSel'); qs.value = qMode; qs.addEventListener('click', e => e.stopPropagation()); qs.addEventListener('change', () => { qMode = qs.value; localStorage.setItem('skysurf_q', qMode); Q.mode(); });
   const hs = $('handSel'); HL.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; hs.appendChild(o); }); if (!HL.length) $('handBox').style.display = 'none'; hs.addEventListener('change', () => { hSkin = +hs.value; buildKnife(); });
-  const hm = $('hmSel'); if (hm) { hm.value = handModel; hm.addEventListener('change', () => { handModel = hm.value; localStorage.setItem('skysurf_handModel', handModel); applyHandModel(); buildKnife(); }); }
+  const hm = $('hmSel'); if (hm) { hm.value = handModel; hm.addEventListener('change', () => { handModel = hm.value; localStorage.setItem('skysurf_handModel', handModel); applyHandModel(); oldHands(); }); }
   updateEnv();
   spawnDrones(); buildKnife(); if (TrackClear) TrackClear.snapshot(); setTheme(themeId); if (TrackClear) TrackClear.sweep();
+  const more = window.Packs && Packs.lacking(themeId); if (more) more.then(() => setTheme(themeId));
 }
 restartRun();
 window.__render = renderFrame;

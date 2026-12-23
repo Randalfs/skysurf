@@ -138,11 +138,12 @@
     if (h.auto) o.updateMatrix(); mw.multiplyMatrices(o.parent.matrixWorld, o.matrix); return !same(mw.elements, h.at);
   }
   function apart(p) { scene.remove(p.mesh); p.mesh.geometry.dispose(); p.list.forEach(show); hidden = hidden.filter(function (h) { return h.piece !== p; }); var again = p.list.map(function (h) { return h.o; }); again.carry = p.carry; queue.push(again); }
-  /* once per picture. free: nobody is riding, so there is more time */
-  SB.tick = function (free) {
+  SB.hides = function (o) { var d = Object.getOwnPropertyDescriptor(o, 'visible'); return !!d && !!d.get; }; /* is it an original that is drawn as part of a bigger piece now? */
+  /* once per picture, for at most ms thousandths of a second or one piece */
+  SB.tick = function (ms) {
     for (var i = Math.min(hidden.length, 40); i > 0; i--) { turn = (turn + 1) % hidden.length; var h = hidden[turn]; if (!h.piece.dirty && strayed(h)) out(h); }
     if (pieces.some(function (p) { return p.dirty; })) { SB.lastTrip = (SB.lastTrip || 0) + 1; pieces = pieces.filter(function (p) { if (p.dirty) apart(p); return !p.dirty; }); }
-    if (queue.length) { var t0 = performance.now(), ms = free ? 9 : 2; do join(queue.shift()); while (queue.length && performance.now() - t0 < ms); }
+    if (queue.length) { var t0 = performance.now(); do join(queue.shift()); while (queue.length && performance.now() - t0 < ms); }
     if (!queue.length && finished) { var f = finished; finished = null; f(info); }
   };
 

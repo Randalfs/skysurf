@@ -56,7 +56,7 @@ class Game:
         pg.add_init_script('if(!sessionStorage.testing){sessionStorage.testing=1;const s=%s;for(const k in s)if(s[k]!==null)localStorage.setItem(k,s[k]);}' % json.dumps(keep))
         if rig: pg.add_init_script(path=os.path.join(HERE, 'rig.js'))
         t = time.time()
-        try: pg.goto(self.url, wait_until='load', timeout=60000); pg.wait_for_function('window.__g&&window.__ctx', timeout=30000)
+        try: pg.goto(self.url, wait_until='load', timeout=60000); pg.wait_for_function('window.__g&&window.__ctx&&!document.documentElement.classList.contains("booting")', timeout=30000) # the loading screen has gone
         except Exception as e: self.__exit__(); raise SystemExit(f'The game did not start within {time.time() - t:.0f} seconds ({str(e).splitlines()[0]}). What went wrong: {self.errors or "nothing was reported"}')
         self.ready = time.time() - t
         pg.wait_for_timeout(3500); got = self.js('[localStorage.skysurf_map,localStorage.skysurf_theme]')
