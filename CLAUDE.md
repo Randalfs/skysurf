@@ -1,6 +1,6 @@
 # SKYSURF
 
-A surf game in the browser, in the style of CS:GO surf maps: you ride steep ramps, steer with the mouse (or a finger) and jump.
+A surf game in the browser, in the style of CS:GO surf maps: you ride steep ramps, steer with the mouse (or a finger).
 Three.js r160 and plain script files. No build step and no packages: what is in this folder is what players get.
 
 - Live at https://randalfs.github.io/skysurf/. GitHub Pages serves the `main` branch, so **a push to `main` goes live within minutes**.
@@ -41,7 +41,7 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 
 | Part | Files |
 |---|---|
-| Engine: physics, track, checkpoints, drawing, switching worlds | `game.js`; `batcher.js` merges scenery that never moves, to draw faster |
+| Engine: physics, track, checkpoints, drawing, switching worlds | `game.js`; `batcher.js` merges scenery that never moves, to draw faster; `curtain.js` is the loading screen and the soft change of map or world; `packs.js` fetches the model packs when a world needs them |
 | Maps (the track) | `pipe`, `sunset` and `neon` are in `game.js`; the rest have one file each in `maps/` and add themselves to `window.SkyMaps`. `random.js` makes random tracks, `random_preview.js` shows them. `surf_a.js`, `surf_b.js` and `surf_c.js` are the CS-style maps, which have their own look and ignore the chosen world |
 | Worlds (how it looks), 28 | `theme_NAME.js` and its layers `theme_NAME_l1.js` and up, `theme_NAME_arena.js`; each world adds `{id, name, apply(ctx)}` to `window.ThemePack`. `skate/` and `galaxy/` belong to one world each. Shared: `nature/` (packed models), `props/`, `floors/` (close-up ramp detail), `themes*.js`. Menu picture: `thumbs/ID.jpg`, 416 x 234 |
 | Hands and knives | `hands*.js`, `hand2/` to `hand5/`, `weapons.js`, `knives_*.js` |
@@ -54,6 +54,8 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 | Updates | `version.json` and `<meta name="build">` in `index.html` make `updater.js` show "New version available" |
 
 Worth knowing:
+- Maps and worlds change without loading the page. Whatever remembers something about the track must listen to the event `skysurf:map`.
+- A new world also needs a photo in `img/load/WORLD.webp` (1920 x 1080; `surf_...` maps have their own) and, if it uses model packs, a line in `WORLDS` in `packs.js`.
 
 - 1 unit is about 1 inch. The track is a line of points 170 apart, and a "place" is one of those points (0 to about 700). Physics runs at 128 steps a second with CS:GO's surf values.
 - `ctx` in `game.js` is everything a world may use (`add`, `setSky`, `setLights`, `setRampTexture`, `setRampTiles`, `addAnimated` ...). Players switch worlds while riding, so whatever a world adds must disappear again: add it through `ctx`, or remove it in the function that `apply` returns.
