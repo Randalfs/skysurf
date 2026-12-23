@@ -27,6 +27,7 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 | `python3 tools/test/near.py WORLD [map ...]` | Does scenery cross the track, or come closer than 2600? |
 | `python3 tools/test/ride.py map [map ...]` | Do six automatic riders reach the end, and where do they fall? |
 | `python3 tools/test/falls.py map [map ...]` | Does anybody keep falling in the same place, from the start or from any checkpoint? |
+| `python3 tools/test/online.py [part ...]` | Do quick matches and private rooms work? Three pretend players, a pretend online service |
 | `python3 tools/test/menu.py [size ...]` | Do words or buttons in the menu overlap? |
 | `node tools/random_test.js` | Are 200 random tracks valid? |
 
@@ -70,7 +71,7 @@ Several sessions may work on the game at the same time. These rules keep them ou
 5. **Never send test data online.** The leaderboard and the rooms are real. Do not save a time or join a room from a test copy; use the tools above.
 6. **Nothing private or huge in Git.** No keys, passwords, e-mail addresses, personal names or folder paths from a computer, and no file over 10 MB. Blender files, videos and raw photos stay outside. `tools/setup.sh` switches on a check that refuses such commits: fix the cause, never skip the check.
 7. **Stop only the servers and programs you started.** The game may already be running for somebody else.
-8. **Check before you call it done.** Always `check.py` on what you changed, without errors at both sizes. For a world also `near.py` and `look.py`, for a map also `ride.py` and `falls.py`, for the menu also `menu.py`. Look at the pictures yourself.
+8. **Check before you call it done.** Always `check.py` on what you changed, without errors at both sizes. For a world also `near.py` and `look.py`, for a map also `ride.py` and `falls.py`, for the menu also `menu.py`, for online rooms also `online.py`. Look at the pictures yourself.
 9. **End with a report:** the branch, the files you changed, what you checked, what you could not check, and what the publishing session still has to do.
 
 ### What the owner wants, always
