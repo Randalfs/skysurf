@@ -104,18 +104,18 @@
 
   /* ------------------------------------------------------------------ the water itself */
   function waterMesh(T, W) {
-    var G = W.water, B = U * BLOCK, x0 = G.box[0], z0 = G.box[1], bx = Math.round((G.box[2] - x0) / B), bz = Math.round((G.box[3] - z0) / B), lev = new Uint8Array(bx * bz), i, j, k, pos = [], idx = [], V = new Map();
+    var G = W.water, B = U * BLOCK, x0 = G.box[0], z0 = G.box[1], bx = Math.round((G.box[2] - x0) / B), bz = Math.round((G.box[3] - z0) / B), lev = new Uint8Array(bx * bz), i, j, k, pos = [], steep = [], idx = [], V = new Map();
     for (j = 0; j < bz; j++) for (i = 0; i < bx; i++) { var d = G.dist(x0 + (i + .5) * B, z0 + (j + .5) * B); lev[j * bx + i] = d < 7500 ? BLOCK : d < 27000 ? 1 : 0; }
     var lv = function (a, b) { return a < 0 || b < 0 || a >= bx || b >= bz ? 0 : lev[b * bx + a]; };
     var pt = function (ix, iz) { var key = iz * 100003 + ix, v = V.get(key); if (v !== undefined) return v; var a = Math.floor(ix / BLOCK), b = Math.floor(iz / BLOCK), x = x0 + ix * U, z = z0 + iz * U, y, rx = ix % BLOCK, rz = iz % BLOCK;
       /* a corner on the border with a coarser square lies on the straight line between that square's corners: no gaps */
       if (rx && !rz && (lv(a, b) === 1 || lv(a, b - 1) === 1)) y = G.at(x0 + a * B, z) * (1 - rx / BLOCK) + G.at(x0 + (a + 1) * B, z) * rx / BLOCK; else if (rz && !rx && (lv(a, b) === 1 || lv(a - 1, b) === 1)) y = G.at(x, z0 + b * B) * (1 - rz / BLOCK) + G.at(x, z0 + (b + 1) * B) * rz / BLOCK; else y = G.at(x, z);
-      v = pos.length / 3; pos.push(x, y, z); V.set(key, v); return v; };
+      v = pos.length / 3; pos.push(x, y, z); steep.push(Math.hypot(G.at(x + U, z) - G.at(x - U, z), G.at(x, z + U) - G.at(x, z - U)) / (2 * U)); V.set(key, v); return v; };
     for (j = 0; j < bz; j++) for (i = 0; i < bx; i++) { var n = lev[j * bx + i]; if (!n) continue; var s = BLOCK / n; for (var b = 0; b < n; b++) for (var a = 0; a < n; a++) { var u = i * BLOCK + a * s, v = j * BLOCK + b * s, A = pt(u, v), Q = pt(u + s, v), C = pt(u + s, v + s), D = pt(u, v + s); if ((a + b) & 1) idx.push(A, D, Q, Q, D, C); else idx.push(A, D, C, A, C, Q); } }
-    var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeBoundingSphere();
+    var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('aS', new T.Float32BufferAttribute(steep, 1)); g.setIndex(idx); g.computeBoundingSphere(); W.steep = steep;
     var m = new T.ShaderMaterial({ uniforms: W.U, fog: false,
-      vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec3 vP;uniform sampler2D uRip,uRef;uniform vec2 uPx;uniform float uRefOn;uniform vec3 uCam;' + SKY +
+      vertexShader: 'attribute float aS;varying float vS;varying vec3 vP;void main(){vP=position;vS=aS;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+      fragmentShader: 'varying float vS;varying vec3 vP;uniform sampler2D uRip,uRef;uniform vec2 uPx;uniform float uRefOn;uniform vec3 uCam;' + SKY +
         'void main(){vec3 q=vP-uCam;float dist=length(q);vec3 v=q/dist;vec2 p=vP.xz;' +
         /* wind patches: the water is a mirror in some places and ruffled in others */
         'float wind=texture2D(uNoise,p*.000052+vec2(uTime*.0012,.3)).r,fine=texture2D(uNoise,p*.00021-vec2(uTime*.0021,0.)).b;float am=mix(.16,.95,smoothstep(.32,.82,wind));' +
@@ -127,6 +127,8 @@
         'vec3 deep=mix(vec3(.0035,.0115,.0140),vec3(.0070,.0195,.0190),fine);vec3 col=mix(deep,s,F);' +
         /* low mist that drifts over the water */
         'float far=1.-exp(-pow(dist/24500.,1.35)*1.55),low=lowmist(p,dist);' +
+        /* where the track passes high above itself the water has to come down steeply: those slopes are lost in the mist, water does not lie like that */
+        'low=1.-(1.-low)*(1.-.985*smoothstep(.40,.80,vS+(texture2D(uNoise,p*.00011).r-.5)*.25));' +
         'col=mix(col,mist(v),1.-(1.-far)*(1.-low));gl_FragColor=vec4(col,1.);}' });
     var me = new T.Mesh(g, m); me.name = 'river water'; W.own(me); me.renderOrder = -1; return me;
   }
