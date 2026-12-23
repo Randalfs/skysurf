@@ -66,8 +66,11 @@ html.touch #inpSw { top: max(10px, var(--sat)) !important; bottom: auto !importa
 
 /* portrait: 2 columns of maps, a bit more room */
 @media (orientation: portrait) {
-  html.touch .mn-logo { padding-right: 0; flex-direction: column; align-items: flex-start; padding-top: 48px; }
+  html.touch .mn-logo { padding-right: 0; flex-direction: column; align-items: flex-start; }
   html.touch #inpSw { left: max(14px, var(--sal)) !important; transform: none !important; }
+  html.touch .mn-left { padding-top: calc(max(10px, var(--sat)) + 48px) !important; } /* the phone/PC switch, full screen and sound have the first row to themselves; the back button comes below */
+  html.touch .mn-left .mf-back { min-height: 40px; margin-bottom: 0; }
+  html.touch #maps { grid-auto-rows: minmax(0, 110px); } /* no big holes between two rows of maps */
   html.touch .pm-diff { flex-wrap: wrap; }
   html.touch .pm-diff button { flex: 1 1 28%; }
   html.touch .mn-right .mn-pane.on { grid-template-columns: 1fr; }
