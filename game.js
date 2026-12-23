@@ -501,7 +501,7 @@ function surfTriggers(dt) {
     const add = b.add || [2600, 0], hv = Math.hypot(vel.x, vel.z), mx = b.max || 1800;
     if (hv < mx) { vel.x += q.f[0] * add[0] * dt; vel.z += q.f[2] * add[0] * dt; }
     vel.y += add[1] * dt;
-    if (!b._t || performance.now() - b._t > 1500) { b._t = performance.now(); toast('BOOST!'); beep(990); }
+    if ((hv < mx || add[1] > 0) && (!b._t || performance.now() - b._t > 1500)) { b._t = performance.now(); toast('BOOST!'); beep(990); }
   }
   for (const t of TELES) {
     if (curIdx < t.i || curIdx > t.i + 3) continue;
