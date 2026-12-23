@@ -221,16 +221,18 @@
 
   var ls = (typeof localStorage !== 'undefined') ? localStorage : null;
   function get(k) { try { return ls ? ls.getItem(k) : null; } catch (e) { return null; } }
-  var seed = get('skysurf_seed');
-  if (!seed) { seed = Date.now().toString(36).slice(-5) + Math.floor((typeof performance !== 'undefined' ? performance.now() : 0) * 1000).toString(36).slice(-3); try { if (ls) ls.setItem('skysurf_seed', seed); } catch (e) {} }
-  var lenK = get('skysurf_len') || get('skysurf_rand_len'), diffK = get('skysurf_diff') || get('skysurf_rand_diff');
-  if (diffK === 'normal') diffK = 'medium';   /* multiplayer.js sends normal|hard */
-  var MAP = generate(seed, lenK, diffK), I = MAP.info;
-
-  window.RandomTrack = {
-    seed: seed, len: I.len, diff: I.diff, N: MAP.N, modules: I.modules, generate: generate,
-    describe: function () { return 'seed "' + I.seed + '" [' + I.len + '/' + I.diff + '] N=' + MAP.N + ': ' + I.modules.map(function (m) { return m.name + ' ' + m.a + '-' + m.b; }).join(' | '); }
-  };
-  (window.SkyMaps = window.SkyMaps || []).push(MAP);
+  function make() { /* the track of the seed, length and difficulty that are saved; without a seed it gets a new one */
+    var seed = get('skysurf_seed');
+    if (!seed) { seed = Date.now().toString(36).slice(-5) + Math.floor((typeof performance !== 'undefined' ? performance.now() : 0) * 1000).toString(36).slice(-3); try { if (ls) ls.setItem('skysurf_seed', seed); } catch (e) {} }
+    var lenK = get('skysurf_len') || get('skysurf_rand_len'), diffK = get('skysurf_diff') || get('skysurf_rand_diff');
+    if (diffK === 'normal') diffK = 'medium';   /* multiplayer.js sends normal|hard */
+    var MAP = generate(seed, lenK, diffK), I = MAP.info;
+    window.RandomTrack = {
+      seed: seed, len: I.len, diff: I.diff, N: MAP.N, modules: I.modules, generate: generate, fresh: make, /* fresh() = the saved seed, length or difficulty changed: the new map */
+      describe: function () { return 'seed "' + I.seed + '" [' + I.len + '/' + I.diff + '] N=' + MAP.N + ': ' + I.modules.map(function (m) { return m.name + ' ' + m.a + '-' + m.b; }).join(' | '); }
+    };
+    return MAP;
+  }
+  (window.SkyMaps = window.SkyMaps || []).push(make());
   if (typeof module !== 'undefined' && module.exports) module.exports = { generate: generate, DS: DS };
 })();
