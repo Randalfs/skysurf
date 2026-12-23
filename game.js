@@ -204,7 +204,9 @@ function pushQuad(arrP, arrC, arrUV, a, b, c, d, ca, cb, cc, cd, uvs) {
     if (arrUV) arrUV.push(...uvs[u]);
   }
 }
+const RAMPS = []; /* every ramp, so that a rider can be put back on one */
 function addRamp(k, s, i0, i1, o) {
+  RAMPS.push({ s, i0, i1, o });
   const base = palette[k % palette.length];
   const cin = base.clone().multiplyScalar(0.7), cout = base.clone().multiplyScalar(1.15);
   const rc = base.clone().lerp(new THREE.Color(1, 1, 1), 0.55);
@@ -237,7 +239,7 @@ function slabRow(i, s, o) {
 function slabQuad(a, b, c, d) { for (const v of [a, b, c, a, c, d]) slabPos.push(v[0], v[1], v[2]); }
 const checkpoints = [];
 function layCourse() {
-for (const a of [tris, checkpoints, finishMats, rampTileId, rampTileX, rampPos, rampCol, rampUV, rimPos, rimCol, rampK, rampT, rimK, slabPos]) a.length = 0; tileSerial = 0;
+for (const a of [tris, RAMPS, checkpoints, finishMats, rampTileId, rampTileX, rampPos, rampCol, rampUV, rimPos, rimCol, rampK, rampT, rimK, slabPos]) a.length = 0; tileSerial = 0;
 if (MAP.build) MAP.build({ path, N, FINISH0, DS, W, G, ANG, L, addRamp, rampPt, addTri, platform: (pts, color) => platformMesh(pts, color), checkpoints, palette, THREE, scene, add: lay });
 else if (MAP.mode === 'pipe') {
   for (let k = 0; k * L < FINISH0; k++) { const i0 = k * L, i1 = Math.min(i0 + L, FINISH0); addRamp(k, -1, i0, i1); addRamp(k, 1, i0, i1); }
@@ -500,8 +502,41 @@ function spawnAt(i, s, o, v) { // on the ramp surface, already moving down-cours
   yaw = -q.th; pitch = 0; curIdx = i; grounded = false; sync = 0; ppos.copy(pos);
 }
 const spawnStart = () => spawnAt(MAP.start ? MAP.start.i : 3, MAP.start ? MAP.start.s : -1, MAP.start && MAP.start.o);
-function restartRun() { cpIdx = -1; running = true; finished = false; runTime = 0; spawnStart(); $('fin').style.display = 'none'; }
-function respawn() { if (cpIdx >= 0) spawnAt(checkpoints[cpIdx].i, checkpoints[cpIdx].s, checkpoints[cpIdx].o); else spawnStart(); }
+function restartRun() { cpIdx = -1; fallCp = -2; fallN = 0; cpTime = 0; slowT = goneT = 0; goneAt = -1; slowCp = -2; running = true; finished = false; runTime = 0; spawnStart(); $('fin').style.display = 'none'; }
+/* Nobody may fall in the same place for ever. A place to come back to has enough ramp ahead and gives enough speed for the next gap.
+   Who falls three times without reaching the next checkpoint is put on the first good ramp behind the place where he lost the ramp, and further on with every fall. */
+const BACK_V = 1200, AHEAD = 7;
+function goodSpot(from, to, side) { /* first place from..to that has at least AHEAD places of ramp in front of it; o = the shape of that ramp */
+  for (let need = AHEAD; need > 1; need -= 2) for (let j = from; from <= to ? j <= to : j >= to; j += from <= to ? 1 : -1) {
+    let b = null; for (const q of RAMPS) if (j >= q.i0 && q.i1 - j >= need && (!b || (q.s === side) - (b.s === side) || q.i1 - b.i1) > 0) b = q; if (b) return { i: j, s: b.s, o: Object.assign({}, b.o, { t: .45, v: BACK_V }) };
+  }
+  return null;
+}
+const backTo = [];
+function layBack() { backTo.length = 0; backTo.push(...checkpoints.map(c => { /* maps that say where and how fast know best; the others: the nearest good place, never after the next bend of the track */
+  if (c.o && c.o.v) return c; const a = goodSpot(c.i, Math.min(c.i + 8, FINISH0 - 14), c.s), b = goodSpot(c.i, Math.max(3, c.i - 12), c.s), n = q => q ? Math.abs(q.i - c.i) : 99;
+  return n(a) <= n(b) ? a || c : b;
+})); }
+layBack();
+let fallCp = -2, fallN = 0, fallAt = 0, lastRamp = 0, cpTime = 0;
+function fell() {
+  if (document.documentElement.classList.contains('tut')) { respawn(); toast('RESPAWN'); return; } /* the tutorial puts the rider back itself */
+  if (cpIdx !== fallCp) { fallCp = cpIdx; fallN = 0; fallAt = 0; } fallN++; const onRamp = lastRamp; respawn();
+  if (fallN < 3) { toast('RESPAWN'); if (fallN > 1 || cpIdx < 0) boostBack(); return; }
+  /* from the third fall on: past the place that would not work, further with every fall, but never faster than a slow ride (900 units a second), so that falling is no short cut */
+  const here = cpIdx < 0 ? 3 : checkpoints[cpIdx].i, next = cpIdx + 1 < checkpoints.length ? checkpoints[cpIdx + 1].i : FINISH0 - 16;
+  fallAt = Math.max(onRamp + 4, fallAt + 4, fallN > 3 ? here + (runTime - cpTime) * 900 / DS : 0); const q = goodSpot(Math.round(Math.min(fallAt, Math.max(next, onRamp + 4), FINISH0 - (fallN > 6 ? 9 : 16))), FINISH0 - 14, -1); if (!q) { boostBack(); return; }
+  fallAt = q.i; spawnAt(q.i, q.s, q.o); lastRamp = q.i; toast('MOVED AHEAD');
+}
+let slowT = 0, goneT = 0, goneAt = -1, slowCp = -2, slowAt = 0;
+function stranded(dt) { /* standing still in the valley between two ramps, where steering does not help any more: after 5 seconds back on a ramp, with speed. The same after 9 seconds of swinging about without getting any further */
+  if (curIdx > goneAt + 2) { goneAt = curIdx; goneT = 0; } goneT += dt; slowT = Math.hypot(vel.x, vel.z) > 320 ? 0 : slowT + dt;
+  if (slowT < 5 && goneT < 9 || document.documentElement.classList.contains('tut')) return; slowT = goneT = 0;
+  if (slowCp !== cpIdx) { slowCp = cpIdx; slowAt = 0; } slowAt = Math.max(curIdx + 2, slowAt + 5); /* further every time */
+  const q = goodSpot(Math.min(slowAt, FINISH0 - 16), FINISH0 - 14, -1); if (q) { spawnAt(q.i, q.s, q.o); lastRamp = q.i; toast('BACK ON THE RAMP'); }
+}
+function boostBack() { const h = Math.hypot(vel.x, vel.z) || 1, k = Math.max(1, BACK_V * 1.15 / h); vel.x *= k; vel.z *= k; }
+function respawn() { slowT = goneT = 0; goneAt = -1; if (cpIdx >= 0) { const c = backTo[cpIdx]; spawnAt(c.i, c.s, c.o); } else spawnStart(); lastRamp = curIdx; }
 /* surf boosters (trigger_push) and stage teleports: MAP.boosts = [{i0, i1, lat, half, add: [fwd, up], max}], MAP.tele = [{i, to: {i, s, o, v}, name}] */
 let BOOSTS = [], TELES = [];
 function layGates() {
@@ -528,7 +563,7 @@ function surfTriggers(dt) {
   for (const t of TELES) {
     if (curIdx < t.i || curIdx > t.i + 3) continue;
     const to = t.to; spawnAt(to.i, to.s, to.o, to.v || 700);
-    for (let k = checkpoints.length - 1; k >= 0; k--) if (checkpoints[k].i <= to.i) { if (k > cpIdx) cpIdx = k; break; }
+    for (let k = checkpoints.length - 1; k >= 0; k--) if (checkpoints[k].i <= to.i) { if (k > cpIdx) { cpIdx = k; cpTime = runTime; } break; }
     toast(t.name || 'NEXT STAGE'); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(740); return;
   }
 }
@@ -640,7 +675,7 @@ function tick(dt) {
   vel.y -= GRAV * 0.5 * dt;                                       // FinishGravity (half)
   clampVel();
   grounded = hitGround && vel.y <= NON_JUMP_VEL;
-  if (hitSurf) surfN = [surfNx, surfNz];
+  if (hitSurf) { surfN = [surfNx, surfNz]; lastRamp = curIdx; }
   surfT = hitSurf ? 0.25 : surfT - dt;
   surfing = !grounded && surfT > 0;
   if (!grounded && wish) sync += ((gainThisTick > 0.5 ? 1 : 0) - sync) * 0.03;
@@ -663,7 +698,7 @@ function tick(dt) {
   curIdx = bi;
   if (running) runTime += dt;
   const nc = cpIdx + 1;
-  if (nc < checkpoints.length && curIdx >= checkpoints[nc].i && bd < 1800 * 1800) { cpIdx = nc; toast('CHECKPOINT ' + (nc + 1) + '/' + checkpoints.length); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(660); }
+  if (nc < checkpoints.length && curIdx >= checkpoints[nc].i && bd < 1800 * 1800) { cpIdx = nc; cpTime = runTime; toast('CHECKPOINT ' + (nc + 1) + '/' + checkpoints.length); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(660); }
   let gateHit = false;
   if (running && window.__gate && curIdx >= FINISH0 - 6 && curIdx <= FINISH0 + 6) {
     const gt = __gate, f = gt.f, sp = (ppos.x - gt.p[0]) * f[0] + (ppos.y - gt.p[1]) * f[1] + (ppos.z - gt.p[2]) * f[2], sn = (pos.x - gt.p[0]) * f[0] + (pos.y - gt.p[1]) * f[1] + (pos.z - gt.p[2]) * f[2];
@@ -679,7 +714,7 @@ function tick(dt) {
     $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
   if (!finished && (BOOSTS.length || TELES.length)) surfTriggers(dt);
-  if (pos.y < path[curIdx].p[1] - (MAP.killDepth || 700) && !finished) { respawn(); toast('RESPAWN'); }
+  if (pos.y < path[curIdx].p[1] - (MAP.killDepth || 700) && !finished) fell(); else if (running) stranded(dt);
 }
 function clampVel() { vel.x = Math.max(-MAXVEL, Math.min(MAXVEL, vel.x)); vel.y = Math.max(-MAXVEL, Math.min(MAXVEL, vel.y)); vel.z = Math.max(-MAXVEL, Math.min(MAXVEL, vel.z)); }
 
@@ -1297,7 +1332,7 @@ function swapMap(id) {
   activeDispose = null; ctx.reset(); /* first the world goes, because it puts the old colours back into the old track */
   freeThings(trackThings); trackThings.length = 0; [islandsGroup, cloudsGroup].forEach(g => freeThings(g.children.slice()));
   MAP = next; localStorage.setItem('skysurf_map', id);
-  layPath(); layCourse(); layFinish(); layRamps(); layRings(); layScenery(); layLight(); layGates(); keepDefaults();
+  layPath(); layCourse(); layBack(); layFinish(); layRamps(); layRings(); layScenery(); layLight(); layGates(); keepDefaults();
   best = parseFloat(localStorage.getItem('skysurf_best_' + id) || '0') || 0;
   TrackClear.fill(); spawnDrones(); TrackClear.snapshot(); setTheme(themeId); TrackClear.sweep(); restartRun(); paintMaps();
   window.__mapNo = (window.__mapNo || 0) + 1; dispatchEvent(new CustomEvent('skysurf:map', { detail: { id } })); /* for everybody who keeps something about the track */
@@ -1391,5 +1426,5 @@ requestAnimationFrame(frame);
   };
   requestAnimationFrame(loop);
 }
-window.__vm = vm; window.__g = { sync: () => { ppos.copy(pos); }, get W() { return W; }, get ANG() { return ANG; }, get G() { return G; }, get L() { return L; }, sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, lookRad: (a, b) => { if (!playing) return; yaw -= a; pitch -= b; yawAcc -= a; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: pauseRide, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R };
+window.__vm = vm; window.__g = { sync: () => { ppos.copy(pos); }, get W() { return W; }, get ANG() { return ANG; }, get G() { return G; }, get L() { return L; }, sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), pos, vel, K, tick, path, checkpoints, backTo, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, lookRad: (a, b) => { if (!playing) return; yaw -= a; pitch -= b; yawAcc -= a; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: pauseRide, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R };
 })();
