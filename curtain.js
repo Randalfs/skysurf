@@ -57,7 +57,7 @@
     try { var r = await work(); await ready(2500); __cu.fill(100, 240); await wait(Math.max(260, 900 - (now() - t0))); return r; } finally { C.dark = false; H.classList.add('cu-go'); cu.classList.remove('on'); t0 = now(); (function look() { if ((window.__g && __g.playing()) || now() - t0 > 900) H.classList.remove('cu-go'); else setTimeout(look, 30); })(); } /* the menu must not flash up before the ride begins */
   }
   C.run = async function (o, work) { /* in the middle of a ride (key G) nothing may cover the view: it just happens */
-    if (window.__g && __g.playing() && !o.cover) return work(); C.busy = true; try { return await (o.cover ? cover(o, work) : melt(o, work)); } finally { C.busy = false; }
+    if (starting) await starting; if (window.__g && __g.playing() && !o.cover) return work(); C.busy = true; try { return await (o.cover ? cover(o, work) : melt(o, work)); } finally { C.busy = false; }
   };
 
   /* ---------- the first start ---------- */
@@ -77,5 +77,5 @@
     } else { cu.classList.remove('on'); setTimeout(function () { H.classList.remove('arrive'); }, 700); }
   }
   C.lift = function () { C.dark = false; H.classList.remove('booting', 'arrive'); cu.classList.remove('on'); }; /* the emergency exit, see index.html */
-  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', first); else first();
+  var starting = new Promise(function (r) { if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', r); else r(); }).then(first).catch(function (e) { console.error(e); C.lift(); }).then(function () { starting = null; }); /* a round online can begin while the page is still loading: one after the other */
 })();
