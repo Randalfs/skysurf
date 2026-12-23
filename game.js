@@ -192,6 +192,7 @@ const rampPt = (i, s, t, o) => {  /* o (optional, custom maps): { w, ang (deg), 
   const lat = (o && o.lat || 0) + s * (g0 + w * Math.cos(an) * t), h = (o && o.y || 0) + w * Math.sin(an) * t;
   return [q.p[0] + q.r[0] * lat, q.p[1] + h, q.p[2] + q.r[2] * lat];
 };
+const TILE_STEPS = 7, rampTileId = [], rampTileX = []; let tileSerial = 0;  /* each ramp is split into whole, roughly square tiles so a theme can give every tile its own design */
 const rampPos = [], rampCol = [], rampUV = [], rimPos = [], rimCol = [], rampK = [], rampT = [], rimK = [];
 function pushQuad(arrP, arrC, arrUV, a, b, c, d, ca, cb, cc, cd, uvs) {
   for (const [v, col, u] of [[a, ca, 0], [b, cb, 1], [c, cc, 2], [a, ca, 0], [c, cc, 2], [d, cd, 3]]) {
@@ -203,7 +204,11 @@ function addRamp(k, s, i0, i1, o) {
   const base = palette[k % palette.length];
   const cin = base.clone().multiplyScalar(0.7), cout = base.clone().multiplyScalar(1.15);
   const rc = base.clone().lerp(new THREE.Color(1, 1, 1), 0.55);
-  for (let i = i0; i < i1; i++) {
+  const nT = Math.max(1, Math.round((i1 - i0) / TILE_STEPS)), tB = j => i0 + Math.round(j * (i1 - i0) / nT), t0id = tileSerial; tileSerial += nT;
+  for (let i = i0, tj = 0; i < i1; i++) {
+    while (tj < nT - 1 && i >= tB(tj + 1)) tj++;
+    { const b0 = tB(tj), bl = tB(tj + 1) - b0; let x0 = (i - b0) / bl, x1 = (i + 1 - b0) / bl; if (s > 0) { x0 = 1 - x0; x1 = 1 - x1; } /* pictures read left to right from the track on both sides */
+      for (let q = 0; q < 6; q++) rampTileId.push(t0id + tj); rampTileX.push(x0, x0, x1, x0, x1, x1); }
     const a = rampPt(i, s, 0, o), b = rampPt(i, s, 1, o), c = rampPt(i + 1, s, 1, o), d = rampPt(i + 1, s, 0, o);
     pushQuad(rampPos, rampCol, rampUV, a, b, c, d, cin, cout, cout, cin, [[0, i * 0.3], [1, i * 0.3], [1, i * 0.3 + 0.3], [0, i * 0.3 + 0.3]]);
     rampK.push(k, k, k, k, k, k); rampT.push(0, 1, 1, 0, 1, 0);
@@ -345,28 +350,33 @@ function texture() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(rampPos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(rampCol, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(rampUV, 2));
+  { const a = new Float32Array(rampTileX.length * 3); for (let i = 0; i < rampTileX.length; i++) a[i * 3 + 1] = rampTileX[i]; g.setAttribute('aTile', new THREE.BufferAttribute(a, 3)); }  /* x = picture number, y = 0..1 along the tile, z = roughness of that tile */
   g.computeVertexNormals();
   rampMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, map: texture(), roughness: .55, metalness: .05, clearcoat: .35, clearcoatRoughness: .25, side: THREE.DoubleSide }); rampGeo = g;
-  rampMat.userData.fx = { uMacro: { value: .25 }, uWear: { value: .3 }, uDetail: { value: .5 }, uDScale: { value: 1 }, uWet: { value: 0 }, uWetCol: { value: new THREE.Color(0, 0, 0) }, uDust: { value: 0 }, uDetTex: { value: null }, uDetOn: { value: 0 }, uDetScale: { value: 1 }, uDetStr: { value: .8 }, uDetTint: { value: new THREE.Color(1, 1, 1) } };
+  rampMat.userData.fx = { uMacro: { value: .25 }, uWear: { value: .3 }, uDetail: { value: .5 }, uDScale: { value: 1 }, uWet: { value: 0 }, uWetCol: { value: new THREE.Color(0, 0, 0) }, uDust: { value: 0 }, uDetTex: { value: null }, uDetOn: { value: 0 }, uDetScale: { value: 1 }, uDetStr: { value: .8 }, uDetTint: { value: new THREE.Color(1, 1, 1) }, uTiles: { value: null }, uTileOn: { value: 0 }, uTileLen: { value: 1 / (TILE_STEPS * .3) }, uTileRel: { value: 1 } };
   rampMat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, rampMat.userData.fx);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec2 vRU;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;vRU=uv;');
+    const GL2 = renderer.capabilities.isWebGL2; Object.assign(sh.uniforms, rampMat.userData.fx); if (!GL2) delete sh.uniforms.uTiles;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec2 vRU;\nattribute vec3 aTile;\nvarying vec3 vTile;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;vRU=uv;vTile=aTile;').replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace('vec4 shadowWorldPosition;', 'vec4 shadowWorldPosition;if(shadowWorldNormal.y<0.)shadowWorldNormal=-shadowWorldNormal;')); /* ramps are lit from both sides: push the shadow lookup up, never down into the ramp */
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWP;varying vec2 vRU;uniform float uMacro,uWear,uDetail,uDScale,uWet,uDust,uDetOn,uDetScale,uDetStr;uniform vec3 uWetCol,uDetTint;uniform sampler2D uDetTex;
+varying vec3 vWP;varying vec2 vRU;uniform float uMacro,uWear,uDetail,uDScale,uWet,uDust,uDetOn,uDetScale,uDetStr;uniform vec3 uWetCol,uDetTint;uniform sampler2D uDetTex;varying vec3 vTile;uniform float uTileOn,uTileLen,uTileRel;float tileH=.5;vec2 tileD=vec2(0.);${GL2 ? 'uniform highp sampler2DArray uTiles;' : ''}
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}
 float rampH(vec3 w){return fbm(w.xz*.012*uDScale+w.y*.004)*.7+fbm(w.xz*.03*uDScale)*.3;}`)
     .replace('#include <map_fragment>', `#include <map_fragment>
+${GL2 ? '' : '#define NO_TILES\n'}#ifndef NO_TILES
+if(uTileOn>0.){vec2 tgx=vec2(dFdx(vRU.y)*uTileLen,-dFdx(vRU.x)),tgy=vec2(dFdy(vRU.y)*uTileLen,-dFdy(vRU.x));vec3 tq=vec3(clamp(vTile.y,.002,.998),clamp(1.-vRU.x,.002,.998),floor(vTile.x+.5));vec4 tt=textureGrad(uTiles,tq,tgx,tgy);diffuseColor.rgb=tt.rgb*vColor.rgb;tileH=tt.a;tileD=vec2(textureGrad(uTiles,tq+vec3(.0022,0.,0.),tgx,tgy).a,textureGrad(uTiles,tq+vec3(0.,.0022,0.),tgx,tgy).a)-tt.a;}
+#endif
 float dl=.5,dnear=0.;if(uDetOn>0.){dnear=1.-smoothstep(220.,950.,length(vViewPosition));if(dnear>0.){vec2 dp=vWP.xz*.011*uDetScale+vec2(vWP.y*.007*uDetScale);float d1=dot(texture2D(uDetTex,dp).rgb,vec3(.3333)),d2=dot(texture2D(uDetTex,dp*3.7+.31).rgb,vec3(.3333));dl=d1*.62+d2*.38;vec3 dm=clamp(vec3(dl*2.)*mix(vec3(1.),uDetTint*1.6,.25),0.,2.2);diffuseColor.rgb*=mix(vec3(1.),dm,uDetStr*dnear);}}
 float mac=fbm(vWP.xz*.0016+vWP.y*.0007);diffuseColor.rgb*=1.+uMacro*(mac-.5)*1.6;
 float edge=max(smoothstep(.1,0.,vRU.x),smoothstep(.9,1.,vRU.x));float wear=0.;if(edge>.01&&uWear>0.){wear=uWear*edge*smoothstep(.35,.75,vn(vWP.xz*.05)*.65+vn(vWP.xz*.13)*.35);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+.06,wear);}
 float dust=0.;if(uDust>0.){dust=uDust*smoothstep(.45,.8,fbm(vWP.xz*.02+3.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.58,.47),dust*.6);}
 float puddle=0.;if(uWet>0.){puddle=uWet*smoothstep(.5,.62,fbm(vWP.xz*.0045+7.));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.45+uWetCol,puddle*.8);}`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor=mix(roughnessFactor,.05,puddle);roughnessFactor=mix(roughnessFactor,.95,dust*.7);roughnessFactor=mix(roughnessFactor,roughnessFactor*.55,wear);`)
+if(uTileOn>0.)roughnessFactor=clamp(vTile.z+(.5-tileH)*.25,.08,1.);roughnessFactor=mix(roughnessFactor,.05,puddle);roughnessFactor=mix(roughnessFactor,.95,dust*.7);roughnessFactor=mix(roughnessFactor,roughnessFactor*.55,wear);`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if(uDetail>0.){float hh=rampH(vWP)*(1.-puddle)+(dl-.5)*uDetOn*dnear*2.2;vec2 dH=vec2(dFdx(hh),dFdy(hh))*uDetail*38./(1.+length(vViewPosition)*.0012);vec3 sp=-vViewPosition;vec3 sX=normalize(dFdx(sp)),sY=normalize(dFdy(sp));vec3 R1=cross(sY,normal),R2=cross(normal,sX);float fD=dot(sX,R1)*faceDirection;vec3 vG=sign(fD)*(dH.x*R1+dH.y*R2);normal=normalize(abs(fD)*normal-vG);}`);
+if(uDetail>0.&&uTileOn<.5){float hh=rampH(vWP)*(1.-puddle)*(1.-uTileOn*.8)+(dl-.5)*uDetOn*dnear*2.2*(1.-uTileOn*.72);vec2 dH=vec2(dFdx(hh),dFdy(hh))*uDetail*38./(1.+length(vViewPosition)*.0012);vec3 sp=-vViewPosition;vec3 sX=normalize(dFdx(sp)),sY=normalize(dFdy(sp));vec3 R1=cross(sY,normal),R2=cross(normal,sX);float fD=dot(sX,R1)*faceDirection;vec3 vG=sign(fD)*(dH.x*R1+dH.y*R2);normal=normalize(abs(fD)*normal-vG);}
+if(uTileOn>0.){vec3 px=dFdx(vWP),py=dFdy(vWP);vec2 ux=vec2(dFdx(vTile.y),-dFdx(vRU.x)),uy=vec2(dFdy(vTile.y),-dFdy(vRU.x));float dt=ux.x*uy.y-ux.y*uy.x;if(abs(dt)>1e-12){vec3 tT=normalize((px*uy.y-py*ux.y)/dt),tB=normalize((py*ux.x-px*uy.x)/dt);float fade=uTileRel*(1.-smoothstep(900.,4200.,length(vViewPosition)));vec3 wn=-(tT*tileD.x+tB*tileD.y)*fade*4.5;normal=normalize(normal+(viewMatrix*vec4(wn,0.)).xyz*1.);}}`);
   };
   const m = new THREE.Mesh(g, rampMat);
   m.castShadow = m.receiveShadow = true; scene.add(m); rampMeshRef = m;
@@ -395,7 +405,7 @@ const toonGrad = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THR
 toonGrad.minFilter = toonGrad.magFilter = THREE.NearestFilter; toonGrad.needsUpdate = true;
 const outline = (m, k) => { const o = new THREE.Mesh(m.geometry, outlineMat); o.position.copy(m.position); o.rotation.copy(m.rotation); o.scale.setScalar(k); return o; };
 const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: toonGrad });
-let seed = MAP.seed; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+let seed = MAP.seed || 47; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 {
   const mGrass = toon(0x6ddc6b), mRock = toon(0x8a6bbf), mTree = toon(0x2aa876), mCloud = toon(0xffffff), mTrunk = toon(0x8b5a3c);
   scen = { grass: mGrass, rock: mRock, tree: mTree, trunk: mTrunk, cloud: mCloud };
@@ -1065,7 +1075,7 @@ const defLight = { hi: hemi.intensity, hc: hemi.color.clone(), hg: hemi.groundCo
 let tseed = 1234;
 const ownTex = [], keepMats = new Set(saved.map(s => s.m));
 const ctx = {
-  THREE, scene, renderer, camera, canvas, hemi, sun, fog: scene.fog, path, N, rampMat, rimMat, slabMat, outlineMat, scenery: scen, ringMats, finishMats, islands: islandsGroup, clouds: cloudsGroup,
+  THREE, scene, renderer, camera, canvas, hemi, sun, sky, map: MAP, fog: scene.fog, path, N, rampMat, rimMat, slabMat, outlineMat, scenery: scen, ringMats, finishMats, islands: islandsGroup, clouds: cloudsGroup,
   rnd: () => (tseed = (tseed * 16807) % 2147483647) / 2147483647,
   add(o) { scene.add(o); decor.push(o); return o; },
   setSky(top, mid, bot, glow = 1) { uSky.top.value.set(...top); uSky.mid.value.set(...mid); uSky.bot.value.set(...bot); uSky.glow.value = glow; scene.fog.color.setRGB(mid[0], mid[1], mid[2], THREE.SRGBColorSpace); updateEnv(); },
@@ -1088,6 +1098,29 @@ const ctx = {
     if (o.map) rampMat.map = tex(o.map, true); if (o.normalMap) rampMat.normalMap = tex(o.normalMap, false); if (o.roughnessMap) rampMat.roughnessMap = tex(o.roughnessMap, false);
     if (o.normalScale) rampMat.normalScale.set(o.normalScale[0], o.normalScale[1]); rampMat.needsUpdate = true;
   },
+  /* writes picture t into place i of the tile data: colour, plus its depth picture as the fourth channel */
+  packTile(data, i, t, S) {
+    const n = S * S * 4, cv = ctx.packCv || (ctx.packCv = document.createElement('canvas')); if (cv.width !== S) cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(t.image, 0, 0, S, S); data.set(g.getImageData(0, 0, S, S).data, i * n);
+    if (t.height) { g.drawImage(t.height, 0, 0, S, S); const h = g.getImageData(0, 0, S, S).data; for (let k = 0, q = i * n; k < n; k += 4) data[q + k + 3] = h[k]; } else for (let q = i * n + 3; q < (i + 1) * n; q += 4) data[q] = 128;
+  },
+  /* a different picture on every ramp tile. o.tiles: [{ image, height (optional: depth picture, light = high), rough: 1 matt .. 0 wet, weight }]; o.size = pixels per tile. No two tiles in a row share a picture. o.data = the pictures already packed (see packTiles), so nothing stutters. */
+  setRampTiles(o) {
+    if (!renderer.capabilities.isWebGL2) { ctx.setRampTexture(o.tiles[0].image); return { count: 0, pick: [] }; }
+    const T = o.tiles, S = o.size || T[0].image.width, data = o.data || new Uint8Array(S * S * 4 * T.length); if (!o.data) T.forEach((t, i) => ctx.packTile(data, i, t, S));
+    const tx = new THREE.DataArrayTexture(data, S, S, T.length); tx.format = THREE.RGBAFormat; tx.type = THREE.UnsignedByteType; tx.colorSpace = THREE.SRGBColorSpace; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.magFilter = THREE.LinearFilter; tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping; tx.generateMipmaps = true; tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); tx.needsUpdate = true; ownTex.push(tx);
+    tx.onUpdate = () => { tx.image.data = null; tx.onUpdate = null; }; /* it lives on the graphics card now: free the copy in memory */
+    let sd = o.seed || 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, pick = new Int16Array(tileSerial), last = [], keep = Math.min(o.gap == null ? 5 : o.gap, T.length - 1);
+    for (let i = 0; i < tileSerial; i++) { /* weighted choice that skips the pictures used most recently */
+      let sum = 0; T.forEach((t, j) => { if (last.indexOf(j) < 0) sum += t.weight || 1; });
+      let r = rnd() * sum, c = 0; for (let j = 0; j < T.length; j++) { if (last.indexOf(j) >= 0) continue; r -= T[j].weight || 1; c = j; if (r <= 0) break; }
+      pick[i] = c; last.push(c); if (last.length > keep) last.shift();
+    }
+    const a = rampGeo.attributes.aTile; for (let i = 0; i < rampTileId.length; i++) { const p = pick[rampTileId[i]]; a.array[i * 3] = p; a.array[i * 3 + 2] = T[p].rough == null ? .85 : T[p].rough; } a.needsUpdate = true;
+    const f = rampMat.userData.fx; f.uTiles.value = tx; f.uTileOn.value = 1; f.uTileRel.value = o.relief == null ? 1 : o.relief; return { count: tileSerial, pick };
+  },
+  /* where the sun stands: [x, y, z] towards the sun. Shadows follow it. o.range = how far around the player shadows are drawn */
+  setSun(d, o) { SUN.set(d[0], d[1], d[2]).normalize(); const c = sun.shadow.camera, q = o && o.range || 2500; if (c.right !== q) { c.left = c.bottom = -q; c.right = c.top = q; c.updateProjectionMatrix(); } sun.shadow.normalBias = o && o.normalBias || 0; renderer.shadowMap.needsUpdate = true; },
   setLights(o) { if (o.hemi != null) hemi.intensity = o.hemi; if (o.sun != null) sun.intensity = o.sun; if (o.sunColor != null) sun.color.set(o.sunColor); if (o.hemiSky != null) hemi.color.set(o.hemiSky); if (o.hemiGround != null) hemi.groundColor.set(o.hemiGround); },
   streakColor(hex) { streakMat.color.set(hex); },
   setHud(o) { const st = document.documentElement.style; if (o.font) st.setProperty('--font', o.font); if (o.accent) st.setProperty('--accent', o.accent); if (o.accent2) st.setProperty('--accent2', o.accent2); if (o.text) st.setProperty('--text', o.text); },
@@ -1101,7 +1134,7 @@ const ctx = {
     hemi.intensity = defLight.hi; hemi.color.copy(defLight.hc); hemi.groundColor.copy(defLight.hg); sun.intensity = defLight.si; sun.color.copy(defLight.sc);
     [islandsGroup, cloudsGroup].forEach(G => G.children.forEach(g => { if (g.userData.orig) { g.clear(); g.userData.orig.forEach(c => g.add(c)); g.userData.orig = null; } }));
     islandsGroup.visible = cloudsGroup.visible = true;
-    canvas.style.filter = ''; ctx.setPixelation(1); post.reset(); animCbs.length = 0; if (rampMat.userData.fx) { const f = rampMat.userData.fx; f.uMacro.value = .25; f.uWear.value = .3; f.uDetail.value = .5; f.uDScale.value = 1; f.uWet.value = 0; f.uDust.value = 0; f.uWetCol.value.setRGB(0, 0, 0); rampMat.clearcoat = .35; rampMat.clearcoatRoughness = .25; rampMat.sheen = 0; rampMat.iridescence = 0; rampMat.anisotropy = 0; post.U.rayCol.value.set(1, .85, .6); } streakMat.color.set(0xffffff);
+    canvas.style.filter = ''; ctx.setPixelation(1); post.reset(); animCbs.length = 0; if (rampMat.userData.fx) { const f = rampMat.userData.fx; f.uMacro.value = .25; f.uWear.value = .3; f.uDetail.value = .5; f.uDScale.value = 1; f.uWet.value = 0; f.uDust.value = 0; f.uTileOn.value = 0; f.uTiles.value = null; ctx.setSun([.5, .45, -.6]); sky.visible = true; f.uWetCol.value.setRGB(0, 0, 0); rampMat.clearcoat = .35; rampMat.clearcoatRoughness = .25; rampMat.sheen = 0; rampMat.iridescence = 0; rampMat.anisotropy = 0; post.U.rayCol.value.set(1, .85, .6); } streakMat.color.set(0xffffff);
     const st = document.documentElement.style; ['--font', '--accent', '--accent2', '--text'].forEach(p => st.removeProperty(p));
     tseed = 1234; updateEnv();
   }

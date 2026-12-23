@@ -120,7 +120,7 @@ html.touch #tc .sm {
 }
 html.touch #tc .pause {
   top: max(6px, var(--sat));
-  right: max(92px, calc(var(--sar) + 84px));
+  right: calc(max(12px, var(--sar)) + 96px); /* clear of the fullscreen button */
   width: 52px;
   height: 44px;
   font-size: 13px;
