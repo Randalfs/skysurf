@@ -1,8 +1,8 @@
 /* SURF: SALT GARDEN - CS:GO-style surf map for skysurf. Load BEFORE game.js.
    Free-floating double-sided wedges (prisms) over a void: ride the inner face, transfer across the gap
    to the next wedge, drop onto lower wedges. Slide off the bottom edge and you fall into the void.
-   Works with the current engine (no core changes): every checkpoint sits on a "left" prism whose inner
-   face matches the engine's global W/ang/G, so spawnAt() lands exactly on the face. */
+   Every checkpoint sits halfway up the inner face of a "left" prism and gives back 1200 speed: with less,
+   people fell again at the same side step. */
 (function () {
   'use strict';
   var N = 640, FIN = N - 10, W = 800, ANG = 50, DEG = Math.PI / 180;
@@ -14,6 +14,8 @@
   function turn(a, b, deg) { var n = b - a; for (var j = a; j < b; j++) RT[j] += deg * DEG / n; }
   // drops (voids between wedges)
   setDy(62, 67, 100);    // S1: 500u drop
+  setDy(100, 104, 52);   // S2: a little lower just before each side step, so that nobody lands on the bottom edge
+  setDy(140, 144, 52);
   setDy(190, 196, 110);  // S3 entry: 660u drop
   setDy(300, 305, 90);   // S4 entry
   setDy(335, 341, 120);  // S4 first real drop (720u)
@@ -50,14 +52,14 @@
     [0, 62, -1, 0, {}],
     [67, 110, -1, 0, {}],
     // S2 "Side Step": transfer right, then back left
-    [104, 150, 1, 1, { gap: 260, y: -60 }],
+    [104, 150, 1, 1, { gap: 40, y: -60 }],
     [144, 190, -1, 1, {}],
     // S3 "Long Bend"
     [196, 300, -1, 2, {}],
     // S4 "Step Down": alternating short wedges, each lower
-    [305, 335, 1, 3, { gap: 200, ang: 52 }],
+    [305, 335, 1, 3, { gap: 100, ang: 52 }],
     [341, 371, -1, 3, {}],
-    [376, 406, 1, 3, { gap: 200, ang: 52 }],
+    [376, 406, 1, 3, { gap: 100, ang: 52 }],
     // S5 "Glide Home"
     [411, 520, -1, 4, {}],
     [527, 630, -1, 4, { w: 950, ang: 48 }]
@@ -71,7 +73,7 @@
       api.addRamp(e[3], sg, e[0], e[1], { lat: b, y: y, w: w, ang: a, g: 0 });              // inner (surf) face
       api.addRamp(e[3], -sg, e[0], e[1], { lat: b + sg * 2 * c, y: y, w: w, ang: a, g: 0 }); // back face -> spine
     }
-    for (var k = 0; k < CP.length; k++) api.checkpoints.push({ i: CP[k].i, s: CP[k].s });
+    for (var k = 0; k < CP.length; k++) api.checkpoints.push({ i: CP[k].i, s: CP[k].s, o: { lat: 0, y: 0, w: W, ang: ANG, g: 0, t: 0.5, v: 1200 } });
   }
   function sideAt(i) { for (var n = P.length - 1; n >= 0; n--) if (i >= P[n][0] && i < P[n][1]) return P[n][2]; return -1; }
 

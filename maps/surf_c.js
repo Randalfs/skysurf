@@ -1,38 +1,40 @@
 /* NOCTURNE VOID - CS:GO-style surf map (Tier 4, staged-linear, neon). Load BEFORE game.js.
-   Free-floating double-sided wedges (prisms) over a black void: steep narrow faces, blind drops,
-   a 180 deg hairpin, a ladder of lateral transfers, a long launch gap, triple needles and a fall line.
-   Works on the CURRENT engine: no teleports/boosters needed. Stage starts use "canonical" prisms
-   (global W/ang, spine at X = +-W*cos(ang), H = W*sin(ang)) so the stock spawnAt() lands you on the face. */
+   Free-floating double-sided wedges (prisms) over a black void: steep faces, blind drops, a 180 deg hairpin,
+   a ladder of sideways transfers, a long launch, triple needles and a fall line.
+   How it is laid out, so that it stays playable:
+   - The main line changes sides from prism to prism: the right face of a prism on the left, then the left face of one on the right.
+     That face is always added first: the test riders of tools/test/ride.py follow the face that comes first.
+   - The track drops inside the gap between two prisms, so the next one begins lower than the last one ends.
+     Never let a prism begin inside the riding line: riders who are low then hit its front or pass under it.
+   - After a big drop comes a wide prism, long enough to land on even at 3500 speed.
+   - A checkpoint puts the rider on the main face with enough speed for the next gap. */
 (function () {
   'use strict';
   var DS = 170, N = 760, FIN = N - 10, DEG = Math.PI / 180;
-  var W = 650, ANG = 58, CC = W * Math.cos(ANG * DEG), SS = W * Math.sin(ANG * DEG);
+  var W = 650, ANG = 58;
 
-  // path: [i0, i1, dy per idx, total turn deg over the range]
+  // ---- track line: [from, to, fall per place, turn over the whole stretch in degrees] ----
   var SEGS = [
-    [0, 50, 30, 0], [50, 56, 120, 0], [56, 104, 30, 0], [104, 112, 100, 0],          // S1 Cut
-    [112, 128, 28, 0], [128, 218, 28, 180], [218, 232, 28, 0], [232, 240, 110, 0],   // S2 Hairpin
-    [240, 256, 30, 0], [256, 259, 85, 0], [259, 275, 30, 0], [275, 278, 85, 0],      // S3 Ladder
-    [278, 294, 30, 0], [294, 297, 85, 0], [297, 313, 30, 0], [313, 316, 85, 0],
-    [316, 332, 30, 0], [332, 342, 100, 0],
-    [342, 392, 44, 0], [392, 400, 90, 0], [400, 440, 30, 0], [440, 448, 100, 0],     // S4 Launch
-    [448, 470, 30, 0], [470, 474, 80, 0], [474, 520, 30, 0], [520, 525, 120, 0],     // S5 Needles
-    [525, 552, 30, 0], [552, 560, 100, 0],
-    [560, 612, 48, 0], [612, 622, 140, 0], [622, 630, 34, 0], [630, 700, 34, -60],   // S6 Fall Line
-    [700, FIN, 34, 0]
+    [0, 50, 30, 0], [50, 56, 100, 0], [56, 104, 30, 0], [104, 111, 95, 0],        // S1 Cut
+    [111, 120, 22, 0], [120, 222, 22, 180], [222, 232, 22, 0], [232, 238, 85, 0], // S2 Hairpin
+    [238, 262, 30, 0], [262, 264, 135, 0], [264, 286, 30, 0], [286, 288, 135, 0], // S3 Ladder
+    [288, 310, 30, 0], [310, 312, 135, 0], [312, 334, 30, 0], [334, 336, 135, 0],
+    [336, 358, 30, 0], [358, 365, 85, 0],
+    [365, 412, 44, 0], [412, 420, 82, 0], [420, 458, 30, 0], [458, 463, 90, 0],   // S4 Launch
+    [463, 488, 30, 0], [488, 490, 95, 0], [490, 530, 30, 0], [530, 535, 120, 0],  // S5 Needles
+    [535, 561, 30, 0], [561, 568, 100, 0],
+    [568, 614, 48, 0], [614, 622, 88, 0], [622, 632, 34, 0], [632, 702, 34, -60], // S6 Fall Line
+    [702, FIN, 34, 0]
   ];
   var DY = [], RATE = [];
   for (var i = 0; i < N; i++) { DY.push(0); RATE.push(0); }
   SEGS.forEach(function (s) {
-    for (var j = s[0]; j < s[1]; j++) {
+    var j, u, sum = 0;
+    for (j = s[0]; j < s[1]; j++) {
       DY[j] = s[2];
-      if (s[3]) { var u = (j - s[0] + 0.5) / (s[1] - s[0]); RATE[j] = s[3] * DEG / (s[1] - s[0]) * 2 * Math.sin(Math.PI * u) * (Math.PI / 4); }
+      if (s[3]) { u = (j - s[0] + 0.5) / (s[1] - s[0]); u = Math.min(1, u / 0.25, (1 - u) / 0.25); RATE[j] = u * u * (3 - 2 * u); sum += RATE[j]; } // an even bend with soft ends
     }
-  });
-  // sin window integrates to 2/pi * len; scale so the total turn is exact
-  SEGS.forEach(function (s) {
-    if (!s[3]) return; var t = 0, j; for (j = s[0]; j < s[1]; j++) t += RATE[j];
-    for (j = s[0]; j < s[1]; j++) RATE[j] *= (s[3] * DEG) / t;
+    if (s[3]) for (j = s[0]; j < s[1]; j++) RATE[j] *= s[3] * DEG / sum; // the total turn is exact
   });
 
   function makePath(api) {
@@ -48,33 +50,48 @@
     return pts;
   }
 
-  // prisms: [i0, i1, X spine lat, w, ang, palette k]; spine height H = w*sin(ang) (bottom edge at path level)
+  // ---- prisms: [from, to, side, edge, y, width of a face, angle, colour] ----
+  // side 1: the prism stands on the right and its left face is the main one. -1: the other way round.
+  // edge: from the middle of the track to the lower edge of the main face. Below 0: the face begins beyond the middle.
+  // Keep the edge under 700, or the test riders no longer see the prism.
   var P = [
-    [0, 50, -CC, W, ANG, 0], [56, 104, 400, 650, 60, 0],                                   // S1
-    [112, 232, -CC, W, ANG, 1],                                                            // S2
-    [240, 256, -CC, W, ANG, 2], [259, 275, 650, 600, 62, 2], [278, 294, -650, 600, 62, 2],  // S3
-    [297, 313, 650, 600, 62, 2], [316, 332, -650, 600, 62, 2],
-    [342, 392, CC, W, ANG, 3], [400, 440, 0, 900, 52, 3],                                  // S4
-    [448, 470, -CC, W, ANG, 4], [474, 520, -800, 500, 64, 4], [474, 520, 0, 500, 64, 4],    // S5
-    [474, 520, 800, 500, 64, 4], [525, 552, 0, 650, 60, 4],
-    [560, 612, CC, W, ANG, 5], [622, FIN, 0, 750, 56, 5]                                   // S6
+    [0, 50, -1, 0, 0, W, ANG, 0],                                                 // S1
+    [56, 104, 1, -60, -60, 780, 58, 0],
+    [111, 232, -1, -160, -60, 960, 54, 1],                                        // S2
+    [238, 262, -1, 0, 0, 760, 56, 2],                                            // S3
+    [264, 286, 1, 0, 0, 760, 56, 2],
+    [288, 310, -1, 0, 0, 760, 56, 2],
+    [312, 334, 1, 0, 0, 760, 56, 2],
+    [336, 358, -1, 0, 0, 760, 56, 2],
+    [365, 412, 1, 0, 0, 700, 58, 3],                                              // S4
+    [420, 458, 1, -654.5, -480, 1040, 51, 3],                                     // the landing: one wide prism in the middle
+    [463, 488, -1, -60, -60, 700, 58, 4],                                         // S5
+    [490, 530, 1, -100, -150, 560, 62, 4],                                        // the three needles, the middle one first
+    [490, 530, -1, 440, -150, 560, 62, 4],
+    [490, 530, 1, 640, -150, 560, 62, 4],
+    [535, 561, 1, -200, -250, W, 60, 4],
+    [568, 614, 1, 0, 0, 700, 58, 5],                                              // S6
+    [622, FIN, 1, -340, -436, 1200, 52, 5]
   ];
-  var CPS = [[114, -1], [242, -1], [344, 1], [450, -1], [562, 1]];
+  // checkpoints: [place, prism, speed]
+  var CP = [[113, 2, 1500], [240, 3, 1800], [367, 8, 1500], [465, 10, 1700], [570, 15, 1000]];
 
-  function prism(api, k, i0, i1, X, w, a) {
-    var c = w * Math.cos(a * DEG), s = w * Math.sin(a * DEG), H = s;
-    api.addRamp(k, 1, i0, i1, { lat: X - c, y: H - s, w: w, ang: a, g: 0 });
-    api.addRamp(k, -1, i0, i1, { lat: X + c, y: H - s, w: w, ang: a, g: 0 });
+  function faces(p) { // the main face first
+    var c = p[5] * Math.cos(p[6] * DEG), q = p[2];
+    return [[q, q * p[3]], [-q, q * (p[3] + 2 * c)]].map(function (f) { return { s: f[0], o: { lat: f[1], y: p[4], w: p[5], ang: p[6], g: 0 } }; });
   }
+  function onMain(k, v) { var f = faces(P[k])[0]; f.o.t = 0.5; f.o.v = v; return f; }
   function build(api) {
-    P.forEach(function (p) { prism(api, p[5], p[0], Math.min(p[1], api.FINISH0), p[2], p[3], p[4]); });
-    CPS.forEach(function (c) { api.checkpoints.push({ i: c[0], s: c[1] }); });
+    P.forEach(function (p) { faces(p).forEach(function (f) { api.addRamp(p[7], f.s, p[0], Math.min(p[1], api.FINISH0), f.o); }); });
+    CP.forEach(function (c) { var f = onMain(c[1], c[2]); api.checkpoints.push({ i: c[0], s: f.s, o: f.o }); });
   }
   function sideAt(i) {
-    for (var j = 0; j < P.length; j++) if (i >= P[j][0] && i < P[j][1]) return P[j][2] > 1 ? 1 : P[j][2] < -1 ? -1 : 0;
+    for (var j = 0; j < P.length; j++) if (i >= P[j][0] && i < P[j][1]) return P[j][2];
     return 0;
   }
 
+  var stage6 = onMain(CP[4][1], CP[4][2]);
+  var start = onMain(0, 500); start.i = 3; // halfway up the first ramp: from lower down people slid off again and again
   window.SkyMaps = window.SkyMaps || [];
   window.SkyMaps.push({
     id: 'surf_nocturne', ownLook: true, name: 'SURF: NOCTURNE VOID', diff: 'Expert',
@@ -82,8 +99,8 @@
     pal: [0x00f0ff, 0xff2bd6, 0xb6ff00, 0xff8a00, 0x7a5cff, 0xff2b4a],
     sky: { top: [0.01, 0, 0.06], mid: [0.18, 0.02, 0.30], bot: [0, 0, 0.02] },
     makePath: makePath, build: build,
-    start: { i: 3, s: -1 }, rings: [],
-    boosts: [{ i0: 384, i1: 392, half: 1300, add: [2600, 0], max: 1800 }],
-    tele: [{ i: 549, to: { i: 562, s: 1 }, name: 'STAGE 6 · FALL LINE' }], sideAt: sideAt
+    start: start, rings: [],
+    boosts: [{ i0: 404, i1: 412, half: 1300, add: [2600, 0], max: 1800 }],
+    tele: [{ i: 558, to: { i: CP[4][0], s: stage6.s, o: stage6.o, v: CP[4][2] }, name: 'STAGE 6 · FALL LINE' }], sideAt: sideAt
   });
 })();
