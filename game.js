@@ -790,7 +790,7 @@ function hudSet(id, prop, v) {
 function renderFrame(now) {
   adaptQuality(Math.min(100, Math.max(1, (now - lastFrameT) || 16))); lastFrameT = now; renderer.info.reset();
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (playing && !window.__freeze) { acc += dt; while (acc >= DT) { tick(DT); acc -= DT; } }
+  if (playing && !window.__freeze) { acc += dt * (window.__timeScale || 1); /* tutorial slow motion */ while (acc >= DT) { tick(DT); acc -= DT; } }
   const a = playing ? acc / DT : 1;
   rpos.copy(ppos).lerp(pos, Math.min(1, a));
   camera.position.set(rpos.x, rpos.y + EYE, rpos.z);
@@ -1286,5 +1286,5 @@ requestAnimationFrame(frame);
   };
   requestAnimationFrame(loop);
 }
-window.__vm = vm; window.__g = { sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, lookRad: (a, b) => { if (!playing) return; yaw -= a; pitch -= b; yawAcc -= a; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: () => { freeMode = false; playing = false; $('overlay').style.display = 'flex'; for (const k in K) K[k] = false; try { document.exitPointerLock(); } catch (e) {} }, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G, W, ANG };
+window.__vm = vm; window.__g = { sync: () => { ppos.copy(pos); }, W, ANG, sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), L, pos, vel, K, tick, path, checkpoints, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, lookRad: (a, b) => { if (!playing) return; yaw -= a; pitch -= b; yawAcc -= a; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: () => { freeMode = false; playing = false; $('overlay').style.display = 'flex'; for (const k in K) K[k] = false; try { document.exitPointerLock(); } catch (e) {} }, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R, G };
 })();

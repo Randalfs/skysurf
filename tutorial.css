@@ -1,0 +1,42 @@
+/* Learn-to-surf tutorial (tutorial.js) */
+#tut{position:fixed;inset:0;z-index:130;pointer-events:none;display:none;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#fff;-webkit-user-select:none;user-select:none}
+#tut.on{display:block}#tut:before{content:'';position:absolute;left:0;right:0;top:0;height:min(190px,38vh);background:linear-gradient(rgba(6,8,22,.72),rgba(6,8,22,.42) 55%,transparent);pointer-events:none}.tut-ui{pointer-events:auto}
+html.tut #minimap,html.tut #help,html.tut #toast,html.tut #timer,html.tut #best,html.tut #wname,html.tut #bar,html.tut #syncw,html.tut #state,html.tut #inst{display:none!important}
+html.tut-demo #hud,html.tut-demo #tc,html.tut-card #tc,html.tut-card #hud{display:none!important}
+html.tut:not(.tut-tips) #tc .b,html.tut:not(.tut-tips) #tc .sens-cap,html.tut:not(.tut-tips) #tc .hint{display:none!important}
+html.tut #inpSw{display:none!important}
+#tutTop{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(640px,calc(100vw - 300px));text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.9)}
+#tutTop .n{font-size:11px;font-weight:700;letter-spacing:.14em;color:#ffe45e}
+#tutTop .t{font-family:Impact,'Arial Black',sans-serif;font-style:italic;font-size:clamp(26px,4.4vw,46px);line-height:1.05;letter-spacing:1px;margin-top:2px}
+#tutTop .s{font-size:clamp(14px,1.7vw,18px);line-height:1.35;font-weight:600;margin-top:4px;text-wrap:balance}
+#tutBar{height:8px;border-radius:4px;background:rgba(0,0,0,.45);margin:9px auto 0;width:min(320px,60%);overflow:hidden;display:none}#tutBar i{display:block;height:100%;width:0;background:#7ff5a0;border-radius:4px}
+#tutTag{position:absolute;left:max(14px,var(--sal,0px));top:max(12px,env(safe-area-inset-top));padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.1em;background:#2de2e6;color:#06202a}
+#tut.try #tutTag{background:#ffe45e;color:#1a1030}
+#tutSkip{position:absolute;left:max(14px,var(--sal,0px));bottom:max(14px,env(safe-area-inset-bottom));min-height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(10,12,28,.6);color:#fff;font:700 13px system-ui,sans-serif;cursor:pointer}
+#tutSkip kbd{font:inherit;opacity:.7;margin-left:6px}
+#tutRing{position:absolute;left:0;top:0;border-radius:50%;border:5px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 2px rgba(0,0,0,.35);display:none;will-change:transform}
+#tutRing.ok{border-color:#5dff9b;background:rgba(93,255,155,.16)}
+#tutDot{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ffe45e;box-shadow:0 0 0 2px rgba(0,0,0,.6);display:none}
+#tutLine{position:absolute;left:50%;top:50%;height:4px;margin-top:-2px;transform-origin:0 50%;background:repeating-linear-gradient(90deg,#ffe45e 0 10px,transparent 10px 18px);display:none;filter:drop-shadow(0 0 1px #000)}
+#tutMsg{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:9px 18px;border-radius:12px;background:rgba(8,10,24,.78);font-size:clamp(15px,1.8vw,20px);font-weight:700;text-align:center;opacity:0;transition:opacity .15s;max-width:80vw}#tutMsg.on{opacity:1}#tutMsg.good{background:#1d8f55}
+#tutSteps{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none;gap:8px;white-space:nowrap}
+#tutSteps div{padding:8px 13px;border-radius:10px;background:rgba(8,10,24,.7);font-size:clamp(12px,1.5vw,15px);font-weight:700;color:rgba(255,255,255,.7)}#tutSteps div.on{background:#ffe45e;color:#1a1030}#tutSteps b{margin-right:6px}
+#tutHand{position:absolute;right:max(24px,var(--sar,0px));bottom:max(18px,env(safe-area-inset-bottom));width:190px;height:96px;border-radius:16px;background:rgba(8,10,24,.62);border:1px solid rgba(255,255,255,.18);display:none}
+#tutHand span{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:11px;font-weight:700;color:rgba(255,255,255,.85)}
+#tutHand u{position:absolute;left:18px;right:18px;top:34px;height:3px;border-radius:2px;background:rgba(255,255,255,.22)}
+#tutHand svg{position:absolute;left:50%;top:12px;width:44px;height:52px;margin-left:-22px;will-change:transform;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.tut-lab{position:absolute;left:0;top:0;padding:5px 11px;border-radius:9px;font-size:13px;font-weight:700;white-space:nowrap;background:rgba(8,10,24,.8);will-change:transform;display:none}.tut-lab b{font-size:18px;font-variant-numeric:tabular-nums;margin-left:7px}.tut-lab.good{background:#1d8f55}.tut-lab.bad{background:#a83240}
+#tutCard{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,22,.72);padding:max(12px,env(safe-area-inset-top)) max(16px,var(--sar,0px)) max(12px,env(safe-area-inset-bottom)) max(16px,var(--sal,0px))}
+#tutCard .c{width:min(520px,100%);max-height:100%;overflow:auto;background:#14162c;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:22px 26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#tutCard h2{margin:0;font-family:Impact,'Arial Black',sans-serif;font-style:italic;font-weight:400;font-size:clamp(30px,5vw,44px);letter-spacing:1px;line-height:1.05}
+#tutCard p{margin:8px 0 0;font-size:16px;line-height:1.45;color:rgba(238,240,246,.86);text-wrap:balance}
+#tutCard .r{display:flex;gap:10px;margin-top:18px}#tutCard button{flex:1;min-height:50px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer}#tutCard button.go{background:#ffe45e;color:#1a1030;border-color:transparent;flex:1.6}
+#tutCard button:focus-visible,#tutSkip:focus-visible{outline:3px solid #2de2e6;outline-offset:2px}
+#tutCard .k{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;text-align:left;margin-top:14px;font-size:15px;align-items:center}#tutCard kbd{font:700 13px system-ui,sans-serif;padding:5px 10px;border-radius:7px;background:rgba(255,255,255,.14);text-align:center}
+#tutSpot{position:absolute;display:none;border-radius:18px;border:3px solid #ffe45e;box-shadow:0 0 0 200vmax rgba(6,8,22,.74)}
+#tutTip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,calc(100vw - 40px));display:none;text-align:center}
+#tutTip b{display:block;font-family:Impact,'Arial Black',sans-serif;font-style:italic;font-weight:400;font-size:clamp(24px,3.6vw,34px);letter-spacing:.5px}#tutTip p{margin:6px 0 0;font-size:16px;line-height:1.45;font-weight:500}#tutTip small{display:block;margin-top:14px;font-size:13px;font-weight:700;color:#ffe45e}
+html.touch #tutTop{top:max(6px,env(safe-area-inset-top))}html.touch #tutTop .t{font-size:26px}html.touch #tutTop .s{font-size:14px}html.touch #tutMsg{top:66%}html.tut.tut-clock #timer{display:block!important}#tut.tipsOn #tutSkip{bottom:auto;top:max(12px,env(safe-area-inset-top))}html.touch #tutHand{width:150px;height:84px}html.touch #tutSteps div{font-size:12px;padding:7px 10px}
+html.touch #tutCard .c{padding:16px 20px}html.touch #tutCard .r{margin-top:14px}
+@media (prefers-reduced-motion:reduce){#tutMsg{transition:none}}
+html.tut-nospd #speed{display:none!important}
