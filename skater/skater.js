@@ -1,0 +1,154 @@
+/* The skater: a grey mannequin in baggy clothes on his board, with a knife in his right hand. Ghosts, online players and the tutorial ride as him.
+   var s = Skater.make({ color: 0x33e6ff, key: 'any text', ghost: true });   color = his jersey, key picks his jeans and shoes (none: blue jeans, red shoes)
+   s.root goes into the scene (it is empty until the model has loaded, about 1.6 MB, once). Then every frame one of these:
+     s.ride(x, y, z, yaw, seconds, camera)          a player's position as the game records it; he finds the ramp under him by himself.
+                                                    He is drawn 1.4 times life size, so that he can be made out from behind
+     s.stand(point, forward, up, air 0..1, seconds)  placed by hand, as in the tutorial
+   s.dispose() when he is no longer needed. He is 58 units tall; forward is -z, up is +y, and his origin is on the ground under the board. */
+(function () {
+  var T = window.THREE, BASE = 'skater/', V = '?v=1', P = null, D = null, FEET = 16; /* a recorded position is 16 above the ground, see R in game.js */
+  var JEANS = [null, 0x2b2f38, 0xb99c70, 0x59636f], SHOES = [null, 0xf0eee6, 0xe8b93c, 0x35c6c0]; /* null keeps the painted colour */
+
+  /* ---------- loading ---------- */
+  function load() {
+    if (P) return P;
+    var tl = new T.TextureLoader(), tex = function (n, srgb) { return new Promise(function (ok, no) { tl.load(BASE + n + V, function (t) { if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no); }); };
+    P = Promise.all([fetch(BASE + 'skater.bin' + V).then(function (r) { if (!r.ok) throw new Error('skater ' + r.status); return r.arrayBuffer(); }), tex('col.jpg', 1), tex('nor.jpg'), tex('mask.png')]).then(function (a) {
+      var b = a[0], n = new DataView(b).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n, v = m.v, g = new T.BufferGeometry(), q = new Uint16Array(b.slice(o, o += v * 6)), p = new Float32Array(v * 3), i;
+      for (i = 0; i < v * 3; i++) p[i] = m.lo[i % 3] + (m.hi[i % 3] - m.lo[i % 3]) * q[i] / 65535;
+      g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('uv', new T.BufferAttribute(new Uint16Array(b.slice(o, o += v * 4)), 2, true));
+      g.setIndex(new T.BufferAttribute(new Uint16Array(b.slice(o, o += m.i * 2)), 1)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(b.slice(o, o += v * 3)), 3, true));
+      g.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(b.slice(o, o += v * 4)), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(new Uint8Array(b.slice(o, o += v * 4)), 4, true));
+      g.boundingSphere = new T.Sphere(new T.Vector3(0, 32, 0), 60); D = { g: g, bones: m.bones, at: {}, col: a[1], nor: a[2], mask: a[3] };
+      m.bones.forEach(function (b) { D.at[b[0]] = new T.Vector3(b[2], b[3], b[4]); }); D.legs = [leg('L'), leg('R')]; warm(); return D;
+    });
+    P.catch(function (e) { P = null; console.warn('The skater did not load:', e && e.message); }); return P;
+  }
+  function warm() { /* show him once, too small to see, so the first ghost of a run does not make the picture stutter */
+    var n = 0, s = null; (function go() {
+      var c = window.__ctx; if (!c || !c.scene || !c.camera) { if (n++ < 600) requestAnimationFrame(go); return; }
+      if (!s) { n = 0; s = make({ ghost: true }); s.root.scale.setScalar(1e-4); c.scene.add(s.root); }
+      s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n++ < 6) requestAnimationFrame(go); else { c.scene.remove(s.root); s.dispose(); }
+    })();
+  }
+  function flag(o) { o.userData.noClear = 1; o.userData.noBatch = 1; o.userData.tcl = 1; return o; }
+
+  /* ---------- how he looks ---------- */
+  function hash(s) { var h = 7, i; s = String(s || ''); for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+  function material(o) {
+    var h = hash(o.key), any = o.key !== undefined && o.key !== null, k = [o.color === undefined ? null : o.color, any ? JEANS[h % 4] : null, any ? SHOES[(h >> 3) % 4] : null], m = new T.MeshStandardMaterial({ map: D.col, normalMap: D.nor, roughness: .82, metalness: 0, side: T.DoubleSide, envMapIntensity: .35, transparent: !o.solid, fog: o.fog !== false });
+    var U = { tMask: { value: D.mask }, uOn: { value: new T.Vector3() }, uA: { value: new T.Color() }, uB: { value: new T.Color() }, uC: { value: new T.Color() }, uRim: { value: new T.Color(o.color === undefined ? 0xffffff : o.color).multiplyScalar(o.ghost ? .2 : .12) } };
+    [U.uA, U.uB, U.uC].forEach(function (u, i) { if (k[i] !== null) { u.value.set(k[i]); U.uOn.value.setComponent(i, 1); } });
+    m.onBeforeCompile = function (s) {
+      for (var n in U) s.uniforms[n] = U[n];
+      s.fragmentShader = 'uniform sampler2D tMask; uniform vec3 uOn, uA, uB, uC, uRim;\n' + s.fragmentShader
+        .replace('#include <map_fragment>', '#include <map_fragment>\n vec3 skM = texture2D(tMask, vMapUv).rgb * uOn; float skL = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));\n' +
+          ' diffuseColor.rgb = mix(diffuseColor.rgb, uA * clamp(skL / .17, 0., 1.5), skM.r); diffuseColor.rgb = mix(diffuseColor.rgb, uB * clamp(.34 + skL / .24, 0., 1.6), skM.g); diffuseColor.rgb = mix(diffuseColor.rgb, uC * clamp(skL / .14, 0., 1.5), skM.b);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float skR = 1. - abs(dot(nonPerturbedNormal, normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * .16 + uRim * skR * skR * skR;');
+    };
+    m.customProgramCacheKey = function () { return 'skater'; }; return m;
+  }
+  function edge(o) { /* a ghost has a thin line in his colour around him: the same body, a little fatter, seen from the inside */
+    var m = new T.MeshBasicMaterial({ color: o.color === undefined ? 0xffffff : o.color, side: T.BackSide, transparent: true, depthWrite: false, fog: false });
+    m.onBeforeCompile = function (s) { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz += normalize(normalMatrix * objectNormal) * max(-mvPosition.z, 0.) * .0036; gl_Position = projectionMatrix * mvPosition;'); };
+    m.customProgramCacheKey = function () { return 'skaterEdge'; }; return m;
+  }
+  var SH = null;
+  function shadow() { /* a soft dark spot on the ramp under the board */
+    if (!SH) { var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(10,8,24,.62)'); g.addColorStop(.5, 'rgba(10,8,24,.34)'); g.addColorStop(1, 'rgba(10,8,24,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); SH = { t: new T.CanvasTexture(c), g: new T.PlaneGeometry(44, 70).rotateX(-Math.PI / 2) }; }
+    var m = new T.Mesh(SH.g, new T.MeshBasicMaterial({ map: SH.t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.position.y = .7; return flag(m);
+  }
+
+  /* ---------- the ramp under him ---------- */
+  var CELL = 500, map = null, mapN = -1, SIZE = 1.4, hit = { d: 0, p: new T.Vector3(), n: new T.Vector3() }, tri = new T.Triangle(), vp = new T.Vector3(), vq = new T.Vector3();
+  function ground(p, reach) { /* the closest piece of track within reach: fills hit, or returns null */
+    var L = window.__g && window.__g.tris, i, j, k, t; if (!L) return null;
+    if (mapN !== L.length) {
+      map = new Map(); mapN = L.length;
+      for (i = 0; i < L.length; i++) {
+        t = L[i]; var j1 = Math.floor(Math.max(t.a[0], t.b[0], t.c[0]) / CELL), k0 = Math.floor(Math.min(t.a[2], t.b[2], t.c[2]) / CELL), k1 = Math.floor(Math.max(t.a[2], t.b[2], t.c[2]) / CELL);
+        for (j = Math.floor(Math.min(t.a[0], t.b[0], t.c[0]) / CELL); j <= j1; j++) for (k = k0; k <= k1; k++) { var key = j + ',' + k, a = map.get(key); if (!a) map.set(key, a = []); a.push(t); }
+      }
+    }
+    var x1 = Math.floor((p.x + reach) / CELL), z0 = Math.floor((p.z - reach) / CELL), z1 = Math.floor((p.z + reach) / CELL), best = null; hit.d = reach;
+    for (j = Math.floor((p.x - reach) / CELL); j <= x1; j++) for (k = z0; k <= z1; k++) {
+      var c = map.get(j + ',' + k); if (!c) continue;
+      for (i = 0; i < c.length; i++) {
+        t = c[i]; var dx = p.x - t.cx, dy = p.y - t.cy, dz = p.z - t.cz, r = t.r + reach; if (dx * dx + dy * dy + dz * dz > r * r) continue;
+        tri.a.fromArray(t.a); tri.b.fromArray(t.b); tri.c.fromArray(t.c); tri.closestPointToPoint(p, vq); var d = vq.distanceTo(p); if (d < hit.d) { hit.d = d; hit.p.copy(vq); best = t; }
+      }
+    }
+    if (!best) return null;
+    tri.a.fromArray(best.a); tri.b.fromArray(best.b); tri.c.fromArray(best.c); tri.getNormal(hit.n); if (vq.copy(p).sub(tri.a).dot(hit.n) < 0) hit.n.negate(); return hit;
+  }
+
+  /* ---------- how he moves ---------- */
+  var X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1), M1 = new T.Matrix4(), M2 = new T.Matrix4(), q1 = new T.Quaternion(), qa = new T.Quaternion();
+  function cl(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function ease(r, dt) { return 1 - Math.exp(-r * dt); }
+  function leg(s) {
+    var H = D.at['thigh' + s], K = D.at['shin' + s], F = D.at['foot' + s], d = F.clone().sub(H).normalize(), a = K.clone().sub(H), b = F.clone().sub(K), pole = a.clone().addScaledVector(d, -a.dot(d)).normalize();
+    return { s: s, H: H, F: F, a: a, b: b, la: a.length(), lb: b.length(), pole: pole, n: new T.Vector3().crossVectors(d, pole).normalize() };
+  }
+  function basis(M, d, n) { var x = vp.copy(d).normalize(), y = vq.crossVectors(n, x); return M.makeBasis(x, y, n); }
+  function turnTo(q, a0, n0, a, n) { basis(M1, a, n); basis(M2, a0, n0).transpose(); return q.setFromRotationMatrix(M1.multiply(M2)); }
+  function rot(q, z, y, x) { q.setFromAxisAngle(Z, z); if (y) q.multiply(q1.setFromAxisAngle(Y, y)); if (x) q.multiply(q1.setFromAxisAngle(X, x)); return q; }
+  var h1 = new T.Vector3(), d1 = new T.Vector3(), p1 = new T.Vector3(), k1 = new T.Vector3(), n1 = new T.Vector3(), a1 = new T.Vector3(), b1 = new T.Vector3(), Qh = new T.Quaternion(), Qb = new T.Quaternion(), Qt = new T.Quaternion(), Qs = new T.Quaternion();
+  function body(S) {
+    if (!S.ready) return; var B = S.bones, A = D.at, t = S.t + S.ph, l = S.lean, a = S.air, c = S.sink, w = Math.sin(t * 1.9) * .6 + Math.sin(t * 3.1 + 1) * .4, w2 = Math.sin(t * 2.3 + 2);
+    rot(Qb, l * .07 * (1 + a), 0, a * .15 + w * .015); B.board.quaternion.copy(Qb); /* the board tips up a little in the air */
+    rot(Qh, l * .26 + w * .02, l * .10, -a * .05); B.hips.quaternion.copy(Qh); B.hips.position.set(A.hips.x - l * 3.2, A.hips.y - c * 7 + a * 2 + w2 * .25, A.hips.z + a * 1.2);
+    rot(B.chest.quaternion, l * .22 + w * .035, l * .22 + w2 * .04, c * .10); rot(B.head.quaternion, -l * .30 - w * .03, l * .28 + w2 * .05, 0); /* the head stays level and looks into the turn */
+    var u = .10 * w + .42 * a + .20 * c + .12 * Math.abs(l), u2 = .10 * w2 + .30 * a + .22 * c;
+    rot(B.armL.quaternion, -l * .30, .10 * w2 - .15 * l, u); rot(B.foreL.quaternion, 0, 0, .10 * w2 + .16 * a); rot(B.handL.quaternion, 0, 0, .10 * w);
+    rot(B.armR.quaternion, -l * .34, .10 * w - .15 * l, -u2); rot(B.foreR.quaternion, 0, 0, -.10 * w - .10 * a); rot(B.handR.quaternion, 0, 0, -.12 * w2);
+    for (var i = 0; i < 2; i++) { /* legs: both feet stay on the board, the knees take up the rest */
+      var L = D.legs[i]; h1.copy(L.H).sub(A.hips).applyQuaternion(Qh).add(B.hips.position); d1.copy(L.F).applyQuaternion(Qb).sub(h1); var len = cl(d1.length(), Math.abs(L.la - L.lb) + .5, (L.la + L.lb) * .995); d1.normalize();
+      p1.copy(L.pole).addScaledVector(d1, -L.pole.dot(d1)).normalize(); var x = (L.la * L.la - L.lb * L.lb + len * len) / (2 * len), y = Math.sqrt(Math.max(0, L.la * L.la - x * x));
+      a1.copy(d1).multiplyScalar(x).addScaledVector(p1, y); k1.copy(h1).add(a1); b1.copy(h1).addScaledVector(d1, len).sub(k1); n1.crossVectors(d1, p1).normalize();
+      turnTo(Qt, L.a, L.n, a1, n1); turnTo(Qs, L.b, L.n, b1, n1); B['thigh' + L.s].quaternion.copy(qa.copy(Qh).invert()).multiply(Qt); B['shin' + L.s].quaternion.copy(qa.copy(Qt).invert()).multiply(Qs); B['foot' + L.s].quaternion.copy(qa.copy(Qs).invert()).multiply(Qb);
+    }
+    S.shadow.material.opacity = S.fade * (1 - a); S.shadow.visible = a < .95 && S.fade > .02;
+  }
+  var pp = new T.Vector3(), up = new T.Vector3(), fw = new T.Vector3(), rt = new T.Vector3(), vi = new T.Vector3(), ft = new T.Vector3();
+  function flat(S) { fw.copy(S.f).addScaledVector(S.up, -S.f.dot(S.up)); if (fw.lengthSq() < 1e-4) fw.set(1, 0, 0).addScaledVector(S.up, -S.up.x); return fw.normalize(); }
+  function settle(S, dt, wantAir) { /* turning, landing and balance, the same for everybody */
+    flat(S); rt.crossVectors(fw, S.up).normalize(); var turn = dt > 0 ? S.was.dot(rt) / dt : 0; S.was.copy(fw); /* to the left counts as plus */
+    S.turn += (cl(turn, -4, 4) - S.turn) * ease(5, dt); S.lean += (cl(S.turn * .75, -1, 1) - S.lean) * ease(6, dt);
+    if (S.air > .5 && wantAir < .5) S.dv += 3.4; S.air += (wantAir - S.air) * ease(9, dt); /* landing pushes him into his knees */
+    var goal = .10 + .35 * Math.abs(S.lean), n = Math.max(1, Math.ceil(dt / .02)), h = dt / n; while (n--) { S.dv += ((goal - S.sink) * 110 - S.dv * 13) * h; S.sink = cl(S.sink + S.dv * h, -.3, 1.15); }
+    M1.makeBasis(rt, S.up, fw.negate()); S.root.quaternion.setFromRotationMatrix(M1); S.t += dt; body(S);
+  }
+  function show(S) { if (!S.ready) return; var m = S.mesh.material, on = S.fade > .02; if (m.transparent) m.opacity = S.fade; S.mesh.visible = on; if (S.back) S.back.visible = on; if (S.edge) { S.edge.visible = on; S.edge.material.opacity = S.fade; } }
+  function make(o) {
+    o = o || {}; var base = o.ghost ? .86 : 1, S = { root: flag(new T.Group()), ready: false, gone: false, bones: null, shadow: null, fade: base, t: 0, ph: (hash(o.key) % 97) * .7 + Math.random() * 3, last: new T.Vector3(), lt: -1, vel: new T.Vector3(), off: new T.Vector3(0, -FEET, 0), f: new T.Vector3(0, 0, -1), was: new T.Vector3(0, 0, -1), up: new T.Vector3(0, 1, 0), turn: 0, lean: 0, air: 0, sink: .1, dv: 0 };
+    S.ride = function (x, y, z, yaw, time, cam) {
+      S.root.scale.setScalar(SIZE);
+      pp.set(x, y, z); var dt = time - S.lt, far = pp.distanceTo(S.last), fresh = S.lt < 0 || dt > .5 || dt < 0 || far > 400 + 6000 * dt; S.lt = time; dt = cl(dt, 0, .1);
+      if (fresh) { dt = 0; S.vel.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(300); } else if (dt > 0) S.vel.lerp(vi.copy(pp).sub(S.last).divideScalar(dt), ease(9, dt)); S.last.copy(pp);
+      var g = ground(pp, FEET + 34), on = !!g && g.d < FEET + 12; up.copy(on ? g.n : Y); if (g && !on) up.lerp(g.n, .5).normalize(); /* getting ready to land */
+      if (fresh) { S.up.copy(up); S.turn = S.lean = S.dv = 0; S.air = on ? 0 : 1; } else S.up.lerp(up, ease(on ? 13 : 3.5, dt)).normalize();
+      if (S.vel.lengthSq() > 3600) S.f.copy(S.vel).normalize(); else S.f.set(-Math.sin(yaw), 0, -Math.cos(yaw)); if (fresh) S.was.copy(flat(S));
+      if (on) ft.copy(g.p).sub(pp); else ft.copy(S.up).multiplyScalar(-FEET); if (fresh) S.off.copy(ft); else S.off.lerp(ft, ease(on ? 30 : 12, dt)); S.root.position.copy(pp).add(S.off);
+      if (cam) { var k = cl((ft.copy(S.root.position).addScaledVector(S.up, 42).distanceTo(cam.position) - 140) / 260, 0, 1); S.fade = base * k * k * (3 - 2 * k); show(S); } /* he fades away when he is so close that he would cover the view */
+      settle(S, dt, on ? 0 : 1);
+    };
+    S.stand = function (p, f, u, air, time) {
+      var fresh = S.lt < 0 || p.distanceTo(S.root.position) > 500, dt = fresh ? 0 : cl(time - S.lt, 0, .1); S.lt = time; S.f.copy(f); S.up.copy(u); S.root.position.copy(p);
+      if (fresh) { S.was.copy(flat(S)); S.turn = S.lean = S.dv = 0; S.air = air; } settle(S, dt, air);
+    };
+    S.dispose = function () { S.gone = true; if (!S.mesh) return; S.root.clear(); S.mesh.material.dispose(); if (S.back) S.back.material.dispose(); if (S.edge) S.edge.material.dispose(); S.mesh.skeleton.dispose(); S.shadow.material.dispose(); S.ready = false; };
+    load().then(function () {
+      if (S.gone) return; var B = {}, L = D.bones.map(function (b) { var x = new T.Bone(); x.name = b[0]; B[b[0]] = x; return x; }), mesh = new T.SkinnedMesh(D.g, material(o));
+      D.bones.forEach(function (b, i) { var p = b[1] >= 0 ? D.bones[b[1]] : null; L[i].position.set(b[2] - (p ? p[2] : 0), b[3] - (p ? p[3] : 0), b[4] - (p ? p[4] : 0)); (p ? L[b[1]] : mesh).add(L[i]); });
+      mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(L)); mesh.frustumCulled = false; mesh.traverse(flag);
+      if (!o.solid) { /* see-through, but never his back through his chest: first only his depth, then his colours */
+        var back = new T.SkinnedMesh(D.g, new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide })); back.bind(mesh.skeleton, mesh.bindMatrix); back.frustumCulled = false; back.renderOrder = 6; mesh.renderOrder = 7; S.root.add(flag(back)); S.back = back; mesh.material.depthWrite = false;
+        if (o.ghost) { var line = new T.SkinnedMesh(D.g, edge(o)); line.bind(mesh.skeleton, mesh.bindMatrix); line.frustumCulled = false; line.renderOrder = 6.5; S.root.add(flag(line)); S.edge = line; }
+      }
+      S.shadow = shadow(); S.root.add(S.shadow, mesh); S.mesh = mesh; S.bones = B; S.ready = true; show(S); body(S);
+    }).catch(function () {});
+    return S;
+  }
+  window.Skater = { make: make, load: load, _ground: ground };
+})();

@@ -1,6 +1,6 @@
 /* SKYSURF multiplayer: live "random track room" mode over Supabase Realtime (raw Phoenix-channel WebSocket, no libraries).
    Load after ghost.js. Rooms: create / join by code / quick match ('PUBLIC'). Host (earliest joined) starts timed rounds on a shared
-   random seed; everybody races the same generated track, best time in the round counts, live opponents are shown as penguins.
+   random seed; everybody races the same generated track, best time in the round counts, live opponents are shown as skaters (skater/skater.js).
    Contract with maps/random.js: reads localStorage skysurf_seed (int), skysurf_len ('short'|'medium'|'long'), skysurf_diff ('normal'|'hard'). */
 (function () {
   'use strict';
@@ -260,9 +260,7 @@
     if (ph === 'results' && !sentRes) { sentRes = true; room.ch.broadcast('res', { i: me.id, r: R.rid, b: myBest }); }
   }
 
-  /* ---------- penguin opponents ---------- */
-  var geo = null;
-  function mkGeo() { geo = { ball: new THREE.SphereGeometry(1, 14, 10), cone: new THREE.ConeGeometry(1, 1, 10) }; }
+  /* ---------- opponents ---------- */
   function mkLabel(text, color) {
     var c = document.createElement('canvas'); c.width = 512; c.height = 96; var g = c.getContext('2d');
     g.font = 'bold 44px "Courier New",monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -271,29 +269,13 @@
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false }));
     sp.renderOrder = 999; return sp;
   }
-  function mkPenguin(p) {
-    if (!geo) mkGeo();
-    var cc = new THREE.Color(colorFor(p.id));
-    function M(c) { return new THREE.MeshBasicMaterial({ color: c }); }
-    var mats = { back: M(new THREE.Color(0x14182a).lerp(cc, .3)), belly: M(new THREE.Color(0xffffff).lerp(cc, .15)), orange: M(0xff9a1e), eye: M(0xffffff), pupil: M(0x05060a) };
-    var root = new THREE.Group(), pivot = new THREE.Group(), peng = new THREE.Group(); root.userData.noClear = 1; root.add(pivot); pivot.add(peng);
-    function mesh(g, m, px, py, pz, sx, sy, sz, par) { var o = new THREE.Mesh(g, m); o.position.set(px, py, pz); o.scale.set(sx, sy, sz); (par || peng).add(o); return o; }
-    mesh(geo.ball, mats.back, 0, 0, 0, 12, 9, 24); mesh(geo.ball, mats.belly, 0, -3.2, -2, 10, 7, 22); mesh(geo.ball, mats.belly, 0, .5, -17, 7.4, 7, 9);
-    mesh(geo.ball, mats.back, 0, 7, -25, 8.4, 8, 9); mesh(geo.ball, mats.belly, 0, 5.2, -29.5, 5.4, 4.6, 4);
-    var beak = mesh(geo.cone, mats.orange, 0, 5.4, -35, 2.8, 8, 2.8); beak.rotation.x = -Math.PI / 2;
-    mesh(geo.ball, mats.eye, -3.8, 9.2, -29.5, 1.9, 2.2, 1.9); mesh(geo.ball, mats.eye, 3.8, 9.2, -29.5, 1.9, 2.2, 1.9);
-    mesh(geo.ball, mats.pupil, -4.3, 9.3, -31, 1, 1.2, .9); mesh(geo.ball, mats.pupil, 4.3, 9.3, -31, 1, 1.2, .9);
-    var tail = mesh(geo.cone, mats.back, 0, 1, 25, 3.5, 9, 2.2); tail.rotation.x = Math.PI / 2 + .2;
-    mesh(geo.ball, mats.orange, -5, -5.6, 21, 3.6, 1.1, 6.5).rotation.y = .25; mesh(geo.ball, mats.orange, 5, -5.6, 21, 3.6, 1.1, 6.5).rotation.y = -.25;
-    var fl = new THREE.Group(), fr = new THREE.Group(); fl.position.set(-10, 0, -9); fr.position.set(10, 0, -9); peng.add(fl); peng.add(fr);
-    mesh(geo.ball, mats.back, -9, 0, 3, 11, 1.8, 5, fl).rotation.y = .35; mesh(geo.ball, mats.back, 9, 0, 3, 11, 1.8, 5, fr).rotation.y = -.35;
-    var lab = mkLabel(p.name, '#' + cc.getHexString()); lab.position.y = 60; root.add(lab);
-    root.visible = false; root.frustumCulled = false;
-    return { root: root, pivot: pivot, peng: peng, fl: fl, fr: fr, mats: mats, lab: lab, name: p.name };
+  function mkRider(p) {
+    var col = colorFor(p.id), root = new THREE.Group(), sk = window.Skater.make({ color: col, key: p.id }), lab = mkLabel(p.name, '#' + new THREE.Color(col).getHexString());
+    root.userData.noClear = 1; root.add(sk.root); root.add(lab); root.visible = false; return { root: root, sk: sk, lab: lab, name: p.name };
   }
   function disposeEnt(p) {
     var e = p.ent; if (!e) return; if (e.root.parent) e.root.parent.remove(e.root);
-    for (var k in e.mats) e.mats[k].dispose(); e.lab.material.map.dispose(); e.lab.material.dispose(); p.ent = null;
+    e.sk.dispose(); e.lab.material.map.dispose(); e.lab.material.dispose(); p.ent = null;
   }
   function clearOpponents() { for (var k in players) disposeEnt(players[k]); }
   function renderOpponents(nowSec) {
@@ -303,16 +285,14 @@
       p = players[k]; if (k === me.id) continue;
       b = p.buf; var last = b[b.length - 1];
       if (!show || !last || performance.now() - last.t > STALE_MS) { if (p.ent) p.ent.root.visible = false; continue; }
-      if (!p.ent || p.ent.name !== p.name) { disposeEnt(p); p.ent = mkPenguin(p); }
+      if (!p.ent || p.ent.name !== p.name) { disposeEnt(p); p.ent = mkRider(p); }
       e = p.ent; if (e.root.parent !== sc) sc.add(e.root);
       a = b[0]; c = b[0];
       for (i = 0; i < b.length; i++) { if (b[i].t <= t) a = b[i]; else { c = b[i]; break; } if (i === b.length - 1) c = b[i]; }
       f = c.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (c.t - a.t))) : 1;
       var dw = c.w - a.w; dw -= Math.PI * 2 * Math.round(dw / (Math.PI * 2)); yaw = a.w + dw * f;
-      e.root.position.set(a.x + (c.x - a.x) * f, a.y + (c.y - a.y) * f + 12, a.z + (c.z - a.z) * f);
-      e.pivot.rotation.y = yaw; e.root.visible = true;
-      var fa = .28 + .32 * Math.sin(nowSec * 9 + k.length); e.fl.rotation.z = fa; e.fr.rotation.z = -fa; e.peng.rotation.z = .05 * Math.sin(nowSec * 5);
-      if (cam) { var sz = Math.max(1, Math.min(5, cam.position.distanceTo(e.root.position) / 700)); e.lab.scale.set(190 * sz, 36 * sz, 1); }
+      var x = a.x + (c.x - a.x) * f, y = a.y + (c.y - a.y) * f, z = a.z + (c.z - a.z) * f; e.root.visible = true; e.sk.ride(x, y, z, yaw, nowSec, cam); e.lab.position.set(x, y + 100, z); e.lab.material.opacity = e.sk.fade;
+      if (cam) { var sz = Math.max(1, Math.min(5, cam.position.distanceTo(e.lab.position) / 700)); e.lab.scale.set(190 * sz, 36 * sz, 1); }
     }
   }
 

@@ -46,7 +46,7 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 | Sound | Music: `music.js`, `music_race.js`, `audio/`. Effects: `sfx.js`. Footsteps: `stepfx.js`, `steps/`. Background: `ambience_hub.js`, `ambience/`. Riding: `loco_hub.js`, `loco/` |
 | Menu and screens | `menu.js`, `modeflow.js` (one player, online, hot seat), `buttons.*`, `results.*`, `leaderboard.js`, `tutorial.*` |
 | Phone | `touch.js`, `mobile_*`, `safearea.*`, `install.js`, `appmode.js`; the styles sit under `html.touch` |
-| Other players | `ghost.js` (replays), `multiplayer.js` (online rooms), `hotseat.js` (taking turns on one device) |
+| Other players | `ghost.js` (replays), `multiplayer.js` (online rooms), `hotseat.js` (taking turns on one device). `skater/` is the body they all ride in, also in the tutorial: `skater.js` loads him, dresses him in the player's colour and moves him |
 | Online service | Supabase: leaderboard, ghosts and rooms. Tables in `supabase_*.sql`. The `sb_publishable_` key in the code is meant to be public |
 | Updates | `version.json` and `<meta name="build">` in `index.html` make `updater.js` show "New version available" |
 
@@ -88,7 +88,7 @@ Several sessions may work on the game at the same time. These rules keep them ou
 
 1. `git switch main && git pull`, then bring in every finished branch: `git merge --no-ff origin/task/NAME`.
 2. Test again with the pieces together: `check.py` on every world and map that changed.
-3. `sh tools/bump.sh`. It raises the `?v=` number of every changed script and stamps a new build. It stops if somebody published in the meantime. Files that another script loads (the pictures in `skate/`, for example) have their number in that script: raise it by hand.
+3. `sh tools/bump.sh`. It raises the `?v=` number of every changed script and stamps a new build. It stops if somebody published in the meantime. Files that another script loads (the pictures in `skate/`, for example) have their number in that script: raise it by hand. For the skater that is `V` in `skater/skater.js`.
 4. Commit, naming the files, and `git push origin main`.
 5. Make sure https://randalfs.github.io/skysurf/version.json shows the new build. Only then say that it is live.
 

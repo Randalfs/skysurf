@@ -78,20 +78,13 @@
     r.ride = sim(0, { T: 5, keep: 9, gain: 14, fn: function (L, t) { return rideAim(g.pos, L, Math.hypot(g.vel.x, g.vel.z), -1) + .24 * Math.sin(t * 2.6); } }).out; r.speed = sim(1, { T: 6.5, keep: 9 }).out; r.slow = sim(1, { T: 6.5, keep: 9, fn: z, gain: 60, rate: 2.2 }).out; r.jump = sim(2, { T: 6, keep: .9 }).out; r.air = sim(3, { T: 5, keep: .8 }).out; return r;
   }
 
-  /* ---------- 3D: penguin, glowing line, hoops ---------- */
-  var grp = null, birds = [], lines = [], hoopM = [], lineTex = null;
+  /* ---------- 3D: skater, glowing line, hoops ---------- */
+  var grp = null, riders = [], lines = [], hoopM = [], lineTex = null;
   function own(o) { o.traverse(function (m) { m.userData.noClear = 1; m.userData.tcl = 1; m.userData.noBatch = 1; m.frustumCulled = false; }); return o; }
-  function bird(col, sc) {
-    var B = new T.SphereGeometry(1, 24, 18), C = new T.ConeGeometry(1, 1, 16), M = function (c) { return new T.MeshBasicMaterial({ color: c, fog: false }); }, cc = new T.Color(col);
-    var back = M(0x1b2136), belly = M(0xf2f5fb), or = M(0xff9a1e), eye = M(0xffffff), pu = M(0x07080c), sf = M(cc), root = new T.Group(), b = new T.Group(); root.add(b); b.scale.setScalar(sc);
-    function m(ge, mt, x, y, z, a, d, e, p) { var o = new T.Mesh(ge, mt); o.position.set(x, y, z); o.scale.set(a, d, e); (p || b).add(o); return o; }
-    m(B, back, 0, 0, 0, 12, 9.4, 24); m(B, belly, 0, -2.6, -2, 11.2, 7.9, 22.6); m(B, back, 0, 7, -25, 8.6, 8.2, 9); m(B, belly, -3.3, 6, -29, 4.6, 4.9, 4.6); m(B, belly, 3.3, 6, -29, 4.6, 4.9, 4.6);
-    m(C, or, 0, 5, -35.5, 2.7, 8, 2.1).rotation.x = -Math.PI / 2; [-1, 1].forEach(function (s) { m(B, eye, s * 3.7, 8.6, -31.4, 2, 2.3, 1.9); m(B, pu, s * 4, 8.7, -32.8, 1.15, 1.35, .9); m(B, or, s * 5, -4.6, 22, 3.6, 1.2, 7).rotation.y = -s * .28; });
-    var tor = new T.Mesh(new T.TorusGeometry(7.8, 2.6, 10, 28), sf); tor.position.set(0, 3.4, -18.5); tor.rotation.x = -.45; b.add(tor);
-    var fl = [-1, 1].map(function (s) { var h = new T.Group(); h.position.set(s * 9.6, 0, -9); b.add(h); m(B, back, s * 9, 0, 4, 11.5, 1.6, 5, h).rotation.y = -s * .45; return h; });
-    var tail = new T.Mesh(new T.PlaneGeometry(6, 58, 1, 12), new T.MeshBasicMaterial({ color: cc, side: T.DoubleSide, fog: false })); tail.geometry.rotateX(-Math.PI / 2); tail.geometry.translate(0, 9, 12); b.add(tail);
-    var base = tail.geometry.attributes.position.array.slice(); own(root); grp.add(root);
-    return { root: root, pose: function (P, tm) { root.position.copy(P.pos).addScaledVector(P.up, 6 * sc - 8); root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(P.r, P.up, P.f.clone().negate())); var a = P.air; fl[0].rotation.z = -(.1 + .5 * a) - (.08 + .28 * a) * Math.sin(tm * 9); fl[1].rotation.z = -fl[0].rotation.z; b.rotation.z = .05 * Math.sin(tm * 5); var A = tail.geometry.attributes.position, i, z; for (i = 0; i < A.count; i++) { z = (base[i * 3 + 2] + 17) / 58; A.array[i * 3] = base[i * 3] + Math.sin(z * 7 - tm * 13) * 6 * z; A.array[i * 3 + 1] = base[i * 3 + 1] + Math.sin(z * 5 - tm * 10) * 5 * z; } A.needsUpdate = true; } };
+  var FOOT = new T.Vector3();
+  function rider(col, key, sc) { /* skater/skater.js, larger than life so that he can be seen well on a phone */
+    var s = window.Skater.make({ color: col, key: key, fog: false }); s.root.scale.setScalar(sc); grp.add(s.root);
+    return { root: s.root, dispose: s.dispose, pose: function (P, tm) { s.stand(FOOT.copy(P.pos).addScaledVector(P.up, -16), P.f, P.up, P.air, tm); } };
   }
   function ribbon(P, N, w) { /* arrows running along the way to go */
     var n = P.length, pos = [], uv = [], ix = [], i, d = 0, tan = new T.Vector3(), sd = new T.Vector3();
@@ -108,12 +101,12 @@
     grp = new T.Group(); own(grp); ctx.scene.add(grp);
     var c = document.createElement('canvas'); c.width = 128; c.height = 96; var x = c.getContext('2d'); x.fillStyle = 'rgba(255,255,255,.30)'; x.fillRect(0, 6, 128, 84); x.fillStyle = 'rgba(255,255,255,.95)'; x.fillRect(0, 2, 128, 7); x.fillRect(0, 87, 128, 7); x.lineWidth = 17; x.lineJoin = 'round'; x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(42, 24); x.lineTo(76, 48); x.lineTo(42, 72); x.stroke();
     lineTex = new T.CanvasTexture(c); lineTex.wrapS = T.RepeatWrapping; lineTex.anisotropy = 4; lineTex.colorSpace = T.SRGBColorSpace;
-    birds = [bird(0xffc21e, 3.1), bird(0xff3c5a, 3.1)]; makeHoops();
+    riders = [rider(0xffc21e, null, 3), rider(0xff3c5a, null, 3)]; makeHoops();
     HOOPS.forEach(function (h) { var m = new T.Mesh(new T.TorusGeometry(340, 20, 14, 56), new T.MeshBasicMaterial({ color: 0xffe45e, fog: false })), q = path[h.i]; m.position.set(h.p[0], h.p[1], h.p[2]); m.rotation.y = -q.th; own(m); grp.add(m); hoopM.push(m); });
     show3D(false);
   }
-  function show3D(b1, b2, hoops) { birds[0].root.visible = !!b1; birds[1].root.visible = !!b2; hoopM.forEach(function (m) { m.visible = !!hoops; }); }
-  function dispose3D() { if (!grp) return; clearLines(); ctx.scene.remove(grp); grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); lineTex.dispose(); grp = null; birds = []; hoopM = []; }
+  function show3D(b1, b2, hoops) { riders[0].root.visible = !!b1; riders[1].root.visible = !!b2; hoopM.forEach(function (m) { m.visible = !!hoops; }); }
+  function dispose3D() { if (!grp) return; clearLines(); riders.forEach(function (b) { b.dispose(); grp.remove(b.root); }); ctx.scene.remove(grp); grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); lineTex.dispose(); grp = null; riders = []; hoopM = []; }
   function sample(D, t) { /* demo track at time t: position, direction, surface up */
     var x = cl(t * 128 / 6, 0, D.length - 1.001), k = x | 0, f = x - k, at = function (j) { return D[cl(j, 0, D.length - 1)]; }, a = at(k - 1), b = at(k), c = at(k + 1), d = at(k + 2), cr = function (n) { return .5 * (2 * b[n] + (c[n] - a[n]) * f + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * f * f + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * f * f * f); };
     var pos = new T.Vector3(cr(0), cr(1), cr(2)), i0 = at(k - 1), i1 = at(k + 3), fw = new T.Vector3(i1[0] - i0[0], i1[1] - i0[1], i1[2] - i0[2]).normalize(), up = normalAt(D, x), up2 = normalAt(D, x + 1).sub(up).multiplyScalar(f).add(up).normalize(); up2.addScaledVector(fw, -up2.dot(fw)).normalize();
@@ -155,9 +148,9 @@
   }
   var LEN = { ride: 3.6, speed: 6, jump: 99, air: 99 }, RATE = { ride: .75, speed: 1, jump: .55, air: .6 };
   function demoFrame(dt, tm) {
-    var o = LESSONS[cur], D = data(o.id), P; demoT += dt * RATE[o.id]; P = sample(D, demoT); birds[0].pose(P, tm); var foc = P, two = o.id === 'speed';
-    if (two) { var Q = sample(data('slow'), demoT); birds[1].pose(Q, tm); foc = { pos: Q.pos.clone().lerp(P.pos, .25), f: P.f, up: P.up, yaw: P.yaw, v: P.v, i: Q.i }; [[labs[0], P, 'Halfway up'], [labs[1], Q, 'At the bottom']].forEach(function (a) { var s = project(a[1].pos.clone().add(new T.Vector3(0, 110, 0))); a[0].style.display = s.front ? 'block' : 'none'; a[0].innerHTML = a[2] + '<b>' + Math.round(a[1].v).toLocaleString('en-US') + '</b>'; put(a[0], cl(s.x - a[0].offsetWidth / 2, 8, innerWidth - a[0].offsetWidth - 8), Math.max(el.top.getBoundingClientRect().bottom + 6, s.y - 34)); }); }
-    var q = path[foc.i], f = new T.Vector3(q.f[0], 0, q.f[2]), back = two ? 560 : o.id === 'ride' ? 400 : 520, up = two ? 300 : o.id === 'ride' ? 180 : 280, mid = new T.Vector3(q.p[0], foc.pos.y, q.p[2]), want = foc.pos.clone().lerp(mid, o.id === 'ride' ? .25 : .45).addScaledVector(f, -back); want.y += up; var look = foc.pos.clone().addScaledVector(f, 420); look.y += 20;
+    var o = LESSONS[cur], D = data(o.id), P; demoT += dt * RATE[o.id]; P = sample(D, demoT); riders[0].pose(P, tm); var foc = P, two = o.id === 'speed';
+    if (two) { var Q = sample(data('slow'), demoT); riders[1].pose(Q, tm); foc = { pos: Q.pos.clone().lerp(P.pos, .25), f: P.f, up: P.up, yaw: P.yaw, v: P.v, i: Q.i }; [[labs[0], P, 'Halfway up'], [labs[1], Q, 'At the bottom']].forEach(function (a) { var s = project(a[1].pos.clone().addScaledVector(a[1].up, 80)), w = innerHeight * .13; a[0].style.display = s.front ? 'block' : 'none'; a[0].innerHTML = a[2] + '<b>' + Math.round(a[1].v).toLocaleString('en-US') + '</b>'; put(a[0], cl(a[1] === P ? s.x + w : s.x - w - a[0].offsetWidth, 8, innerWidth - a[0].offsetWidth - 8), Math.max(el.top.getBoundingClientRect().bottom + 6, s.y - 16)); /* beside him, never over him */ }); }
+    var q = path[foc.i], f = new T.Vector3(q.f[0], 0, q.f[2]), back = two ? 560 : o.id === 'ride' ? 400 : 520, up = two ? 300 : o.id === 'ride' ? 180 : 280, mid = new T.Vector3(q.p[0], foc.pos.y, q.p[2]), want = foc.pos.clone().lerp(mid, o.id === 'ride' ? .25 : .45).addScaledVector(f, -back); want.y += up; var look = foc.pos.clone().addScaledVector(f, 420); look.y += two ? 150 : 20;
     if (!camP) camP = { p: want.clone(), l: look.clone() }; var e = 1 - Math.exp(-dt * 7); camP.p.lerp(want, e); camP.l.lerp(look, e);
     var c = camP; window.__camHook = function (cam) { cam.position.copy(c.p); cam.up.set(0, 1, 0); cam.lookAt(c.l); cam.fov = 66; }; g.pos.copy(P.pos); g.vel.set(P.f.x * P.v, P.f.y * P.v, P.f.z * P.v); g.sync();
     if (el.handI) el.handI.style.transform = 'translateX(' + cl(-wrap(P.yaw + path[P.i].th) * 170, -58, 58).toFixed(1) + 'px)';
@@ -198,9 +191,9 @@
   function feel() { window.__freeze = true; unlock(); card('<h2>HOW DID TURNING FEEL?</h2><p>You can change it later at any time.</p>', [['Too slow', function () { sensStep(1); resume(function () { demo(1); }); }], ['Just right', function () { resume(function () { demo(1); }); }, 1], ['Too fast', function () { sensStep(0); resume(function () { demo(1); }); }]], quit); }
   var TIPS = [
     ['#tc .resp', 'FELL OFF?', 'Respawn puts you back at your last checkpoint.'], ['#tc .rest', 'BAD START?', 'Restart begins the run again from zero.'], ['#tc .sup', 'TURNING SPEED', 'Minus is slower, plus is faster. Find what feels right.'], ['#tc .pause', 'PAUSE', 'Change your map, world, knife or sound here.'],
-    ['#timer', 'YOUR GOAL', 'Reach the finish gate as fast as you can. The clock starts by itself.'], [null, 'GOOD TO KNOW', 'See-through penguins are ghosts of the best runs. You can’t hit them. Fly through glowing rings for a speed boost.']];
+    ['#timer', 'YOUR GOAL', 'Reach the finish gate as fast as you can. The clock starts by itself.'], [null, 'GOOD TO KNOW', 'See-through skaters are ghosts of the best runs. You can’t hit them. Fly through glowing rings for a speed boost.']];
   function tips() { clearLines(); show3D(false); window.__timeScale = 1;
-    if (!touch()) { window.__freeze = true; unlock(); card('<h2>GOOD TO KNOW</h2><div class="k"><kbd>R</kbd><span>Fell off? Back to your last checkpoint</span><kbd>T</kbd><span>Restart the run from zero</span><kbd>Esc</kbd><span>Menu: maps, worlds, knives, sound, turning speed</span><kbd>O</kbd><span>Fullscreen</span></div><p>Reach the finish gate as fast as you can. See-through penguins are ghosts of the best runs. Glowing rings give you a boost.</p>', [['Got it', finish, 1]], finish); return; }
+    if (!touch()) { window.__freeze = true; unlock(); card('<h2>GOOD TO KNOW</h2><div class="k"><kbd>R</kbd><span>Fell off? Back to your last checkpoint</span><kbd>T</kbd><span>Restart the run from zero</span><kbd>Esc</kbd><span>Menu: maps, worlds, knives, sound, turning speed</span><kbd>O</kbd><span>Fullscreen</span></div><p>Reach the finish gate as fast as you can. See-through skaters are ghosts of the best runs. Glowing rings give you a boost.</p>', [['Got it', finish, 1]], finish); return; }
     state = 'tips'; hideAll(); cls('tut-tips'); window.__camHook = null; window.__freeze = true; tipK = -1; root.classList.add('tipsOn'); el.skip.style.display = 'block'; el.skip.textContent = 'Skip'; nextTip(); }
   function nextTip() {
     tipK++; while (tipK < TIPS.length && TIPS[tipK][0] && TIPS[tipK][0] !== '#timer') { var q = document.querySelector(TIPS[tipK][0]); if (q && q.getBoundingClientRect().width > 4) break; tipK++; } if (tipK >= TIPS.length) { finish(); return; }
@@ -227,7 +220,7 @@
     build3D(); if (window.ModeFlow) ModeFlow.pick('single'); var b = $('go'); allow = true; if (b) b.click(); allow = false; g.start(); window.__freeze = true; demo(0); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   var allow = false;
-  function intro(first) { if (!bind()) return; ui(); card('<h2>' + (first ? 'FIRST TIME SURFING?' : 'LEARN TO SURF') + '</h2><p>' + (first ? 'Learn it in about a minute. You watch each move, then you try it.' : 'Five short lessons. You watch each move, then you try it.') + '</p>', [[first ? 'Skip' : 'Not now', function () { if (first) { ls('skysurf_tut', 'skipped'); stop(); allow = true; $('go').click(); allow = false; } else stop(); }], ['Teach me', start, 1]], function () { stop(); }); html.classList.add('tut'); }
+  function intro(first) { if (!bind()) return; ui(); window.Skater.load(); /* so he is there when the first demo starts */ card('<h2>' + (first ? 'FIRST TIME SURFING?' : 'LEARN TO SURF') + '</h2><p>' + (first ? 'Learn it in about a minute. You watch each move, then you try it.' : 'Five short lessons. You watch each move, then you try it.') + '</p>', [[first ? 'Skip' : 'Not now', function () { if (first) { ls('skysurf_tut', 'skipped'); stop(); allow = true; $('go').click(); allow = false; } else stop(); }], ['Teach me', start, 1]], function () { stop(); }); html.classList.add('tut'); }
   function start() { if (!bind()) return; var m = window.__mapInfo ? __mapInfo().id : ''; if (m !== MAP_ID) { ls('skysurf_tut_prev', ls('skysurf_map') || ''); ls('skysurf_map', MAP_ID); try { sessionStorage.setItem('skysurf_tut_go', '1'); } catch (e) {} location.reload(); return; } run(); }
   function isNew() { if (ls('skysurf_tut')) return false; try { for (var i = 0; i < localStorage.length; i++) if (/^skysurf_(best_|ghost_|splits_)/.test(localStorage.key(i))) return false; } catch (e) {} return true; }
 
