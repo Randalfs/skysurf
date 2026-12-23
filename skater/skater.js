@@ -1,5 +1,6 @@
 /* The skater: a grey mannequin in baggy clothes on his board, with a knife in his right hand. Ghosts, online players and the tutorial ride as him.
    var s = Skater.make({ color: 0x33e6ff, key: 'any text', ghost: true });   color = his jersey, key picks his jeans and shoes (none: blue jeans, red shoes)
+   Add knife: 'karambit', finish: 2 to give him that knife of the game (knives_a.js, knives_b.js) instead of his own plain one.
    s.root goes into the scene (it is empty until the model has loaded, about 1.6 MB, once). Then every frame one of these:
      s.ride(x, y, z, yaw, seconds, camera)          a player's position as the game records it; he finds the ramp under him by himself.
                                                     He is drawn 1.4 times life size, so that he can be made out from behind
@@ -19,10 +20,15 @@
       g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('uv', new T.BufferAttribute(new Uint16Array(b.slice(o, o += v * 4)), 2, true));
       g.setIndex(new T.BufferAttribute(new Uint16Array(b.slice(o, o += m.i * 2)), 1)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(b.slice(o, o += v * 3)), 3, true));
       g.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(b.slice(o, o += v * 4)), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(new Uint8Array(b.slice(o, o += v * 4)), 4, true));
-      g.boundingSphere = new T.Sphere(new T.Vector3(0, 32, 0), 60); D = { g: g, bones: m.bones, at: {}, col: a[1], nor: a[2], mask: a[3] };
+      g.boundingSphere = new T.Sphere(new T.Vector3(0, 32, 0), 60); D = { g: g, bare: bare(g), bones: m.bones, at: {}, col: a[1], nor: a[2], mask: a[3] };
       m.bones.forEach(function (b) { D.at[b[0]] = new T.Vector3(b[2], b[3], b[4]); }); D.legs = [leg('L'), leg('R')]; warm(); return D;
     });
     P.catch(function (e) { P = null; console.warn('The skater did not load:', e && e.message); }); return P;
+  }
+  function bare(g) { /* the same body without the plain knife: its triangles go to the end of the list, and this copy stops before them */
+    var x = g.index.array, u = g.attributes.uv, a = [], k = [], i, b = new T.BufferGeometry(), n;
+    for (i = 0; i < x.length; i += 3) { var h = u.getX(x[i]) * 2048, v = (1 - u.getY(x[i])) * 2048; (h < 230 && v > 402 && v < 462 ? k : a).push(x[i], x[i + 1], x[i + 2]); }
+    x.set(a); x.set(k, a.length); for (n in g.attributes) b.setAttribute(n, g.attributes[n]); b.setIndex(g.index); b.setDrawRange(0, a.length); b.boundingSphere = g.boundingSphere; return b;
   }
   function warm() { /* show him once, too small to see, so the first ghost of a run does not make the picture stutter */
     var n = 0, s = null; (function go() {
@@ -52,6 +58,41 @@
     var m = new T.MeshBasicMaterial({ color: o.color === undefined ? 0xffffff : o.color, side: T.BackSide, transparent: true, depthWrite: false, fog: false });
     m.onBeforeCompile = function (s) { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz += normalize(normalMatrix * objectNormal) * max(-mvPosition.z, 0.) * .0036; gl_Position = projectionMatrix * mvPosition;'); };
     m.customProgramCacheKey = function () { return 'skaterEdge'; }; return m;
+  }
+  /* ---------- a knife of the game in his hand, made light: one piece, with its colours painted on the corners ---------- */
+  var KN = {}, HOLD = { at: [12.3471, 50.7883, 22.3829], tip: [.7663, .4492, -.4594], edge: [-.3193, .8867, .3345], size: 14.4, mid: .165 }; /* his closed fist, printed by the script that closed it */
+  function reader(t) { /* the colours of a picture, small */
+    var i = t && t.image; if (!i || !i.width) return null; var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = 48; x.drawImage(i, 0, 0, 48, 48);
+    var d = x.getImageData(0, 0, 48, 48).data, q = new T.Vector2(); t.updateMatrix(); return function (u, v, out) { q.set(u, v).applyMatrix3(t.matrix); var a = Math.min(47, (q.x - Math.floor(q.x)) * 48 | 0), b = Math.min(47, (1 - (q.y - Math.floor(q.y))) * 48 | 0), k = (b * 48 + a) * 4; return out.setRGB(d[k] / 255, d[k + 1] / 255, d[k + 2] / 255, T.SRGBColorSpace); };
+  }
+  function knife(id, fin) {
+    var w = (window.KnifePack || []).filter(function (k) { return k.id === id; })[0]; if (!w) return null;
+    fin = Math.floor(+fin) || 0; fin = fin > 0 && fin < (w.skins || [0]).length ? fin : 0; var key = id + fin; if (KN[key]) return KN[key];
+    var o = w.build(fin), P = [], N = [], C = [], G = [], p = new T.Vector3(), n = new T.Vector3(), c = new T.Color(), e = new T.Color(), box = new T.Box3(), M = new T.Matrix3(), junk = []; o.updateMatrixWorld(true);
+    o.traverse(function (m) {
+      if (!m.isMesh) return; junk.push(m); var a = [].concat(m.material)[0], g = m.geometry, A = g.attributes, i, j, k; if (a.blending === T.AdditiveBlending || a.isMeshBasicMaterial || a.opacity < .4) return;
+      if (box.setFromObject(m).getSize(p).length() < .05) return; /* screws and the like: far too small to see on him */
+      var look = reader(a.map), glow = a.emissive && a.emissive.getHex() && a.emissiveIntensity > .5 ? 1 : 0, x = g.index ? g.index.array : null, L = x ? x.length : A.position.count; M.getNormalMatrix(m.matrixWorld);
+      for (i = 0; i + 2 < L; i += 3) {
+        var u = 0, v = 0; if (look) for (j = 0; j < 3; j++) { k = x ? x[i + j] : i + j; u += A.uv.getX(k) / 3; v += A.uv.getY(k) / 3; }
+        for (j = 0; j < 3; j++) {
+          k = x ? x[i + j] : i + j; p.fromBufferAttribute(A.position, k).applyMatrix4(m.matrixWorld); n.fromBufferAttribute(A.normal, k).applyMatrix3(M).normalize(); P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z);
+          c.copy(a.color); if (a.vertexColors && A.color) c.multiply(e.fromBufferAttribute(A.color, k)); if (look) c.multiply(look(A.uv.getX(k) * .8 + u * .2, A.uv.getY(k) * .8 + v * .2, e)); if (glow && !look) c.copy(a.emissive); if (!glow && a.metalness > .5) c.multiplyScalar(.62); /* metal without reflections would look like white plastic */ C.push(c.r, c.g, c.b); G.push(glow);
+        }
+      }
+    });
+    junk.forEach(function (m) { m.geometry.dispose(); }); var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setAttribute('glow', new T.Float32BufferAttribute(G, 1));
+    return (KN[key] = g);
+  }
+  function held(g, o) { /* blade forward out of his fist, edge away from the palm */
+    var m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: 0, side: T.DoubleSide, envMapIntensity: .5, transparent: !o.solid, fog: o.fog !== false });
+    m.onBeforeCompile = function (s) {
+      s.vertexShader = 'attribute float glow; varying float vGlow;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = glow;');
+      s.fragmentShader = 'varying float vGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float skR = 1. - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * (.18 + vGlow) + vec3(.22) * skR * skR;');
+    };
+    m.customProgramCacheKey = function () { return 'skaterKnife'; };
+    var k = new T.Mesh(g, m), z = new T.Vector3().fromArray(HOLD.tip).negate().normalize(), y = new T.Vector3().fromArray(HOLD.edge).negate(); y.addScaledVector(z, -y.dot(z)).normalize(); var x = new T.Vector3().crossVectors(y, z);
+    k.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); k.scale.setScalar(HOLD.size); k.position.fromArray(HOLD.at).sub(D.at.handR).addScaledVector(z, -HOLD.mid * HOLD.size); k.renderOrder = 7; k.frustumCulled = false; return flag(k);
   }
   var SH = null;
   function shadow() { /* a soft dark spot on the ramp under the board */
@@ -119,7 +160,7 @@
     var goal = .10 + .35 * Math.abs(S.lean), n = Math.max(1, Math.ceil(dt / .02)), h = dt / n; while (n--) { S.dv += ((goal - S.sink) * 110 - S.dv * 13) * h; S.sink = cl(S.sink + S.dv * h, -.3, 1.15); }
     M1.makeBasis(rt, S.up, fw.negate()); S.root.quaternion.setFromRotationMatrix(M1); S.t += dt; body(S);
   }
-  function show(S) { if (!S.ready) return; var m = S.mesh.material, on = S.fade > .02; if (m.transparent) m.opacity = S.fade; S.mesh.visible = on; if (S.back) S.back.visible = on; if (S.edge) { S.edge.visible = on; S.edge.material.opacity = S.fade; } }
+  function show(S) { if (!S.ready) return; var m = S.mesh.material, on = S.fade > .02; if (m.transparent) m.opacity = S.fade; S.mesh.visible = on; if (S.back) S.back.visible = on; if (S.edge) { S.edge.visible = on; S.edge.material.opacity = S.fade; } if (S.knife) { S.knife.visible = on; S.knife.material.opacity = S.fade; } }
   function make(o) {
     o = o || {}; var base = o.ghost ? .86 : 1, S = { root: flag(new T.Group()), ready: false, gone: false, bones: null, shadow: null, fade: base, t: 0, ph: (hash(o.key) % 97) * .7 + Math.random() * 3, last: new T.Vector3(), lt: -1, vel: new T.Vector3(), off: new T.Vector3(0, -FEET, 0), f: new T.Vector3(0, 0, -1), was: new T.Vector3(0, 0, -1), up: new T.Vector3(0, 1, 0), turn: 0, lean: 0, air: 0, sink: .1, dv: 0 };
     S.ride = function (x, y, z, yaw, time, cam) {
@@ -137,18 +178,19 @@
       var fresh = S.lt < 0 || p.distanceTo(S.root.position) > 500, dt = fresh ? 0 : cl(time - S.lt, 0, .1); S.lt = time; S.f.copy(f); S.up.copy(u); S.root.position.copy(p);
       if (fresh) { S.was.copy(flat(S)); S.turn = S.lean = S.dv = 0; S.air = air; } settle(S, dt, air);
     };
-    S.dispose = function () { S.gone = true; if (!S.mesh) return; S.root.clear(); S.mesh.material.dispose(); if (S.back) S.back.material.dispose(); if (S.edge) S.edge.material.dispose(); S.mesh.skeleton.dispose(); S.shadow.material.dispose(); S.ready = false; };
+    S.dispose = function () { S.gone = true; if (!S.mesh) return; S.root.clear(); S.mesh.material.dispose(); if (S.back) S.back.material.dispose(); if (S.edge) S.edge.material.dispose(); if (S.knife) S.knife.material.dispose(); S.mesh.skeleton.dispose(); S.shadow.material.dispose(); S.ready = false; };
     load().then(function () {
-      if (S.gone) return; var B = {}, L = D.bones.map(function (b) { var x = new T.Bone(); x.name = b[0]; B[b[0]] = x; return x; }), mesh = new T.SkinnedMesh(D.g, material(o));
+      if (S.gone) return; var B = {}, L = D.bones.map(function (b) { var x = new T.Bone(); x.name = b[0]; B[b[0]] = x; return x; }), own = null; try { own = o.knife ? knife(o.knife, o.finish) : null; } catch (e) { console.warn('knife', e); } var body0 = own ? D.bare : D.g, mesh = new T.SkinnedMesh(body0, material(o));
       D.bones.forEach(function (b, i) { var p = b[1] >= 0 ? D.bones[b[1]] : null; L[i].position.set(b[2] - (p ? p[2] : 0), b[3] - (p ? p[3] : 0), b[4] - (p ? p[4] : 0)); (p ? L[b[1]] : mesh).add(L[i]); });
       mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(L)); mesh.frustumCulled = false; mesh.traverse(flag);
       if (!o.solid) { /* see-through, but never his back through his chest: first only his depth, then his colours */
-        var back = new T.SkinnedMesh(D.g, new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide })); back.bind(mesh.skeleton, mesh.bindMatrix); back.frustumCulled = false; back.renderOrder = 6; mesh.renderOrder = 7; S.root.add(flag(back)); S.back = back; mesh.material.depthWrite = false;
-        if (o.ghost) { var line = new T.SkinnedMesh(D.g, edge(o)); line.bind(mesh.skeleton, mesh.bindMatrix); line.frustumCulled = false; line.renderOrder = 6.5; S.root.add(flag(line)); S.edge = line; }
+        var back = new T.SkinnedMesh(body0, new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide })); back.bind(mesh.skeleton, mesh.bindMatrix); back.frustumCulled = false; back.renderOrder = 6; mesh.renderOrder = 7; S.root.add(flag(back)); S.back = back; mesh.material.depthWrite = false;
+        if (o.ghost) { var line = new T.SkinnedMesh(body0, edge(o)); line.bind(mesh.skeleton, mesh.bindMatrix); line.frustumCulled = false; line.renderOrder = 6.5; S.root.add(flag(line)); S.edge = line; }
       }
+      if (own) { S.knife = held(own, o); B.handR.add(S.knife); }
       S.shadow = shadow(); S.root.add(S.shadow, mesh); S.mesh = mesh; S.bones = B; S.ready = true; show(S); body(S);
     }).catch(function () {});
     return S;
   }
-  window.Skater = { make: make, load: load, _ground: ground };
+  window.Skater = { make: make, load: load, _ground: ground, _knife: knife };
 })();
