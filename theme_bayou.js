@@ -4,6 +4,7 @@
    Pictures and models sit in props/bayou_art.js and props/bayou_kit.js. They are fetched when somebody opens this world; raise V when they change. */
 (function () {
   'use strict';
+  var SKATE = true; /* the sound of a skateboard on the planks (props/bayou_skate.js). false: the wooden footsteps again */
   var V = '?v=1', PI = Math.PI, DROP = 1010, U = 425, BLOCK = 4, OUT = 24000;
   var phone = function () { try { return matchMedia('(pointer: coarse)').matches || /touch=1/.test(location.search); } catch (e) { return false; } };
 
@@ -99,7 +100,7 @@
     /* the best places for something worth seeing between place a and b, D away from the track: list of [place, side, score, seen from], best first */
     function views(a, b, D, last) { var l = []; for (var i = Math.max(4, a); i <= Math.min(n - 2, b); i += 2) [-1, 1].forEach(function (s) { var p = spot(i, s, D), v = seen(i, p.x, at(p.x, p.z), p.z); l.push([i, s, v[0] * (s === last ? .82 : 1), v[1]]); }); return l.sort(function (p, q) { return q[2] - p[2]; }); }
     function level(x, z, r0, r1, drop) { var f = { x: x, z: z, y: at(x, z) - (drop || 0), r0: r0, r1: r1 }; flats.push(f); return f.y; }
-    return { at: at, track: track, spot: spot, level: level, edge: edge, rise: rise, seen: seen, views: views, flats: flats, X: X, Y: Y, Z: Z, N: N, E: E, n: n, rp: rp, quads: quads, qi: qi, low: low, box: [x0, z0, x0 + (gx - 1) * S, z0 + (gz - 1) * S], dist: function (x, z) { return net(D, x, z); } };
+    return { at: at, track: track, spot: spot, level: level, edge: edge, rise: rise, seen: seen, views: views, flats: flats, X: X, Y: Y, Z: Z, N: N, E: E, n: n, ramp: ramp, rp: rp, quads: quads, qi: qi, low: low, box: [x0, z0, x0 + (gx - 1) * S, z0 + (gz - 1) * S], dist: function (x, z) { return net(D, x, z); } };
   }
 
   /* ------------------------------------------------------------------ the water itself */
@@ -176,12 +177,46 @@
     L.x.forEach(function (r) { var x = r[0] * k, w = (r[1] - r[0]) * k; [[0, .70], [1.2, .88], [2.6, 1]].forEach(function (q) { e = q[0] * k; g.fillStyle = grey(226 * q[1]); g.fillRect(x + e, 0, w - 2 * e, S); }); for (var y = r[2]; y < 1024; y += r[3]) { g.fillStyle = grey(168); g.beginPath(); g.arc(x + w / 2, y * k, 5.4 * k, 0, 7); g.fill(); g.fillStyle = grey(255); g.beginPath(); g.arc(x + w / 2, y * k, 4.2 * k, 0, 7); g.fill(); } });
     return c;
   }
+  /* where one ramp lies on another in the very same plane, the card cannot decide whose boards are on top and they flicker in little squares: only the wider one is drawn there. The track itself stays as it is */
+  function single(ctx, W) {
+    var G = W.water, p = G.rp, n = G.quads, hid = W.hid = new Uint8Array(n), at = {}, i, k, some = false, Q = [], V = function (k, c) { return [p[k * 18 + c], p[k * 18 + c + 1], p[k * 18 + c + 2]]; }, sub = function (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }, dot = function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }, unit = function (a) { var l = Math.sqrt(dot(a, a)) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+    for (k = 0; k < n; k++) { var a = V(k, 0), b = V(k, 3), c = V(k, 6), d = V(k, 15), e = unit(sub(b, a)), t = sub(d, a), s = dot(t, e); t = unit([t[0] - e[0] * s, t[1] - e[1] * s, t[2] - e[2] * s]); Q.push({ v: [a, b, c, d], e: e, t: t, N: [e[1] * t[2] - e[2] * t[1], e[2] * t[0] - e[0] * t[2], e[0] * t[1] - e[1] * t[0]], w: dot(sub(b, a), e) }); (at[G.qi[k]] = at[G.qi[k]] || []).push(k); }
+    for (k = 0; k < n; k++) for (i = G.qi[k] - 1; i <= G.qi[k] + 1; i++) (at[i] || []).forEach(function (j) {
+      if (j <= k || hid[k] || hid[j]) return; var A = Q[k], B = Q[j]; if (Math.abs(dot(A.N, B.N)) < .9995 || Math.abs(dot(sub(B.v[0], A.v[0]), A.t)) > 40 || B.v.some(function (x) { return Math.abs(dot(sub(x, A.v[0]), A.N)) > 6; })) return;
+      var x = dot(sub(B.v[0], A.v[0]), A.e), y = dot(sub(B.v[1], A.v[0]), A.e), lo = Math.min(x, y), hi = Math.max(x, y); if (lo < 4 && hi > A.w - 4) hid[k] = 1; else if (lo > -4 && hi < A.w + 4) hid[j] = 1; else return; some = true;
+    });
+    if (some) [[G.ramp, 1], [null, 2]].forEach(function (m) { var o = m[0], l = [], q; if (!o) ctx.scene.traverse(function (x) { if (!o && x.isMesh && x.material === ctx.rimMat) o = x; }); if (!o || o.geometry.index || o.geometry.attributes.position.count !== n * 6 * m[1]) return; for (q = 0; q < n * 6 * m[1]; q++) if (!hid[Math.floor(q / 6 / m[1])]) l.push(q); var g = o.geometry; g.setIndex(l); W.undo.push(function () { g.setIndex(null); }); });
+  }
   function decking(ctx, W) {
     var A = W.art, S = W.phone ? 512 : 1024, how = { deck1: [.62, 1.3], deck2: [.52, 1], deck3: [.70, 1.3], cleats: [.62, .8], compass: [.60, .5], anchor: [.60, .45] }, list = []; A.deck.forEach(function (im, i) { var h = how[A.deckNames[i]] || [.6, 1]; if (im) list.push({ image: im, lay: A.deckLay[i], rough: h[0], weight: h[1] }); }); if (!list.length) return;
-    var data = new Uint8Array(S * S * 4 * list.length), k = 0; (function next() { /* one picture at a time, so nothing stutters */ if (W.dead) return; if (k < list.length) { if (list[k].lay) list[k].height = relief(list[k].image, list[k].lay, S); ctx.packTile(data, k, list[k], S); k++; setTimeout(next, 0); return; } grain(ctx, W); ctx.setRampTiles({ tiles: list, size: S, data: data, seed: 17, relief: .55, gap: 3 }); list.forEach(function (l) { l.height = null; }); })();
+    var data = new Uint8Array(S * S * 4 * list.length), k = 0; (function next() { /* one picture at a time, so nothing stutters */ if (W.dead) return; if (k < list.length) { if (list[k].lay) list[k].height = relief(list[k].image, list[k].lay, S); ctx.packTile(data, k, list[k], S); k++; setTimeout(next, 0); return; } grain(ctx, W); ctx.setRampTiles({ tiles: list, size: S, data: data, seed: 17, relief: .55, gap: 3 }); list.forEach(function (l) { l.height = null; }); beams(ctx, W, list); })();
+  }
+  /* the wood under the wheels, for the sound of the board. W.wheels(dt, hit) is asked once per picture: it calls hit(big, seconds from now) for every beam and batten the wheels are about to cross,
+     and answers how far the wheels are above the ramp (0 = they touch it, a huge number = there is no ramp under them, -1 = nobody moves, the game is paused) */
+  function beams(ctx, W, list) {
+    var G = W.water, P = ctx.path, n = P.length, a = G.ramp && G.ramp.geometry.attributes.aTile, p = G.rp, B = [], Q = [], i, j, k; if (!a) return; a = a.array; for (i = 0; i < n; i++) Q.push([]);
+    var out = function (o, q) { return ((p[o] - q.p[0]) * q.r[0] + (p[o + 2] - q.p[2]) * q.r[2]) / (Math.hypot(q.r[0], q.r[2]) || 1); };
+    for (k = 0; k < G.quads; k++) {
+      var o = k * 18, m = 1e9; for (i = j = Math.max(0, G.qi[k] - 2); j <= Math.min(n - 1, G.qi[k] + 2); j++) { var d = Math.abs((p[o] - P[j].p[0]) * P[j].f[0] + (p[o + 2] - P[j].p[2]) * P[j].f[2]); if (d < m) { m = d; i = j; } }
+      var q = P[i], q1 = P[Math.min(n - 1, i + 1)], u = out(o, q), v = out(o + 3, q), x0 = a[o + 1], x1 = a[o + 7], lay = list[a[o]] && list[a[o]].lay; Q[i].push([u, p[o + 1], v, p[o + 4], out(o + 15, q1), p[o + 16], out(o + 6, q1), p[o + 7]]);
+      if (lay && !W.hid[k]) lay.x.forEach(function (r) { var edge = r[0] < 1 || r[1] > 1023, x = r[0] < 1 ? 0 : r[1] > 1023 ? 1 : (r[0] + r[1]) / 2048; if ((x - x0) * (x - x1) <= 0) B.push([i + (x - x0) / (x1 - x0), Math.min(u, v) - 70, Math.max(u, v) + 70, edge]); });
+    }
+    B.sort(function (x, y) { return x[0] - y[0]; }); W.beams = B = B.filter(function (b, i) { for (var k = i - 1; k >= 0 && b[0] - B[k][0] < .3; k--) if (Math.abs(b[1] - B[k][1]) < 200) return false; return true; }); /* two pictures share the beam between them */
+    var at = -1, was = 0, end = 0, lx = 0, ly = 0, lz = 0;
+    W.wheels = function (dt, hit) {
+      var c = ctx.camera.position, all = at < 0, best, i, j, lo, hi, dx, dy, dz, d; if (!(dt > 0) || c.x === lx && c.y === ly && c.z === lz) return -1; lx = c.x; ly = c.y; lz = c.z;
+      for (; ;) { lo = all ? 0 : Math.max(0, at - 5); hi = all ? n - 1 : Math.min(n - 1, at + 10); best = 1e18; for (i = lo; i <= hi; i++) { dx = c.x - P[i].p[0]; dy = (c.y - P[i].p[1]) * .6; dz = c.z - P[i].p[2]; d = dx * dx + dy * dy + dz * dz; if (d < best) { best = d; j = i; } } if (all || best < 2.6e6) break; all = true; }
+      var q = P[j], e = P[Math.min(n - 1, j + 1)], w = P[Math.max(0, j - 1)], f = Math.hypot(q.f[0], q.f[2]) || 1, r = Math.hypot(q.r[0], q.r[2]) || 1, step = Math.hypot(e.p[0] - w.p[0], e.p[2] - w.p[2]) / (Math.min(n - 1, j + 1) - Math.max(0, j - 1)) || 170;
+      var s = j + ((c.x - q.p[0]) * q.f[0] + (c.z - q.p[2]) * q.f[2]) / f / step, side = ((c.x - q.p[0]) * q.r[0] + (c.z - q.p[2]) * q.r[2]) / r, v = (s - was) / dt, fresh = at < 0 || Math.abs(s - was) > 2.5, gap = 1e9; at = j; was = s;
+      i = Math.max(0, Math.min(n - 1, Math.floor(s))); var t = s - i; Q[i].forEach(function (z) { var a = z[0] + (z[4] - z[0]) * t, b = z[2] + (z[6] - z[2]) * t, ya = z[1] + (z[5] - z[1]) * t, yb = z[3] + (z[7] - z[3]) * t, k = (side - a) / (b - a || 1); if (k < -.03 || k > 1.03) return; var h = (c.y - 48 - ya - (yb - ya) * k) * Math.abs(b - a) / (Math.hypot(b - a, yb - ya) || 1) - 16; if (h > -40 && h < gap) gap = Math.max(0, h); });
+      if (fresh) { end = s; return gap; }
+      var next = s + v * dt; if (v > 0 ? next <= end : next >= end) return gap; lo = Math.min(end, next); hi = Math.max(end, next); end = next; i = 0; j = B.length; while (i < j) { var h = (i + j) >> 1; if (B[h][0] <= lo) i = h + 1; else j = h; }
+      for (; i < B.length && B[i][0] <= hi; i++) if (side > B[i][1] && side < B[i][2]) hit(B[i][3], Math.max(0, Math.min(.1, (B[i][0] - s) / v)));
+      return gap;
+    };
   }
   function trestles(ctx, W) {
-    var T = window.THREE, G = W.water, rp = G.rp, n = G.quads, P = ctx.path, pos = [], nl = [], uv = [], col = [], body = [], posts = [], into = body, TH = 46, rnd = W.rnd, LAY = { planks: 0, hull: 1, pole: 4 };
+    var T = window.THREE, G = W.water, rp = G.rp, n = G.quads, P = ctx.path, pos = [], nl = [], uv = [], col = [], body = [], posts = [], gone = [] /* under a ramp that is not drawn: nothing */, into = body, TH = 46, rnd = W.rnd, LAY = { planks: 0, hull: 1, pole: 4 };
     var sub = function (a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }, off = function (p, N, d) { return [p[0] - N[0] * d, p[1] - N[1] * d, p[2] - N[2] * d]; }, cross = function (a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }, unit = function (v) { var l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
     function face(a, b, c, d, N, u0, v0, u1, v1, lay, k0, k1, ao) { var o = pos.length / 3; [[a, u0, v0, k0], [b, u1, v0, k0], [c, u1, v1, k1], [d, u0, v1, k1]].forEach(function (q) { pos.push(q[0][0], q[0][1], q[0][2]); nl.push(N[0] * 127, N[1] * 127, N[2] * 127, lay); uv.push(q[1] * 1024, q[2] * 1024); col.push(255 * ao, 0, 128 * q[3], into === posts ? 255 : 0); }); into.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     /* a round-looking post or beam: four sides, each showing one stretch of the picture */
@@ -196,7 +231,7 @@
     /* does a lower part of the track pass under this point? */
     var under = function (p) { for (var k = 0; k < P.length; k += 2) { var t = P[k].p; if (t[1] < p[1] - 900 && Math.hypot(t[0] - p[0], t[2] - p[2]) < 1900) return true; } return false; };
     for (i = 0; i < n; i++) {
-      into = body; var s = q[i], pr = i > 0 && same(q[i - 1].d, s.a) && same(q[i - 1].c, s.b), nx = i < n - 1 && same(s.d, q[i + 1].a) && same(s.c, q[i + 1].b); run = pr ? run + 1 : 0; var up = s.N, dn = [-up[0], -up[1], -up[2]], A = off(s.a, up, TH), B = off(s.b, up, TH), C = off(s.c, up, TH), D = off(s.d, up, TH), out = unit([s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]]), inn = [-out[0], -out[1], -out[2]], al = unit([s.d[0] - s.a[0], s.d[1] - s.a[1], s.d[2] - s.a[2]]), u0 = run * .74, u1 = u0 + .74, vv = s.w / 236;
+      into = W.hid[i] ? gone : body; var s = q[i], pr = i > 0 && same(q[i - 1].d, s.a) && same(q[i - 1].c, s.b), nx = i < n - 1 && same(s.d, q[i + 1].a) && same(s.c, q[i + 1].b); run = pr ? run + 1 : 0; var up = s.N, dn = [-up[0], -up[1], -up[2]], A = off(s.a, up, TH), B = off(s.b, up, TH), C = off(s.c, up, TH), D = off(s.d, up, TH), out = unit([s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]]), inn = [-out[0], -out[1], -out[2]], al = unit([s.d[0] - s.a[0], s.d[1] - s.a[1], s.d[2] - s.a[2]]), u0 = run * .74, u1 = u0 + .74, vv = s.w / 236;
       face(A, D, C, B, dn, u0, 0, u1, 1, 0, .62, .74, .55); /* boards run along the track */ var z = uv.length - 8, W4 = [0, 0, vv, vv]; for (k = 0; k < 4; k++) uv[z + k * 2 + 1] = W4[k] * 1024;
       face(s.b, B, C, s.c, out, 0, 0, 1, 1, 1, .95, .95, .9); z = uv.length - 8; [[u0, .01], [u0, .115], [u1, .115], [u1, .01]].forEach(function (e, j) { uv[z + j * 2] = e[0] * 1024; uv[z + j * 2 + 1] = e[1] * 1024; });
       face(s.a, s.d, D, A, inn, 0, 0, 1, 1, 1, .9, .9, .8); z = uv.length - 8; [[u0, .26], [u1, .26], [u1, .365], [u0, .365]].forEach(function (e, j) { uv[z + j * 2] = e[0] * 1024; uv[z + j * 2 + 1] = e[1] * 1024; });
@@ -207,7 +242,7 @@
       if (run % 6 !== 2 && !(run === 0 && !nx)) continue;
       /* a trestle: three posts, a cap, cross ties and slanting braces, down to the bed of the swamp */
       var t0 = off(sub(s.a, s.b, .07), up, TH + 50), t1 = off(sub(s.a, s.b, .5), up, TH + 50), t2 = off(sub(s.a, s.b, .93), up, TH + 50); if (under(t0) || under([t2[0], t0[1], t2[2]])) continue;
-      var h = [out[0], 0, out[2]], hl = Math.hypot(h[0], h[2]) || 1; h = [h[0] / hl, 0, h[2] / hl]; var foot = function (p, d) { var x = p[0] + h[0] * d, z = p[2] + h[2] * d; return [x, G.at(x, z) - 160, z]; }, f0 = foot(t0, -70), f1 = foot(t1, 0), f2 = foot(t2, 110); if (inWay(f0, t0) || inWay(f1, t1) || inWay(f2, t2) || inWay(off(sub(s.a, s.b, .02), up, TH + 50), off(sub(s.a, s.b, .98), up, TH + 50))) continue; bents++; into = posts; beam(off(sub(s.a, s.b, -.01), up, TH + 50), off(sub(s.a, s.b, 1.01), up, TH + 50), 46, 1, .78, .95, .7);
+      var h = [out[0], 0, out[2]], hl = Math.hypot(h[0], h[2]) || 1; h = [h[0] / hl, 0, h[2] / hl]; var foot = function (p, d) { var x = p[0] + h[0] * d, z = p[2] + h[2] * d; return [x, G.at(x, z) - 160, z]; }, f0 = foot(t0, -70), f1 = foot(t1, 0), f2 = foot(t2, 110); if (inWay(f0, t0) || inWay(f1, t1) || inWay(f2, t2) || inWay(off(sub(s.a, s.b, .02), up, TH + 50), off(sub(s.a, s.b, .98), up, TH + 50))) continue; bents++; into = W.hid[i] ? gone : posts; beam(off(sub(s.a, s.b, -.01), up, TH + 50), off(sub(s.a, s.b, 1.01), up, TH + 50), 46, 1, .78, .95, .7);
       beam(f0, t0, 46, 4, .62, .92, .85); beam(f1, t1, 46, 4, .62, .92, .8); beam(f2, t2, 50, 4, .62, 1, .95);
       /* cross ties at equal heights above the water */
       var wl = f1[1] + 160, on = function (f, t, y) { var r = (y - f[1]) / (t[1] - f[1]); return r > 0 && r < 1 ? sub(f, t, r) : null; }; for (var y = wl + 170; y < t2[1] - 60; y += 460) { var p0 = on(f0, t0, y), p1 = on(f1, t1, y), p2 = on(f2, t2, y), l = p0 || p1; if (!l || !p2) break; beam(sub(l, p2, -.05), sub(l, p2, 1.04), 26, 1, .85, .95, .85); var y2 = y + 400, a1 = on(f1, t1, y2), a2 = on(f2, t2, y2), a0 = on(f0, t0, y2); if (p1 && a2) beam(p1, a2, 20, 1, .82, .92, .85); if (p2 && a1) beam(p2, a1, 20, 1, .82, .92, .85); if (p0 && a1) beam(p0, a1, 20, 1, .8, .9, .8); }
@@ -238,6 +273,7 @@
     var T = window.THREE, P = ctx.path, n = P.length, i, mx = 0, mz = 0; for (i = 0; i < n; i++) { mx += P[i].f[0]; mz += P[i].f[2]; } var az = Math.atan2(mx, -mz) + .20, el = .272; /* the moon stands ahead of the rider, a little to the right, 15 degrees up */
     var moon = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)), side = new T.Vector3(Math.cos(az), 0, Math.sin(az)), up = new T.Vector3().crossVectors(side, moon).normalize();
     if (window.BayouAudio) window.BayouAudio.start();
+    if (SKATE && window.Loco) file('bayou_skate', 'BayouSkate').then(function (S) { if (S && !W.dead) window.Loco.set('bayou'); }); /* as long as it is not there, footsteps are heard */
     ctx.setSky([.05, .11, .19], [.26, .40, .46], [.07, .12, .14], 0); ctx.setSun([moon.x, .62, moon.z], { range: 3200, normalBias: 6 });
     ctx.setLights({ hemi: 1.75, hemiSky: '#a3bccb', hemiGround: '#6d6a5e', sun: 2.1, sunColor: '#d3e5ee' }); ctx.setEnv(.35); ctx.recolorRamps(['#ffffff'], 1, 1); ctx.rimColor('#ffb867'); ctx.setRampFx({ macro: .10, wear: 0, detail: .30, clearcoat: .15, clearcoatRoughness: .50, scale: 1 }); ctx.ringMats.forEach(function (m) { m.color.set('#ffd08a'); });
     ctx.fog.near = 4200; ctx.fog.far = 38000;
@@ -255,7 +291,7 @@
     Promise.all([art(), kit()]).then(function (r) {
       if (W.dead) return; var A = r[0], K = r[1]; if (!A || !K) { mirror(ctx, W, waterMesh(T, W)); return; }
       W.alpha = A.alpha; W.kit = K; W.art = A; W.U.uTex.value = stack(T, W, A); W.U.uNoise.value = tex(T, W, A.noise); W.U.uRip.value = tex(T, W, A.ripple); W.U.uMoonT.value = tex(T, W, A.moon, true); W.mat = material(T, W, false); W.matM = material(T, W, true); W.undo.push(function () { W.mat.dispose(); W.matM.dispose(); });
-      tools(T, W); W.jobs = []; try { decking(ctx, W); trestles(ctx, W); } catch (e) { console.error('bayou ramps', e); } layers.forEach(function (l) { if (W.dead) return; var only = null; try { only = localStorage.getItem('bayou_only'); } catch (e) { } /* tests can switch layers off */ if (only && only.split(',').indexOf(l[0]) < 0) return; try { l[1](ctx, W); } catch (e) { console.error('bayou ' + l[0], e); } });
+      tools(T, W); W.jobs = []; try { single(ctx, W); decking(ctx, W); trestles(ctx, W); } catch (e) { console.error('bayou ramps', e); } layers.forEach(function (l) { if (W.dead) return; var only = null; try { only = localStorage.getItem('bayou_only'); } catch (e) { } /* tests can switch layers off */ if (only && only.split(',').indexOf(l[0]) < 0) return; try { l[1](ctx, W); } catch (e) { console.error('bayou ' + l[0], e); } });
       mirror(ctx, W, waterMesh(T, W)); W.jobs.forEach(function (f) { try { f(); } catch (e) { console.error('bayou', e); } }); W.start(); W.ready = true; window.__bayou = W;
     });
     return function () { W.dead = true; if (window.__bayou === W) window.__bayou = null; if (W.phone) { artP = kitP = null; files = {}; } /* a phone needs the memory; next time the files come from the browser's store */ if (window.BayouAudio) window.BayouAudio.stop(); W.undo.forEach(function (f) { try { f(); } catch (e) { console.error('bayou undo', e); } }); W.tex.forEach(function (t) { t.dispose(); }); W.geos && Object.keys(W.geos).forEach(function (k) { W.geos[k].dispose(); }); };
