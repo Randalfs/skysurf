@@ -31,7 +31,7 @@
   async function ready(most) {
     var t0 = now(), quick = 0, last, t; while (!window.__batchInfo && now() - t0 < 2500) await frame();
     if (window.__warm) try { await __warm(most); } catch (e) { console.error(e); }
-    C.dark = false; for (last = now(); quick < 3 && now() - t0 < most + 600; last = t) { await frame(); t = now(); quick = t - last < 45 ? quick + 1 : 0; }
+    if (window.Skater && Skater.warm) Skater.warm(); C.dark = false; for (last = now(); quick < 3 && now() - t0 < most + 600; last = t) { await frame(); t = now(); quick = t - last < 45 ? quick + 1 : 0; }
   }
 
   /* ---------- behind the menu ---------- */
@@ -48,12 +48,13 @@
   }
 
   /* ---------- the loading screen ---------- */
-  var fly = null; /* the name on its way to its place in the menu */
+  var fly = null, shown = ''; /* the name on its way to its place in the menu; the photo that belongs to the loading screen */
   function say(title, sub, tip) { cu.querySelectorAll('b s,b i').forEach(function (e) { e.textContent = title; }); $('em').textContent = sub || ''; $('.cu-tip').textContent = tip || ''; }
   async function cover(o, work) {
-    if (fly) { fly.cancel(); fly = null; H.classList.remove('arrive', 'here'); } var t0 = now(), img = $('img'), pic = await Promise.race([photo(photoOf(o.theme || world(), o.map || map())), wait(150)]); cu.classList.toggle('pic', !!pic); if (pic) img.src = pic.src;
+    if (fly) { fly.cancel(); fly = null; H.classList.remove('arrive', 'here'); } var t0 = now(), img = $('img'), src = shown = photoOf(o.theme || world(), o.map || map()); cu.classList.remove('pic', 'late');
+    photo(src).then(function (pic) { if (pic && shown === src) { img.src = pic.src; cu.classList.toggle('late', cu.classList.contains('on')); cu.classList.add('pic'); } }); await Promise.race([photo(src), wait(150)]); /* a late photo fades in */
     say(o.title || 'SKYSURF', o.sub, __cu.tip()); __cu.fill(0, 0); cu.classList.remove('first', 'leave'); cu.classList.add('on'); await wait(280); __cu.fill(70, 1400, 'cubic-bezier(.2,.6,.4,1)'); await painted(); C.dark = true;
-    try { var r = await work(); await ready(2500); __cu.fill(100, 240); await wait(Math.max(260, 900 - (now() - t0))); return r; } finally { C.dark = false; cu.classList.remove('on'); }
+    try { var r = await work(); await ready(2500); __cu.fill(100, 240); await wait(Math.max(260, 900 - (now() - t0))); return r; } finally { C.dark = false; H.classList.add('cu-go'); cu.classList.remove('on'); t0 = now(); (function look() { if ((window.__g && __g.playing()) || now() - t0 > 900) H.classList.remove('cu-go'); else setTimeout(look, 30); })(); } /* the menu must not flash up before the ride begins */
   }
   C.run = async function (o, work) { /* in the middle of a ride (key G) nothing may cover the view: it just happens */
     if (window.__g && __g.playing() && !o.cover) return work(); C.busy = true; try { return await (o.cover ? cover(o, work) : melt(o, work)); } finally { C.busy = false; }
@@ -68,6 +69,7 @@
   }
   async function arrive() {
     if (!H.classList.contains('booting')) return; /* somebody was faster (a test) */
+    if (D.getElementById('inst')) { H.classList.remove('booting'); cu.classList.remove('on'); return; } /* phones first see how to put the game on their home screen (install.js): just fade into that */
     cu.classList.add('leave'); H.classList.add('arrive'); H.classList.remove('booting'); var h = D.querySelector('#modeScr h1'), b = $('b'), a = b.getBoundingClientRect(), z = h && h.getBoundingClientRect();
     if (z && z.width && !calm) { /* the name flies to its place in the menu */
       fly = b.animate([{ transform: 'none' }, { transform: 'translate(' + (z.left + z.width / 2 - a.left - a.width / 2) + 'px,' + (z.top + z.height / 2 - a.top - a.height / 2) + 'px) scale(' + z.height / a.height + ')' }], { duration: 720, easing: 'cubic-bezier(.3,.7,.15,1)', fill: 'both' });

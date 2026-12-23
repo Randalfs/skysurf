@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+let loading = false; THREE.DefaultLoadingManager.onStart = () => { loading = true; }; THREE.DefaultLoadingManager.onProgress = (url, here, all) => { loading = here < all; }; /* pictures on their way, see warm() */
 let qScale = 1, qMode = localStorage.getItem('skysurf_q') || 'auto', pixelK = 1;
 const basePR = () => Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.25 : 2) * qScale / pixelK;
 renderer.setPixelRatio(basePR());
@@ -1416,14 +1417,15 @@ window.__changeMap = changeMap; window.__changeWorld = changeWorld;
 
 /* Everything of this world goes onto the graphics card now: shaders, shapes, pictures. Otherwise each of them holds up the ride at the moment it first comes into view. Resolves when the card has it all */
 const kindOf = o => { const a = o.geometry ? o.geometry.attributes : {}; return [o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, !!a.tangent, a.color ? a.color.itemSize : 0, !!a.uv1, !!o.morphTargetInfluences].join(); };
-let loading = false; THREE.DefaultLoadingManager.onStart = () => { loading = true; }; THREE.DefaultLoadingManager.onLoad = () => { loading = false; };
 async function warm(most) {
-  const gl = renderer.getContext(), one = [], known = new Map(), pause = ms => new Promise(r => setTimeout(r, ms)), left = () => end - performance.now(), end = performance.now() + (most || 3000);
-  while (loading && left() > 900) await pause(25); /* pictures that are still coming */
+  const gl = renderer.getContext(), one = [], known = new Map(), pause = ms => new Promise(r => setTimeout(r, ms)), left = () => end - performance.now(), from = performance.now();
+  while (loading && performance.now() - from < 4000) await pause(25); /* pictures that are still coming: better a moment longer than a grey world that gets its pictures later */
+  let end = performance.now() + (most || 3000);
   post.resize(); scene.updateMatrixWorld(); if (window.StaticBatch) StaticBatch.draw(camera);
   scene.traverse(o => { if (!o.material || (window.StaticBatch && StaticBatch.hides(o))) return; const k = kindOf(o); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { let s = known.get(m); if (!s) known.set(m, s = new Set()); if (!s.has(k)) { s.add(k); one.push(o); } }); });
   renderer.setRenderTarget(post.rt); /* the shaders depend on where they draw to */
-  const jobs = [renderer.compileAsync({ traverse: f => one.forEach(f), traverseVisible() {} }, camera, scene), renderer.compileAsync(weaponScene, weaponCam), post.warm()]; useSpare(); await Promise.race([Promise.all(jobs), pause(Math.max(0, left()))]); if (left() < 0) return; /* too slow: then it comes while riding, as before */
+  const jobs = [renderer.compileAsync({ traverse: f => one.forEach(f), traverseVisible() {} }, camera, scene), renderer.compileAsync(weaponScene, weaponCam), post.warm()], t = performance.now(); useSpare(); end += performance.now() - t; /* on a busy computer opening the loudspeakers takes seconds, and the graphics card works on meanwhile */
+  await Promise.race([Promise.all(jobs), pause(Math.max(0, left()))]); if (left() < 0) return; /* too slow: then it comes while riding, as before */
   /* then draw all of it once, very small and without leaving anything out */
   const back = [], dim = [], rt = post.rt; scene.traverse(o => { if (o.isLight) for (let q = o; q; q = q.parent) if (!q.visible) { dim.push([o, o.layers.mask]); o.layers.mask = 0; break; } }); /* lights that are off stay off: with another number of lights every shader would be a new one */
   scene.traverse(o => { if (window.StaticBatch && StaticBatch.hides(o)) return; const v = o.visible, f = o.frustumCulled; if (!v || f) { back.push([o, v, f]); o.visible = true; o.frustumCulled = false; } });

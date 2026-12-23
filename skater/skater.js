@@ -32,13 +32,14 @@
     for (i = 0; i < x.length; i += 3) { var h = u.getX(x[i]) * 2048, v = (1 - u.getY(x[i])) * 2048; (h < 230 && v > 402 && v < 462 ? k : a).push(x[i], x[i + 1], x[i + 2]); }
     x.set(a); x.set(k, a.length); for (n in g.attributes) b.setAttribute(n, g.attributes[n]); b.setIndex(g.index); b.setDrawRange(0, a.length); b.boundingSphere = g.boundingSphere; return b;
   }
-  function warm() { /* show him once, too small to see and with the knife you picked, so that neither the pause screen nor the first ghost makes the picture stutter */
-    var n = 0, s = null, made = false; (function go() {
-      var c = window.__ctx; if (n++ > 900) return; if (!c || !c.scene || !c.camera) { requestAnimationFrame(go); return; }
-      if (!s) { var fin = 0; try { fin = parseInt(localStorage.getItem('skysurf_skin')) || 0; } catch (e) {} s = make({ ghost: true, knife: window.__knifeId, finish: fin }); s.root.scale.setScalar(1e-4); }
+  var spare = null, turn = 0; /* he stays, never seen: without anybody using them his shaders would be thrown away again */
+  function warm() { /* show him once, too small to see and with the knife you picked, so that neither the pause screen nor the first ghost makes the picture stutter. Again after every change of world (curtain.js): another light and another fog need other shaders */
+    var n = 0, s = spare, made = false, mine = ++turn; if (D) (function go() {
+      var c = window.__ctx; if (mine !== turn) return; if (n++ > 900) { if (s) s.root.removeFromParent(); return; } if (!c || !c.scene || !c.camera) { requestAnimationFrame(go); return; }
+      if (!s) { var fin = 0; try { fin = parseInt(localStorage.getItem('skysurf_skin')) || 0; } catch (e) {} s = spare = make({ ghost: true, knife: window.__knifeId, finish: fin }); s.root.scale.setScalar(1e-4); }
       if (!s.ready) { requestAnimationFrame(go); return; }
       if (!made) { made = true; n = 0; var on = function () { c.scene.add(s.root); go(); }; if (window.__compile) window.__compile(s.root).then(on, on); else on(); return; } /* his shaders are made beside the running game */
-      s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n < 8) requestAnimationFrame(go); else { c.scene.remove(s.root); s.dispose(); }
+      s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n < 8) requestAnimationFrame(go); else c.scene.remove(s.root);
     })();
   }
   function flag(o) { o.userData.noClear = 1; o.userData.noBatch = 1; o.userData.tcl = 1; return o; }
@@ -209,5 +210,5 @@
     }).catch(function () {});
     return S;
   }
-  window.Skater = { make: make, load: load, ready: function () { return !!D; }, _ground: ground, _knife: knife };
+  window.Skater = { make: make, load: load, warm: warm, ready: function () { return !!D; }, _ground: ground, _knife: knife };
 })();
