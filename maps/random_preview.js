@@ -35,7 +35,10 @@
     '#rtp .rt-play{flex:1.3;min-height:48px;border:0;border-radius:14px;background:linear-gradient(180deg,#ffe27a,#f5c23a);color:#1b1400;font:900 italic 18px system-ui;letter-spacing:.04em}',
     '#rtp .rt-mode{position:absolute;top:10px;left:10px;display:flex;gap:3px;padding:3px;border-radius:11px;background:rgba(10,14,28,.65);border:1px solid rgba(255,255,255,.15)}#rtp .rt-mode button{min-height:30px;padding:0 12px;border:0;border-radius:8px;background:none;color:#cfe;font:800 11px system-ui;letter-spacing:.08em}#rtp .rt-mode button.on{background:#5ee7ff;color:#062430}',
     '#rtp .rt-x{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(10,14,28,.6);color:#fff;font-size:20px}',
-    '@media (max-height:520px),(max-width:760px){#rtp .rt-card{grid-template-columns:1fr 230px;gap:10px;padding:10px}#rtp h2{font-size:18px}#rtp .rt-mods{display:none}#rtp .rt-seg button{min-height:32px}#rtp .rt-reroll,#rtp .rt-play{min-height:42px}}'
+    '@media (max-height:520px),(max-width:760px){#rtp .rt-card{grid-template-columns:1fr 230px;gap:10px;padding:10px}#rtp h2{font-size:18px}#rtp .rt-mods{display:none}#rtp .rt-seg button{min-height:32px}#rtp .rt-reroll,#rtp .rt-play{min-height:42px}}',
+    /* a phone held upright: the track on top over the whole width, the choices below (side by side, 3D ended up under the ×) */
+    '@media (orientation:portrait) and (max-width:760px){#rtp .rt-card{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}}',
+    '@media (max-width:760px){#rtp .rt-hint{left:122px;right:54px;transform:none;text-align:center;font-size:9px;letter-spacing:.03em}}'
   ].join('\n');
   document.head.appendChild(css);
 
@@ -52,7 +55,7 @@
     document.body.appendChild(root);
     cv = root.querySelector('canvas'); ctx = cv.getContext('2d');
     var view = root.querySelector('.rt-view');
-    view.addEventListener('pointerdown', function (e) { dragging = true; spin = false; lx = e.clientX; ly = e.clientY; try { view.setPointerCapture(e.pointerId); } catch (_) {} });
+    view.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; /* MAP, 3D and × lie inside the view: holding on to the mouse here would swallow their click */ dragging = true; spin = false; lx = e.clientX; ly = e.clientY; try { view.setPointerCapture(e.pointerId); } catch (_) {} });
     view.addEventListener('pointermove', function (e) { if (!dragging) return; yaw += (e.clientX - lx) * .008; pitch = Math.max(.15, Math.min(1.45, pitch + (e.clientY - ly) * .006)); lx = e.clientX; ly = e.clientY; });
     view.addEventListener('pointerup', function () { dragging = false; });
     view.addEventListener('pointercancel', function () { dragging = false; });
@@ -114,11 +117,11 @@
       var x1 = x * cy - z * sy, z1 = x * sy + z * cy;
       return [x1, y * cp - z1 * sp, y * sp + z1 * cp];
     }
-    /* fit the whole track to the view every frame (orthographic) */
+    /* fit the whole track to the view every frame (orthographic), below the buttons at the top */
     var bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
-    for (var i = 0; i < M.path.length; i += 3) { var r0 = raw(M.path[i].p); if (r0[0] < bx0) bx0 = r0[0]; if (r0[0] > bx1) bx1 = r0[0]; if (r0[1] < by0) by0 = r0[1]; if (r0[1] > by1) by1 = r0[1]; }
-    var fit = Math.min((W - 90) / Math.max(1e-6, bx1 - bx0), (H - 90) / Math.max(1e-6, by1 - by0)), mx = (bx0 + bx1) / 2, my = (by0 + by1) / 2;
-    function pr(v) { var r1 = raw(v); return [W / 2 + (r1[0] - mx) * fit, H / 2 - (r1[1] - my) * fit, r1[2]]; }
+    for (var i = 0; i < M.path.length * 2; i += 3) { var q0 = M.path[i >> 1].p, r0 = raw(i & 1 ? [q0[0], q0[1] + 3500, q0[2]] : q0); /* the line and the tips of the flags */ if (r0[0] < bx0) bx0 = r0[0]; if (r0[0] > bx1) bx1 = r0[0]; if (r0[1] < by0) by0 = r0[1]; if (r0[1] > by1) by1 = r0[1]; }
+    var fit = Math.min((W - 90) / Math.max(1e-6, bx1 - bx0), (H - 126) / Math.max(1e-6, by1 - by0)), mx = (bx0 + bx1) / 2, my = (by0 + by1) / 2;
+    function pr(v) { var r1 = raw(v); return [W / 2 + (r1[0] - mx) * fit, H / 2 + 18 - (r1[1] - my) * fit, r1[2]]; }
     var list = M.quads.map(function (q) { var p = q.v.map(pr); return { p: p, z: (p[0][2] + p[1][2] + p[2][2] + p[3][2]) / 4, c: q.c, s: q.s }; });
     list.sort(function (a, b) { return b.z - a.z; });
     list.forEach(function (o) {
@@ -142,7 +145,7 @@
 
   /* ---------- top view: thick ribbon coloured by height, numbered checkpoints, gaps, elevation profile ---------- */
   function drawMap(W, H) {
-    var M = model, P = M.path, fin = M.fin, prof = Math.min(70, H * .2), top = 46, bot = H - prof - 18;
+    var M = model, P = M.path, fin = M.fin, prof = Math.min(70, H * .2), top = 72, bot = H - prof - 18;
     var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, i;
     for (i = 0; i <= fin; i++) { var q = P[i].p; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
     /* rotate so the track's long axis is horizontal */
