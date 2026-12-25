@@ -3,13 +3,13 @@
    392-532 THE SPIRAL: once and a quarter around, with a high outer wall | 548 a hop | 560-672 alternating ramps again, faster | home straight */
 (function () {
   'use strict';
-  var K = window.CupKit, W = 1200, ANG = 50, HIGH = [[W, ANG], [320, 72]], KERB = [[560, ANG]], TOP = HIGH.concat([[260, 88]]), HOP = [548, 4];
+  var K = window.CupKit, W = 1200, ANG = 50, HIGH = [[W, ANG], [320, 72]], KERB = [[680, ANG]], TOP = HIGH.concat([[260, 88]]), HOP = [548, 4];
   var plan = [[40, 0, .11]], SIDES = [], a = 40, n;
   function alternate(count, len, deg, first) { for (n = 0; n < count; n++) { var s = first * (n % 2 ? -1 : 1), e = n === 0 || n === count - 1 ? .5 : 1; plan.push([len, -s * deg * e, .07]); SIDES.push([a, a + len, s]); a += len; } }
-  alternate(8, 22, 46, -1); plan.push([34, 0, .08], [142, 20, .07], [140, 450, .11], [28, 0, .09]); a = 560; alternate(4, 28, 56, 1); plan.push([58, 0, .10]);
+  alternate(8, 22, 46, -1); plan.push([34, 0, .08], [142, 20, .07], [140, 450, .125], [28, 0, .09]); a = 560; alternate(4, 28, 56, 1); plan.push([58, 0, .10]);
   window.SkyMaps = window.SkyMaps || [];
   window.SkyMaps.push(K.map({
-    W: W, ang: ANG, flow: 1000, arrow: 0xffe14a,
+    W: W, ang: ANG, flow: 1200, arrow: 0xffe14a,
     plan: plan,
     wave: function (i) { return (i >= HOP[0] && i < HOP[0] + HOP[1] ? .32 : 0) + .15 * Math.sin((i - 250) * 2 * Math.PI / 32) * K.within(i, 250, 378, 10); },
     lay: function (wall, api, FIN) {
