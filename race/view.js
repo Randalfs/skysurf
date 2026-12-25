@@ -168,7 +168,11 @@
     e.lab.style.setProperty('--c', '#' + ('00000' + colorOf(e.color).toString(16)).slice(-6)); e.lab.lastChild.textContent = n; e.lab.className = who ? 'me' : ''; e.lw = e.lab.offsetWidth; e.lh = e.lab.offsetHeight + (who ? 11 : 0);
   }
   function behind(p) { var n = C.eye.distanceTo(p) - 30; return hits(C.eye, p, n) < n; } /* is a ramp between the camera and this point? */
-  var put = new Float32Array((NAMES + 1) * 4);
+  var put = new Float32Array((NAMES + 1) * 4), hud = [], hudAt = 0;
+  function onHud(l, t, r, b) { /* place, free places, buttons, cheers: no name goes under them */
+    var now = performance.now(); if (now - hudAt > 250) { hudAt = now; hud = [].map.call(document.querySelectorAll('.rc-pos,.rc-free,.rc-x,.rw-bar,.rw-who,.rw-cheers,.rw-c'), function (q) { return q.getBoundingClientRect(); }).filter(function (q) { return q.width > 0; }); }
+    for (var i = 0; i < hud.length; i++) if (l - 4 < hud[i].right && r + 4 > hud[i].left && t - 4 < hud[i].bottom && b + 4 > hud[i].top) return true; return false;
+  }
   function names(cam) {
     var W = sizeW, H = sizeH, n = 0, i, k, e, len = order.length; v1.copy(subj.p); v1.y += CHEST; v1.project(cam); var mx = (v1.x * .5 + .5) * W, my = (.5 - v1.y * .5) * H, half = H * .13; put[0] = mx - half * .8; put[1] = my - half * (watch ? .2 : 1.1); put[2] = mx + half * .8; put[3] = my + half; n = 1; /* nobody's name covers your own skater */
     if (len) { turn = (turn + 1) % len; e = order[turn]; if (e.lon || e.d < 1700) { v3.copy(e.p); v3.y += 40; e.hid = behind(v3); } }
@@ -177,6 +181,7 @@
       if (show) { v1.copy(e.p).addScaledVector(e.up, 46); v1.y += HEAD + (who ? 10 : 0) + e.d * .012; v1.project(cam); show = v1.z < 1; if (show) {
         var x = (v1.x * .5 + .5) * W, y = (.5 - v1.y * .5) * H - (who ? 6 : 4), w = e.lw, h = e.lh, s = who ? 1 : 1 - .14 * soft((e.d - 500) / 1000); w *= s; h *= s; var l = x - w / 2, t = y - h, m = e.lon ? 3 : 12; if (who) { l = cl(l, 6, W - w - 6); t = cl(t, 6, H - h - 6); } else if (t < 6 && t > -46) t = 6; show = l > 4 && l + w < W - 4 && t > 4 && t + h < H - 4;
         for (k = who ? n : 0; show && k < n; k++) if (l - m < put[k * 4 + 2] && l + w + m > put[k * 4] && t - m < put[k * 4 + 3] && t + h + m > put[k * 4 + 1]) show = false;
+        if (show && onHud(l, t, l + w, t + h)) show = false;
         e.sx = l; e.sy = t; e.lab.style.transform = 'translate3d(' + l.toFixed(1) + 'px,' + t.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ')'; e.lab.style.transformOrigin = '0 0'; if (show) { k = n * 4; put[k] = l; put[k + 1] = t; put[k + 2] = l + w; put[k + 3] = t + h; n++; }
       } }
       if (show !== e.lon) { e.lon = show; e.lab.style.transitionDuration = show ? '.16s' : '.04s'; /* gone at once when another name needs the place: two names never lie on top of each other */ e.lab.style.opacity = show ? 1 : 0; }

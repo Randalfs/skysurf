@@ -15,7 +15,7 @@ BOT = r"""(o) => { const D = o.rides, real = {}; window.requestAnimationFrame = 
  const g = window.__g = { pos, vel, W: 1500, ANG: .8, backTo: [], get path() { return D[map].path; }, state: () => ({ yaw, curIdx: g._i || 3, runTime: t, FINISH0: D[map].fin, cpIdx: -1, running: run, finished: false }), setYaw() {}, tick() { t += 1 / 128; }, sync() {}, spawnAt() {}, playing: () => true, start() {}, pause() {},
    restartRun() { tr = pick(); t = 0; run = true; put(); } };
  window.__mapInfo = () => ({ id: map, name: map }); window.__changeMap = (id) => new Promise(ok => setTimeout(() => { map = id; if (id === 'cup_1') cup++; g.restartRun(); dispatchEvent(new CustomEvent('skysurf:map', { detail: { id } })); ok(true); }, 600 + Math.random() * 2500));
- setInterval(() => { const n = performance.now(), d = (n - last) / 1000; last = n; if (window.__freeze || !run) return; t += d; if (o.slow && Math.random() < .002) t = Math.max(0, t - 2); put(); if (tr.fin && t >= tr.fin) { run = false; t = tr.fin; dispatchEvent(new CustomEvent('skysurf:finish', { detail: { t } })); } }, 25);
+ setInterval(() => { const n = performance.now(), d = (n - last) / 1000; last = n; if (window.__freeze || !run) return; t += d * o.pace; if (o.slow && Math.random() < .002) t = Math.max(0, t - 2); put(); if (tr.fin && t >= tr.fin) { run = false; t = tr.fin; dispatchEvent(new CustomEvent('skysurf:finish', { detail: { t } })); } }, 25);
  window.KidsTutorial = { done: () => true }; window.T = k => k; if (o.nortc) window.RTCPeerConnection = undefined; }"""
 PILOT = r"""(o) => { if (window.pilot) clearInterval(window.pilot); const cl = (x,a,b)=>Math.max(a,Math.min(b,x)); const ramp = j => { let b = null; for (const r of __test.ramps) { const lat = r.o && r.o.lat || 0; if (j >= r.i0 && j <= r.i1 && Math.abs(lat) < 700 && (!b || r.i0 > b.i0)) b = r; } return b; }; let hist = [];
  window.pilot = setInterval(() => { const g = __g; if (!g.playing() || window.__freeze || !window.__race || window.__race.kids) return; const s = g.state(), p = g.pos, v = g.vel, h = Math.hypot(v.x, v.z) || 1, j = Math.min(__test.N - 2, s.curIdx + cl(Math.round(h * .5 / 170), 4, 12)), r = ramp(j), q = r ? __test.rampPt(j, r.s, o.height, r.o) : g.path[j].p;
@@ -58,7 +58,7 @@ def main():
             # ---- 16 others
             br = p.chromium.launch(channel='chromium', args=FLAGS + ['--disable-features=WebRtcHideLocalIpsWithMdns', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']); base = A.url.split('/index.html')[0]; bots = []; berr = []
             def newbot(k, name=None):
-                pg = br.new_context().new_page(); pg.on('pageerror', lambda e: berr.append(str(e)[:200])); pg.goto(base + '/version.json'); pg.evaluate(BOT, {'rides': rides, 'k': k, 'nortc': nort})
+                pg = br.new_context().new_page(); pg.on('pageerror', lambda e: berr.append(str(e)[:200])); pg.goto(base + '/version.json'); pg.evaluate(BOT, {'rides': rides, 'k': k, 'nortc': nort, 'pace': 1 - .025 * (k % 14)})
                 for f in ('rules', 'net', 'race'): pg.add_script_tag(url=f'/race/{f}.js')
                 pg.evaluate("([n,c])=>Race.join({name:n,color:c}).then(()=>{Race.setTut()})", [name or NAMES[k], k % 12]); return pg
             for k in range(MANY - 2 - (1 if MODE == 'trouble' else 0)): bots.append(newbot(k))
@@ -78,7 +78,7 @@ def main():
                     s = state(A.page)
                     if s['phase'] == 'podium': break
                     r = s['round']; before = len(s['alive'])
-                    if cup == 0 and r == 0: A.page.wait_for_timeout(700); pic(A, '08_countdown')
+                    if cup == 0: until(A, 'Race.state().startAt-Race.now()<1900', 12); pic(A, f'08_countdown{r + 1}')
                     until(A, "Race.state().phase!=='count'", 15); A.page.wait_for_timeout(1500 if r else 2500); fps = A.js("new Promise(d=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t>4000?d(Math.round(n/4)):requestAnimationFrame(f)};requestAnimationFrame(f)})")
                     if cup == 0: pic(A, f'09_race_round{r + 1}'); A.page.wait_for_timeout(9000); pic(A, f'10_race_round{r + 1}_later'); pic(B, f'10_round{r + 1}_computer')
                     if cup == 0 and state(B.page)['role'] == 'out' and not any('cheer' in x for x in pics):
@@ -96,7 +96,7 @@ def main():
                 until(A, "Race.state().phase==='podium'", 40, 'the podium'); A.page.wait_for_timeout(9000); all_ = [state(x) for x in C() if x.evaluate('!!(window.Race&&Race.me())')]; ranks = {json.dumps(x['ranks']) for x in all_ if x}
                 s = state(A.page); w = s['names'][s['ranks'][0]][0]; winners.append(w); ok(f'cup {cup + 1}: one winner ({w}), and all {len(all_)} phones show the same places', len(ranks) == 1 and len(s['alive']) == 1 and len(set(s['ranks'])) == len(s['ranks']), len(ranks)); note('  places:', ', '.join(f'{i + 1} {s["names"][x][0]}' for i, x in enumerate(s['ranks'])))
                 if cup == 0: pic(A, '13_podium'); pic(B, '13_podium_en')
-                a, m = svc.rate(since); ok(f'online traffic: {a} messages a second on average, {m} in the busiest second (limit 100)', m <= 100 and not svc.cuts, f'cut off {svc.cuts} times')
+                a, m = svc.rate(since); ok(f'online traffic: {a} messages a second on average, {m} in the busiest second (limit 100)', m <= 100 and not svc.cuts, f'cut off {svc.cuts} times {svc.why[:6]}')
                 if MODE == 'trouble': B.js("Race.me()||0"); break
             saved = [g.js("Object.keys(localStorage).filter(k=>/best_cup|ghost_cup/.test(k)).length") for g in (A, B)]; ok('nothing saved as a personal best', saved == [0, 0], saved)
             for g, n in ((A, 'phone'), (B, 'computer')): ok(f'no errors on the {n}', not g.errors, g.errors or '')
