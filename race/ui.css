@@ -149,7 +149,7 @@
 #rcUi .rc-own img{position:absolute;left:-50%;right:-50%;margin:0 auto;top:3%;height:71%;filter:drop-shadow(0 10px 14px rgba(4,8,30,.35))}#rcUi .rc-own.no img{top:9%;height:66%}
 #rcUi .rc-own.yes img,#rcUi .rc-own.gold img{animation:rcCheer .62s cubic-bezier(.3,0,.6,1) infinite alternate}@keyframes rcCheer{from{transform:translateY(2%)}to{transform:translateY(-4%)}}
 #rcUi .rc-own .tx{position:relative;width:100%;padding:12px 10px 11px;text-align:center;background:linear-gradient(180deg,transparent,rgba(8,14,40,.72) 34%)}
-#rcUi .rc-own .tx b{display:flex;align-items:center;justify-content:center;gap:.22em;font:400 italic clamp(32px,11vh,78px)/1 var(--rf);text-transform:uppercase;white-space:nowrap}
+#rcUi .rc-own .tx b{display:flex;align-items:center;justify-content:center;gap:.22em;font:400 italic clamp(30px,min(10vh,4.4vw),72px)/1 var(--rf);text-transform:uppercase;white-space:nowrap}
 #rcUi .rc-own .tx b svg{font-size:.76em}
 #rcUi .rc-own .tx span{display:block;margin-top:9px;font:800 clamp(13px,3.9vh,22px)/1.15 var(--rs)}
 #rcUi .rc-own .pl{position:absolute;left:10px;top:8px;font:400 italic clamp(30px,10vh,66px)/1 var(--rf);text-shadow:0 2px 10px rgba(4,8,30,.5)}
