@@ -17,7 +17,7 @@
     el.querySelector('span').style.cssText = 'color:#5ee7ff';
     ['pointerdown', 'touchstart', 'mousedown'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     el.onclick = function () { location.replace(location.pathname + '?u=' + encodeURIComponent(b) + location.hash); };
-    document.body.appendChild(el); var st = document.createElement('style'); st.textContent = 'html.race #updBar,html.rc-on #updBar{display:none!important}'; document.head.appendChild(st);
+    document.body.appendChild(el); var st = document.createElement('style'); st.textContent = 'html.race #updBar,html.rc-on #updBar,html.rc-open #updBar,html.kt #updBar{display:none!important}'; document.head.appendChild(st);
   }
   if (document.readyState === 'complete') setTimeout(check, 1500); else addEventListener('load', function () { setTimeout(check, 1500); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });

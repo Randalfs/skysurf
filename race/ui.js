@@ -286,11 +286,11 @@
     else if (a === 'person' && me().host && b.dataset.id !== me().id) { var id = b.dataset.id, p = people().filter(function (q) { return q.id === id; })[0]; if (p) ask({ kind: 'kick', title: S('ui_kickq', { name: p.name }), yes: ['', S('ui_no')], no: [I.x, S('ui_kick'), function () { R('kick', id); }, 'red'] }); }
   }
   function leave() { joined = false; R('leave'); RaceUI.close(); }
-  function open_() { build(); opened = true; wasIn = passed = lateSaid = ''; root.classList.add('on'); Object.keys(PICS).forEach(function (k) { PICS[k].forEach(function (p) { image(p).catch(function () {}); }); }); if (!raf) raf = requestAnimationFrame(tick); }
+  function open_() { build(); opened = true; H.classList.add('rc-open'); wasIn = passed = lateSaid = ''; root.classList.add('on'); Object.keys(PICS).forEach(function (k) { PICS[k].forEach(function (p) { image(p).catch(function () {}); }); }); if (!raf) raf = requestAnimationFrame(tick); }
   var RaceUI = window.RaceUI = {
     UK: UK,
     open: function () { if (opened) return; tried = true; open_(); joined = joining = false; nameScreen(); listen(); },
-    close: function () { if (!opened) return; if (joined || joining) { enter.no++; joined = joining = false; R('leave'); } school.no++; teaching = false; clearWatch(); netOk(); shut(); clearTimeout(moment.t); el.over.innerHTML = ''; put('', '', ''); scr = ''; cd = 0; opened = false; root.classList.remove('on', 'full'); H.classList.remove('rc-on'); },
+    close: function () { if (!opened) return; H.classList.remove('rc-open'); if (joined || joining) { enter.no++; joined = joining = false; R('leave'); } school.no++; teaching = false; clearWatch(); netOk(); shut(); clearTimeout(moment.t); el.over.innerHTML = ''; put('', '', ''); scr = ''; cd = 0; opened = false; root.classList.remove('on', 'full'); H.classList.remove('rc-on'); },
     esc: function () { if (!opened || teaching) return; if (el.dlg.kind) { if (el.dlg.kind !== 'msg') shut(); } else if (scr === 'name') RaceUI.close(); else if (scr !== '') leaveAsk(); },
     showing: function () { return opened ? teaching ? 'tutorial' : scr : ''; }
   };
