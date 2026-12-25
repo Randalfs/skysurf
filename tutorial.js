@@ -235,7 +235,7 @@
   function wire() {
     if (ls('skysurf_tut_ghost')) { ls('skysurf_tut_ghost', null); try { Ghost.setEnabled(true); } catch (e) {} }
     var go = $('go'); if (!go) return;
-    go.addEventListener('click', function (e) { if (allow || state !== 'off' || !isNew()) return; var m = window.ModeFlow && ModeFlow.mode(); if (m === 'multi' || m === 'hot') return; try { if (Multiplayer.state().room) return; } catch (x) {} if (window.KidsTutorial && KidsTutorial.active()) return; e.stopImmediatePropagation(); e.preventDefault(); if (window.KidsTutorial) KidsTutorial.offer(); else intro(true); }, true);
+    go.addEventListener('click', function (e) { if (allow || state !== 'off' || !isNew()) return; var m = window.ModeFlow && ModeFlow.mode(); if (m === 'multi' || m === 'hot') return; try { if (Multiplayer.state().room) return; } catch (x) {} if (window.KidsTutorial && KidsTutorial.active() || window.__race || window.Race && Race.me && Race.me() || window.RaceUI && RaceUI.showing && RaceUI.showing()) return; /* the family race has its own lesson */ e.stopImmediatePropagation(); e.preventDefault(); if (window.KidsTutorial) KidsTutorial.offer(); else intro(true); }, true);
     /* no button leads here any more: the first lesson for everybody is tutorial_kids.js */
   }
   window.Tutorial = { start: start, offer: intro, active: function () { return state !== 'off'; }, isNew: isNew, _record: record, _sim: sim, _state: function () { return { state: state, lesson: cur, tries: tries, wins: wins, S: S }; }, _go: function (k, m) { m === 'try' ? play(k) : demo(k); } };

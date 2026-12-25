@@ -50,7 +50,7 @@ class Game:
         pg.on('pageerror', lambda e: note(str(e)) if 'pointer lock' not in str(e) else None)
         pg.on('console', lambda m: note(m.text) if m.type == 'error' and 'ERR_NAME_NOT_RESOLVED' not in m.text and 'Failed to load resource' not in m.text else None)
         pg.on('response', lambda r: note(f'missing file ({r.status}): {r.url.split("/", 3)[-1]}') if r.status >= 400 else None)
-        m, *more = map.split(':'); keep = {'skysurf_map': m, 'skysurf_theme': world, 'skysurf_mute': '1', 'skysurf_tut': '1', 'skysurf_ghost': '0', 'skysurf_seed': more[0] if more else '7', 'skysurf_len': 'medium', 'skysurf_diff': 'hard'}
+        m, *more = map.split(':'); keep = {'skysurf_map': m, 'skysurf_theme': world, 'skysurf_mute': '1', 'skysurf_tut': '1', 'skysurf_lang': 'en', 'skysurf_ghost': '0', 'skysurf_seed': more[0] if more else '7', 'skysurf_len': 'medium', 'skysurf_diff': 'hard'}
         if rig: keep['skysurf_q'] = 'high'
         keep.update(saved or {})
         pg.add_init_script('if(!sessionStorage.testing){sessionStorage.testing=1;const s=%s;for(const k in s)if(s[k]!==null)localStorage.setItem(k,s[k]);}' % json.dumps(keep))

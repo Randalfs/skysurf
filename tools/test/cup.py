@@ -30,7 +30,7 @@ def main():
     serve.server = server
     nort = MODE == 'blocked'; note = lambda *a: print(f'{time.time() - t00:6.0f} s ', *a, flush=True)
     with sync_playwright() as p:
-        lock = turn(); fresh = {'skysurf_tut': None, 'skysurf_q': 'low'}
+        lock = turn(); fresh = {'skysurf_tut': None, 'skysurf_lang': None, 'skysurf_q': 'low'}
         with Game(p, phone=True, play=False, saved=fresh) as A, Game(p, phone=False, size=(1280, 720), play=False, saved=fresh) as B:
             pics = []
             def pic(g, n): g.picture('cup_' + n); pics.append(n)
