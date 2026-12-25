@@ -305,5 +305,5 @@
     ['pointerdown', 'mousedown', 'touchstart'].forEach(function (n) { d.addEventListener(n, function (e) { e.stopPropagation(); }, { passive: true }); });
     d.addEventListener('click', function (e) { e.stopPropagation(); var b = e.target.closest('button'); if (!b) return; d.remove(); if (b.classList.contains('go')) run({ exit: true }); else { ls('skysurf_tut', 'skipped'); $('go').click(); } }); document.body.appendChild(d); window.Skater.load();
   }
-  window.KidsTutorial = { run: run, offer: offer, done: function () { return ls('skysurf_kidtut') === '1'; }, active: function () { return !!run1; }, _state: function () { return { name: name, times: times, falls: falls, place: race.place, view: V === Own ? 'own' : V ? 'RaceView' : '', hand: hd.drive, need: need, idle: idle() }; } };
+  window.KidsTutorial = { run: run, offer: offer, done: function () { return ls('skysurf_kidtut') === '1'; }, active: function () { return !!run1; }, live: function () { return !!run1 && live; }, _state: function () { return { name: name, times: times, falls: falls, place: race.place, view: V === Own ? 'own' : V ? 'RaceView' : '', hand: hd.drive, need: need, idle: idle() }; } };
 })();

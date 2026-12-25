@@ -302,7 +302,7 @@
     else if (b === 'fall') { q.classList.remove('on'); sound('fall'); } else if (b === 'win') { q.classList.remove('on'); sound('win'); r.classList.add('won'); fitAll(P); if (!P.stage) beat(P, 'all'); } else r.classList.add('all');
   }
   function slow(P) { /* four times a second: who may start, is everything still as it was */
-    var m = self(), host = !!m.host; if (P.host !== host) { P.host = host; P.root.classList.toggle('host', host); } if (out) out.gain.value = loud();
+    var m = self(), host = !!m.host; if (P.host !== host) { P.host = host; P.root.classList.toggle('host', host); } P.root.classList.toggle('free', !host && nobody()); if (out) out.gain.value = loud();
     if (P.hook && window.__camHook !== P.hook) { P.was.hook = window.__camHook; window.__camHook = P.hook; } if (P.stage) window.__film = window.__freeze = true;
   }
   function closePodium() {
@@ -328,18 +328,20 @@
     var cols = P.all.length > 16 ? 3 : P.all.length > 6 ? 2 : 1, rows = Math.ceil(P.all.length / cols);
     r.innerHTML = '<div class="rp-veil"><i></i></div><div class="rp-shade"></div><div class="rp-card"></div><div class="rp-main"><div class="rp-kick">' + ICON.crown + '<span>' + esc(t('sh_wins')) + '</span></div><div class="rp-name" dir="auto">' + esc(first.name) + '</div><div class="rp-date">' + esc(longDate(P.date)) + '</div>' + (two ? '<div class="rp-two">' + two + '</div>' : '') +
       '<div class="rp-own' + (mine === 0 ? ' first' : '') + '" style="--c:' + css(mine >= 0 ? P.all[mine].color : 0xffffff) + '"><u></u>' + esc(own) + '</div></div>' +
-      '<div class="rp-foot"><button type="button" class="rp-again">' + ICON.again + '<span>' + esc(t('sh_again')) + '</span></button><div class="rp-wait"><span>' + esc(t('sh_wait')) + '</span><i></i><i></i><i></i></div><span class="rp-gap"></span>' + (P.all.length > 1 ? '<button type="button" class="rp-tab" aria-label="' + esc(t('sh_table')) + '">' + ICON.list + '<span>' + esc(t('sh_table')) + '</span></button>' : '') + '<button type="button" class="rp-exit" aria-label="' + esc(t('sh_leave')) + '">' + ICON.door + '<span>' + esc(t('sh_leave')) + '</span></button></div>' +
+      '<div class="rp-foot"><button type="button" class="rp-again">' + ICON.again + '<span>' + esc(t('sh_again')) + '</span></button><div class="rp-wait"><span>' + esc(t('sh_wait')) + '</span><i></i><i></i><i></i></div><button type="button" class="rp-uk" aria-label="UK">' + (window.RaceUI && RaceUI.UK || '') + '</button><span class="rp-gap"></span>' + (P.all.length > 1 ? '<button type="button" class="rp-tab" aria-label="' + esc(t('sh_table')) + '">' + ICON.list + '<span>' + esc(t('sh_table')) + '</span></button>' : '') + '<button type="button" class="rp-exit" aria-label="' + esc(t('sh_leave')) + '">' + ICON.door + '<span>' + esc(t('sh_leave')) + '</span></button></div>' +
       '<div class="rp-list" style="--cols:' + cols + ';--rows:' + rows + '"><div class="rp-box"><ol>' + P.all.map(function (p, i) { return '<li class="' + (i === mine ? 'me' : '') + '" style="--c:' + css(p.color) + '">' + (i < 3 ? medal(i) : '<em>' + (i + 1) + '</em>') + '<u></u><b dir="auto">' + esc(p.name) + '</b>' + (i === mine ? '<s>' + esc(t('sh_me')) + '</s>' : '') + '</li>'; }).join('') + '</ol><button type="button" class="rp-x" aria-label="' + esc(t('sh_close')) + '">' + ICON.cross + '</button></div></div>';
     var on = function (s, f) { var b = r.querySelector(s); if (b) b.addEventListener('click', function (e) { e.stopPropagation(); f(b, e); }); };
     on('.rp-again', function (b) { if (b.disabled) return; b.disabled = true; sound('tap'); try { Race.start(); } catch (e) { console.warn(e); } setTimeout(function () { b.disabled = false; }, 2500); });
+    on('.rp-uk', function () { sound('tap'); try { Race.claimHost(); } catch (e) { console.warn(e); } setTimeout(function () { if (pod) slow(pod); }, 60); }); /* the host has gone: the flag is free again, here too */
     on('.rp-tab', function () { sound('tap'); r.classList.add('list'); fitAll(P); }); on('.rp-list', function (b, e) { if (!e.target.closest('.rp-box') || e.target.closest('.rp-x')) r.classList.remove('list'); });
     on('.rp-exit', function () { podium(false); try { Race.leave(); } catch (e) { console.warn(e); } });
     if (!P.root) {
       P.root = r; r.addEventListener('pointerdown', function (e) { e.stopPropagation(); if (P.stage && P.ready && P.stage.time < 0 && !e.target.closest('button')) P.stage.skip(); }); ['touchstart', 'mousedown', 'click'].forEach(function (n) { r.addEventListener(n, function (e) { e.stopPropagation(); }, { passive: true }); });
       document.body.appendChild(r); P.fit = function () { fitAll(P); }; P.lang = function () { buildUi(P); }; addEventListener('resize', P.fit); addEventListener('skysurf:lang', P.lang);
     }
-    P.host = !!P.me.host; r.classList.toggle('host', P.host); fitAll(P);
+    P.host = !!P.me.host; r.classList.toggle('host', P.host); r.classList.toggle('free', !P.host && nobody()); fitAll(P);
   }
+  function nobody() { try { var s = Race.state(); return !!s && !s.host; } catch (e) { return false; } }
   function podium(on) { if (on === false) closePodium(); else openPodium(); }
 
   /* ====================================================================

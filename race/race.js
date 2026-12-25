@@ -28,7 +28,7 @@
     if (s) { o.state = s; if (B.finishTime()) o.finish = { key: keyOf(s), ms: B.finishTime() }; if (ride && ride.state === 'go' && G0) o.ride = { key: ride.key, cp: G0.state().cpIdx }; }
     try { sessionStorage.setItem(STORE, JSON.stringify(o)); } catch (e) {} put(STORE, JSON.stringify({ id: me.id, at: gone ? 0 : lastSave, name: me.name })); /* closed by mistake and opened again: the same rider */
   }
-  function forget() { try { sessionStorage.removeItem(STORE); } catch (e) {} put(STORE, null); }
+  function forget(why) { try { sessionStorage.removeItem(STORE); } catch (e) {} put(STORE, why === 'kicked' && me ? JSON.stringify({ id: me.id, at: Date.now() - 6000, name: me.name }) : null); } /* taken out by the host: he stays the same person, so he cannot simply walk in again during this cup */
 
   /* ---------- in and out ---------- */
   function join(o) {
@@ -60,7 +60,7 @@
   function quit(why) { /* leaves the room; the player's own track, world and ghost come back */
     if (!me) return Promise.resolve(); var w = waiting; waiting = null; if (w) clearTimeout(w.t); try { if (why !== 'offline') B.leave(); } catch (e) {} clearInterval(timer); cancelAnimationFrame(raf);
     var p = prev, was = engaged, moved = loading || !!have.map && (have.map !== p.map || have.world !== p.world); setTimeout(function () { if (!me) try { RaceNet.close(); } catch (e) {} }, 250); /* the goodbye still has to get out */
-    B = me = prev = ride = watching = tab = null; people = []; joined = engaged = false; net = 'closed'; forget(); disengage(was, p); emit('left', { why: why }); if (w) w.no(new Error(why));
+    forget(why); B = me = prev = ride = watching = tab = null; people = []; joined = engaged = false; net = 'closed'; disengage(was, p); emit('left', { why: why }); if (w) w.no(new Error(why));
     return was && moved && window.__changeMap ? __changeMap(p.map, { theme: p.world }).then(function () { have = { map: '', world: '' }; own(p); }) : Promise.resolve();
   }
   function own(p) { put('skysurf_map', p.map); put('skysurf_theme', p.world); put('skysurf_ghost', p.ghost); } /* always kept as the player had it, also in the middle of a cup: the next start of the game opens his own track */
@@ -145,6 +145,7 @@
   function beat() { /* 5 times a second, slower in a pocket */
     if (!me) return; B.tick(); if (!me) return; var s = state(), t = Date.now(); if (t - lastSave > 2000) save(); if (!s) return;
     var l = people.length + ':' + people.map(function (p) { return p.id + (RaceNet.direct(p.id) ? 1 : 0); }).join(); if (l !== wasOnline.l) { wasOnline.l = l; emit('people', list()); }
+    if (me.tut && window.__race && __race.kids && busy(s) && s.phase !== 'result' && s.names[me.id] && window.KidsTutorial && KidsTutorial.live && KidsTutorial.live()) track(s); /* he only practises again: the start of the race ends that, the new track sends the tutorial away */
     if (!me.tut || window.__race && __race.kids) return; /* in the tutorial: nothing here touches the game */ if (busy(s)) engage(); if (!engaged) return;
     if (!busy(s)) { if (viewOn) { view('off'); viewOn = ''; } ride = null; watching = null; window.__freeze = true; return; }
     if (!window.__race) engage(); if (s.phase !== 'result') track(s); if (!here(s)) return;

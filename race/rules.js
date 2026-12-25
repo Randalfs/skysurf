@@ -93,7 +93,7 @@
   }
 
   /* ---------- what comes in from outside is never trusted ---------- */
-  function cleanName(q) { q = String(q == null ? '' : q).normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .'\-]/gu, '').replace(/\s+/g, ' ').trim(); return Array.from(q).slice(0, 12).join('').trim() || '?'; }
+  function cleanName(q) { q = String(q == null ? '' : q).normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .'’\-]/gu, '').replace(/\s+/g, ' ').trim(); return Array.from(q).slice(0, 12).join('').trim() || '?'; }
   function cleanColor(c) { c = Math.floor(+c); return c >= 0 && c < COLORS.length ? c : 0; }
   function clean(s, now) { /* the same state with nothing in it that does not belong there, or null */
     try {

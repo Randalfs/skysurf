@@ -61,6 +61,9 @@ html.rshow-pod #hud, html.rshow-pod #minimap, html.rshow-pod #muteBtn, html.rsho
 #rsPod .rp-foot .rp-again:disabled { filter: saturate(.4) brightness(.8) }
 #rsPod.host .rp-foot .rp-again { display: flex }
 #rsPod.host .rp-wait { display: none }
+#rsPod .rp-foot .rp-uk { display: none; width: 62px; height: 52px; padding: 0; align-items: center; justify-content: center; background: none; box-shadow: none }
+#rsPod.free .rp-foot .rp-uk { display: flex }
+#rsPod .rp-uk svg { width: 42px; height: 28px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 3px 10px rgba(4, 8, 24, .4) }
 #rsPod .rp-wait { display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 4px; font: 700 18px/1 var(--txt); color: rgba(255, 255, 255, .92); text-shadow: 0 1px 6px rgba(20, 8, 40, .8) }
 #rsPod .rp-wait span { margin-right: 4px }
 #rsPod .rp-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--y); animation: rpDot 1.200s infinite both }

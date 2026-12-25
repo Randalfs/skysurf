@@ -280,6 +280,7 @@
   function netOk() { netBad = 0; clearTimeout(netTimer); if (el.net) el.net.hidden = true; }
   function tap(e) {
     var b = e.target.closest('[data-a]'), a = b && b.dataset.a, s; if (!b) return;
+    if (window.__audio) __audio(); /* a phone lets a page make sound only after a tap */
     if (a === 'home') RaceUI.close(); else if (a === 'color') color(+b.dataset.i); else if (a === 'enter') enter(); else if (a === 'uk') flag(b); else if (a === 'tut') school(true); else if (a === 'start') startAsk(); else if (a === 'ask' || a === 'leave') leaveAsk(); else if (a === 'stop') stopAsk(); else if (a === 'leaveNow') leave();
     else if (a === 'drop') flag(el.main.querySelector('.rc-uk')); else if (a === 'pause') { s = st(); R('pause', !(s && s.paused)); go(); }
     else if (a === 'person' && me().host && b.dataset.id !== me().id) { var id = b.dataset.id, p = people().filter(function (q) { return q.id === id; })[0]; if (p) ask({ kind: 'kick', title: S('ui_kickq', { name: p.name }), yes: ['', S('ui_no')], no: [I.x, S('ui_kick'), function () { R('kick', id); }, 'red'] }); }
@@ -287,6 +288,7 @@
   function leave() { joined = false; R('leave'); RaceUI.close(); }
   function open_() { build(); opened = true; wasIn = passed = lateSaid = ''; root.classList.add('on'); Object.keys(PICS).forEach(function (k) { PICS[k].forEach(function (p) { image(p).catch(function () {}); }); }); if (!raf) raf = requestAnimationFrame(tick); }
   var RaceUI = window.RaceUI = {
+    UK: UK,
     open: function () { if (opened) return; tried = true; open_(); joined = joining = false; nameScreen(); listen(); },
     close: function () { if (!opened) return; if (joined || joining) { enter.no++; joined = joining = false; R('leave'); } school.no++; teaching = false; clearWatch(); netOk(); shut(); clearTimeout(moment.t); el.over.innerHTML = ''; put('', '', ''); scr = ''; cd = 0; opened = false; root.classList.remove('on', 'full'); H.classList.remove('rc-on'); },
     esc: function () { if (!opened || teaching) return; if (el.dlg.kind) { if (el.dlg.kind !== 'msg') shut(); } else if (scr === 'name') RaceUI.close(); else if (scr !== '') leaveAsk(); },

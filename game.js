@@ -820,6 +820,7 @@ document.addEventListener('fullscreenchange', onFullscreen); document.addEventLi
 window.__mouseWait = () => Math.max(0, 1300 - (performance.now() - letGoAt)); /* after the browser itself took the mouse away it refuses to hand it back for a second */
 window.__mouseOurs = () => ours; /* the game let go of the mouse itself: it can have it back without a click */
 function lockMouse() { const plain = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }; try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(plain); } catch (e) { plain(); } }
+window.__audio = () => { initAudio(); if (actx && actx.state === 'suspended') actx.resume(); };
 window.__lock = () => { if (!matchMedia('(pointer: coarse)').matches && document.pointerLockElement !== canvas) lockMouse(); };
 canvas.addEventListener('click', () => { if (playing && !freeMode) window.__lock(); });
 $('go').addEventListener('click', () => {
