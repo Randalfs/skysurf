@@ -56,7 +56,12 @@
     var o = { color: ME, name: '', riders: function () { return bots; } }; V = Own;
     if (window.RaceView && RaceView.on) try { RaceView.on(o); V = RaceView; } catch (e) { console.warn('RaceView', e); try { RaceView.off(); } catch (x) {} } if (V === Own) Own.on(o);
   }
-  function unview() { if (V) try { V.off(); } catch (e) {} V = null; }
+  /* the names over the others never lie under the title, the bar, the place or the way out: a name that would touch one of them is hidden for that moment */
+  function tags() {
+    var L = document.querySelectorAll('#rvNames > div'), B, i; if (!L.length) return; B = [el.t, el.w, el.place, el.exit].map(function (e) { return e.getBoundingClientRect(); });
+    for (i = 0; i < L.length; i++) { var q = L[i].getBoundingClientRect(), hit = B.some(function (b) { return b.width && q.left < b.right + 14 && q.right > b.left - 14 && q.top < b.bottom + 12 && q.bottom > b.top - 12; }); L[i].style.visibility = hit ? 'hidden' : ''; }
+  }
+  function unview() { document.querySelectorAll('#rvNames > div').forEach(function (e) { e.style.visibility = ''; }); if (V) try { V.off(); } catch (e) {} V = null; }
 
   /* ---------- things in the world ---------- */
   var grp = null, star = null, beads = [], bands = [], puffs = [], crown = null, cast = [];
@@ -253,7 +258,7 @@
     function moveBots(dt, u, myU) { B.forEach(function (b, k) { var gap = lead[k][0] + (lead[k][1] - lead[k][0]) * soft(u * 1.15); if (k === 1 && falls - seen > 2 && u > .7) gap = 1.4; if (dt) { b.sp = cl((myU + gap - b.i) * 420 + 900, 330, 1250); b.i = Math.min(b.i + b.sp * dt / 170, FIN + 4); } var f = cl(b.f + .13 * Math.sin(b.i * .23 + b.ph), -.8, .8), p = on(b.i, f, 17), o = bots[k]; o.x = p.x; o.y = p.y; o.z = p.z; o.w = -spot(b.i).th - .13 * .23 * Math.cos(b.i * .23 + b.ph) * WX / 170; o.v = b.sp; }); }
     function at(c, u) { dots[c].style.left = (cl((u - i0) / LEN, 0, 1) * 100).toFixed(2) + '%'; }
     return loop('race', function (dt, t) {
-      var L, n, k; if (t < 2.1) { L = here(idx); k = 3 - Math.floor(t / .7); if (k !== cnt) { cnt = k; el.pop.innerHTML = '<span class="cnt">' + k + '</span>'; sfx('countdown', .6); } need = 0; guide(L, 0, g.state().yaw); hd.x = 0; at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); }); return false; }
+      tags(); var L, n, k; if (t < 2.1) { L = here(idx); k = 3 - Math.floor(t / .7); if (k !== cnt) { cnt = k; el.pop.innerHTML = '<span class="cnt">' + k + '</span>'; sfx('countdown', .6); } need = 0; guide(L, 0, g.state().yaw); hd.x = 0; at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); }); return false; }
       if (!t1) { t1 = t; window.__freeze = false; stepAt = performance.now(); pop(T('kt_go')); sfx('countdown', .8, 1.6); }
       L = here(idx); idx = L.i; var u = cl((L.u - i0) / LEN, 0, 1), s = L.f < 0 ? -1 : 1, late = t - t1; force = late > 13; if (!end) { care(L, dt, late > 12 ? 1500 : 780, falls - seen > 1); fell(L, dt, 950); } moveBots(dt, u, L.u); at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); });
       n = 1 + B.filter(function (b) { return b.i > L.u + .3; }).length; if (!end && n !== pl) { if (n < pl && late > .4) { sfx('checkpoint', .5, 1.2); el.place.classList.remove('hop'); void el.place.offsetWidth; el.place.classList.add('hop'); } pl = n; el.place.innerHTML = '<b>' + n + '</b>'; el.place.className = 'k-place on p' + n + (n < 4 && late > .4 ? ' hop' : ''); }
