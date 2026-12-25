@@ -8,7 +8,7 @@
   /* o: plan [[places, turn in degrees (+ right), slope], ...], wave(i) = extra slope, W, ang, cps [places], boosts [[place, side -1|0|1, highest speed]], lay(wall), extra = the usual map fields.
      The places of the plan together are N. */
   function map(o) {
-    var turn = [], slope = [], N, FIN, W = o.W, A = o.ang * DEG, BOOSTS = [], EDGE = [], out = 0, far = 0, was = 0, high = 0;
+    var turn = [], slope = [], N, FIN, W = o.W, A = o.ang * DEG, BOOSTS = [], EDGE = [], out = 0, far = 0, under = 0, was = 0, high = 0;
     o.plan.forEach(function (p) { for (var j = 0; j < p[0]; j++) { turn.push(p[1] * DEG / p[0]); slope.push(p[2]); } });
     N = turn.length; FIN = N - 10; turn = smooth(smooth(turn, 8), 8); slope = smooth(slope, 8);
     function makePath() {
@@ -32,9 +32,9 @@
       /* a wall is a stack of strips, each [width, steepness], lying edge to edge: nothing overlaps, and there is no step to trip over */
       function wall(s, a, b, strips, len) {
         for (var i = a; i < b; i += len || 14) {
-          var x = 0, y = 0, X = 0, e = Math.min(i + (len || 14), b);
-          strips.forEach(function (q, n) { var u = n ? { w: q[0], ang: q[1], g: 0, lat: s * x, y: y } : { w: q[0], ang: q[1], g: 0 }; if (q[1] > 90) pane(s, i, e, u); else api.addRamp(k + n, s, i, e, u); x += q[0] * Math.cos(q[1] * DEG); y += q[0] * Math.sin(q[1] * DEG); X = Math.max(X, x); });
-          for (var n = i; n <= e; n++) { var E = EDGE[n] = EDGE[n] || {}, w = E[s]; E[s] = w ? [Math.max(w[0], X), Math.min(w[1], y)] : [X, y]; }
+          var x = 0, y = 0, X = 0, C = [[0, 0]], e = Math.min(i + (len || 14), b);
+          strips.forEach(function (q, n) { var u = n ? { w: q[0], ang: q[1], g: 0, lat: s * x, y: y } : { w: q[0], ang: q[1], g: 0 }; if (q[1] > 90) pane(s, i, e, u); else api.addRamp(k + n, s, i, e, u); x += q[0] * Math.cos(q[1] * DEG); y += q[0] * Math.sin(q[1] * DEG); if (x > X) C.push([x, y]); X = Math.max(X, x); });
+          for (var n = i; n <= e; n++) { var E = EDGE[n] = EDGE[n] || {}, w = E[s]; E[s] = w ? [Math.max(w[0], X), Math.min(w[1], y), w[0] < X ? w[2] : C] : [X, y, C]; }
           k++;
         }
       }
@@ -67,10 +67,12 @@
     }
     /* over the edge and already lower than it: there is no way back in from outside, so nobody has to wait for the long fall */
     function lost(p, q, i, dt) {
-      var l = (p.x - q.p[0]) * q.r[0] + (p.z - q.p[2]) * q.r[2], e = (EDGE[i] || {})[l < 0 ? -1 : 1];
-      var a = Math.abs(l), beyond = e && a > e[0] + 36; out = beyond && p.y < q.p[1] + e[1] - 30 ? out + dt : 0;
+      var l = (p.x - q.p[0]) * q.r[0] + (p.z - q.p[2]) * q.r[2], sd = l < 0 ? -1 : 1, e = (EDGE[i] || {})[sd], n, m, gap = !e;
+      if (gap) { for (n = i; n > i - 9 && !e; n--) e = (EDGE[n] || {})[sd]; for (n = i, m = 0; n < i + 9 && !m; n++) m = (EDGE[n] || {})[sd]; if (e && m) e = [Math.max(e[0], m[0]), 0]; } /* over a jump: the wider of the walls before and behind it counts */
+      var a = Math.abs(l), beyond = e && a > e[0] + 36; out = beyond && !gap && p.y < q.p[1] + e[1] - 30 ? out + dt : 0;
       far = beyond && a > was - .01 && p.y < high ? far + dt : 0; was = a; high = p.y; /* or still higher than the edge, but sinking and not on the way back to the track */
-      if (out < .12 && far < .6) return false; out = far = 0; return true;
+      if (!gap && !out) for (n = 1; n < e[2].length; n++) if (a < e[2][n][0]) { m = e[2][n - 1]; if (p.y < q.p[1] + m[1] + (e[2][n][1] - m[1]) * (a - m[0]) / (e[2][n][0] - m[0]) - 90) under += dt; else under = 0; break; } /* behind the wall, under what one rides on */
+      if (out < .12 && far < .6 && under < .12) return false; under = 0; out = far = 0; return true;
     }
     return Object.assign({ lost: lost, edge: EDGE, N: N, W: W, G: 0, ang: o.ang, L: 14, hidden: true, makePath: makePath, build: build, boosts: BOOSTS, sideAt: function () { return 0; }, start: { i: 3, s: -1, o: { w: W, ang: o.ang, g: 0, t: .3, v: 900 } } }, o.extra);
   }
