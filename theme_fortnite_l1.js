@@ -94,7 +94,7 @@
           fragmentShader: 'varying vec4 vC;varying vec3 vN,vW;uniform vec3 uWarm,uCool;uniform float uTime,uHaze;' + SKY + (o2.head || '') +
             'void main(){vec3 n=normalize(vN),e=vW-cameraPosition;float D=length(e);e/=D;vec3 c=pow(vC.rgb,vec3(2.2));' + (o2.color || '') +
             'float l=dot(n,uSun)*.5+.5;l=smoothstep(.22,.92,l);vec3 L=mix(uCool,uWarm,l)*(1.+.10*n.y);if(vC.a>.2&&vC.a<.3)L=mix(vec3(.76,.85,1.),vec3(.99,.99,.97),smoothstep(.12,1.,dot(n,uSun)*.5+.5));c*=vC.a>.4&&vC.a<.6?vec3(1.15):L;' +
-            'float f=1.-exp(-pow(D/uHaze,1.6));gl_FragColor=vec4(mix(c,skyc(e),f),1.);}' });
+            'float f=1.-exp(-pow(D/uHaze,1.6));if(vC.a>.2&&vC.a<.3)f*=.62;gl_FragColor=vec4(mix(c,skyc(e),f),1.);}' });
       }
     };
   }
@@ -104,9 +104,14 @@
     var e = W.at(W.n - 1, 0, 0), g = W.at(W.n + 9, 0, 0), a0 = Math.atan2(g[2] - e[2], g[0] - e[0]), r, i; for (r = 9000 + size; r < 150000; r += 2500) for (i = 0; i < 13; i++) { var a = a0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * .3, x = e[0] + Math.cos(a) * r, z = e[2] + Math.sin(a) * r; if (W.dist(x, z) - size > 6500) return [x, e[1], z]; }
     return [e[0], e[1] - 60000, e[2]];
   }
-  function landmark(ctx, W, mesh, best, drop) {
-    var a = W.at(W.n - 1, 0, 0), G = new T.Group(); best[1] = a[1] - drop; mesh.frustumCulled = false; G.add(mesh); G.userData.noBatch = true; G.name = 'landmark'; ctx.add(G);
-    return function (c) { var x = best[0] - c.x, y = best[1] - c.y, z = best[2] - c.z, d = Math.sqrt(x * x + z * z) || 1, k = Math.min(1, FAR / d); G.position.set(c.x + x * k, c.y + Math.max(-drop - 1500, Math.min(-drop * .55, y * k)), c.z + z * k); if (k === 1) G.position.y = c.y + Math.max(-drop - 1500 - (FAR - d) * .4, Math.min(-drop * .55 + (FAR - d) * .4, y)); };
+  function landmark(ctx, W, mesh, best, drop, size) {
+    var a = W.at(W.n - 1, 0, 0), G = new T.Group(), out = 0, want = FAR, n = 0; best[1] = a[1] - drop; mesh.frustumCulled = false; G.add(mesh); G.userData.noBatch = true; G.name = 'landmark'; ctx.add(G);
+    return function (c) {
+      var x = best[0] - c.x, y = best[1] - c.y, z = best[2] - c.z, d = Math.sqrt(x * x + z * z) || 1, k, q, D;
+      if (n++ % 10 === 0 && d > FAR) for (want = FAR; want < 50000; want += 3500) if (W.dist(c.x + x / d * want, c.z + z / d * want) - size * want / FAR > 3000) break; /* another loop of the track runs there: a bit further out */
+      out = out ? out + (want - out) * .15 : want; D = Math.min(d, out); k = D / d; q = Math.max(1, D / FAR); G.scale.setScalar(q);
+      G.position.set(c.x + x * k, c.y + (d > FAR ? Math.max(-drop - 1500, Math.min(-drop * .55, y * k)) * q : Math.max(-drop - 1500 - (FAR - d) * .4, Math.min(-drop * .55 + (FAR - d) * .4, y))), c.z + z * k);
+    };
   }
 
   /* what both worlds need at the beginning and at the end */
