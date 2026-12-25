@@ -4,15 +4,17 @@
    2. through another phone that has a line to both
    3. through Supabase Realtime: slow, because the free plan allows 100 messages a second for everybody together, and every receiver counts.
    Messages from send() always go through the service, and over the direct lines too; whichever copy comes first counts, the other is dropped.
-   Is anybody without a line, only the referee speaks to the room. The others hand him their messages in their own inbox, where he listens (2 messages,
-   not one per person), and he sends everything on, positions included, in one frame at a steady pace. One speaker can keep to a budget; 18 cannot.
+   Is anybody without a line, only the referee speaks to the room, in frames, and nobody else sends anything unasked. A frame names those who may hand in
+   now (messages, positions, calls for others: all in one packet into their own inbox, where he listens: 2 messages, not one per person) and those who may
+   sign the list of people. He keeps the book: every permission counts as used until it is seen to have landed, and one second more; a frame counts until
+   the service has confirmed it. So no second can hold more than BUDGET, however late a timer runs. What is left up to 100 is for people who leave.
    Topics: ROOM (everybody: who is here, messages, bundles of positions) and ROOM:i:ID, the inbox of one person. Whoever has something for
    one person joins that inbox for a moment, so it costs 2 messages and not one per person in the room. Refused? Then the REST address. */
 (function () {
   'use strict';
   var HOST = 'wss://lmfshkxknilusbnjstfz.supabase.co', KEY = 'sb_publishable_Y2we6jkDgTuaLyLCXbM47g_n3QTKsdK'; // public on purpose, same as multiplayer.js
   var STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-  var MAX = 24, MAX_MSG = 16000, POS_MS = 72, POS_BUDGET = 36, KEEP_MS = 60000, TRY_MS = 13000, RETRY = [15000, 40000, 120000, 300000];
+  var MAX = 24, MAX_MSG = 16000, POS_MS = 72, POS_BUDGET = 36, KEEP_MS = 60000, BUDGET = 72, GRANT_MS = 3500, TRY_MS = 13000, RETRY = [15000, 40000, 120000, 300000];
   var LAST = { st: 1, hb: 1, need: 1, fin: 1, old: 1, prog: 1, claim: 1, free: 1, ask: 1 }, SHORT = { hb: 1, need: 1, claim: 1, free: 1, ask: 1 }; // of these only the newest counts while it waits; and these are not worth asking for later
   var ID = /^[a-z0-9]{8}$/, WORD = /^[\w:.-]{1,24}$/;
 
@@ -41,7 +43,7 @@
       var m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (obj(m)) try { frame(m); } catch (x) { if (window.console) console.warn('RaceNet', x); }
     };
-    ws.onclose = function () { if (S === s && s.ws === ws) lost(); };
+    ws.onclose = function () { if (S === s && s.ws === ws) { if (s.joined) s.calm = Math.max(s.calm, Date.now() + 15000); lost(); } };
   }
   function lost(limited) {
     var s = S, ws = s.ws, t = Date.now(); limited = limited || load() > 80 || t - s.cutAt < 20000 && t - s.joinedSince < 9000 && load() > 25; s.cutAt = t; s.ws = null; s.joined = false; s.opening = 0; s.frameAt = 0; s.linked = false;
@@ -53,7 +55,7 @@
   function later(limited) {
     var s = S; s.tries++;
     if (limited) s.calm = Date.now() + 30000;                    // the service said "too much": everybody is cut at once, so come back spread out and talk less
-    clearTimeout(s.wsT); s.wsT = setTimeout(connect, (limited ? 2500 : Math.min(8000, 350 * Math.pow(1.8, s.tries - 1))) + rnd(0, limited ? 3000 : 400 + 200 * s.tries));
+    clearTimeout(s.wsT); s.wsT = setTimeout(connect, (limited ? refId() === s.id ? 800 : 2500 : Math.min(8000, 350 * Math.pow(1.8, s.tries - 1))) + rnd(0, limited ? 3000 : 400 + 200 * s.tries));
     setStatus(!s.everJoined && s.tries > 2 ? 'error' : s.everJoined ? 'reconnecting' : 'connecting');
   }
   function setStatus(x, why) { if (S.status !== x) { S.status = x; emit('status', x, why); } }
@@ -70,6 +72,8 @@
   function push(t, event, payload) { return t.joined ? raw(t.name, 'broadcast', { type: 'broadcast', event: event, payload: payload }, t.ref) : null; }
   function billed(n, pos) { S.sentN++; S.load.push([Date.now(), n, pos]); }
   function heads() { return Math.max(1, Object.keys(S.people).length); }
+  /** who listens, and so what one message to the room costs. While people arrive there are always more than the list says */
+  function ears() { var s = S, n = heads(), t = Date.now(); for (var k in s.want) if (!s.people[k]) n++; return t - s.lastSign < 8000 || t - s.joinedSince < 8000 && t > s.calm ? Math.min(MAX, n + 14) : n; }
   /** what this phone knows of the traffic of the last second; everything in the room topic reaches everybody, so all see nearly the same */
   function load(onlyWords) { var l = S.load, t = Date.now(), n = 0; while (l.length && l[0][0] < t - 4000) l.shift(); for (var i = 0; i < l.length; i++) if (l[i][0] > t - 1000 && !(onlyWords && l[i][2])) n += l[i][1]; return api.PAID ? n / 25 : n; }   // the paid plan allows 25 times as much
   function words() { for (var l = S.load, n = 0, i = 0; i < l.length; i++) if (!l[i][2]) n += l[i][1]; return n / 4; }   // per second, without positions
@@ -80,7 +84,7 @@
     else for (var k in s.boxes) if (s.boxes[k].name === m.topic) { t = s.boxes[k]; id = k; }
     if (!t) return;
     if (ev === 'phx_reply') {
-      if (m.ref !== t.ref) { if (t.main && obj(p) && p.status === 'ok') delete s.unacked[m.ref]; return; }
+      if (m.ref !== t.ref) { if (t.main && obj(p) && p.status === 'ok') { delete s.unacked[m.ref]; if (settle('f', m.ref)) s.acks++; } return; }
       if (obj(p) && p.status === 'ok') { t.joined = true; joinedTopic(t, id); }
       else if (t.main) lost(/limit|too_many/i.test(JSON.stringify(p || ''))); else if (id === s.id) { t.ref = null; t.at = Date.now() + rnd(2000, 4000); }
       else { s.restOnly = Date.now() + 20000; dropBox(id, true); }
@@ -95,16 +99,16 @@
     if (ev === 'presence_state') { if (t.main && obj(p)) { s.pres = map(); s.gone = s.tracked ? Date.now() : 0; presence(p);
       if (s.gone && heads() > 6 && Object.keys(s.pres).length < heads() * .6) s.calm = Math.max(s.calm, s.gone + 30000);   // nearly all are missing: everybody was cut, not only this phone
       if (!s.tracked) firstTrack(); peopleChanged(); } return; }
-    if (ev === 'presence_diff') { if (t.main && obj(p)) { s.recvN++; s.load.push([Date.now(), heads()]); if (obj(p.leaves)) presence(p.leaves, true); if (obj(p.joins)) presence(p.joins); peopleChanged(); } return; }
+    if (ev === 'presence_diff') { if (t.main && obj(p)) { s.recvN++; s.lastSign = obj(p.joins) && Object.keys(p.joins).length ? Date.now() : s.lastSign; s.load.push([Date.now(), ears()]); var known = false; if (obj(p.joins)) for (var j in p.joins) { delete s.want[j]; if (settle('t', j)) known = true; } if (!known) book('x', '', ears() + 1, true); s.heardSign = s.heardSign.filter(function (x) { return Date.now() - x < 3000; }).concat(Date.now()); if (s.trackDue && s.trackDue < Date.now() + 15000) s.trackDue = Date.now() + rnd(150, patience()); if (obj(p.leaves)) presence(p.leaves, true); if (obj(p.joins)) presence(p.joins); peopleChanged(); } return; }
     if (ev === 'broadcast' && obj(p) && obj(p.payload)) {
       s.recvN++; var d = p.payload, f = d.f;
       if (typeof f !== 'string' || !ID.test(f) || f === s.id || s.blocked[f]) return;
       if (t.main) {
-        s.load.push([Date.now(), heads(), p.event === 'b' || p.event === 'q']);
+        s.load.push([Date.now(), ears(), p.event === 'b' || p.event === 'q']);
         if (!allow(f)) return;
         heard(f);
-        if (p.event === 'm') take(d, false, true); else if (p.event === 'b') { s.bunAt = Math.max(s.bunAt, Date.now() + rnd(0, 250)); bundle(f, d); } else if (p.event === 'q') { if (api.PAID) arrive(f, thick(d.s, d.t), 2); } else if (p.event === 'l') lossy(d);
-      } else if (p.event === 's') { if (d.to === s.id && allow(f)) { heard(f); signal(f, d.d); } }
+        if (p.event === 'm') take(d, false, true); else if (p.event === 'b') { s.bunAt = Math.max(s.bunAt, Date.now() + rnd(0, 250)); s.other = f; s.otherAt = Date.now(); bundle(f, d, true); } else if (p.event === 'q') { if (api.PAID) arrive(f, thick(d.s, d.t), 2); } else if (p.event === 'l') lossy(d);
+      } else if (p.event === 's') { book('x', '', 2, true); if (d.to === s.id && allow(f)) { heard(f); signal(f, d.d); } }
       else if (p.event === 'b') { if (id === s.id && allow(f)) { heard(f); bundle(f, d); } }
       else if (p.event === 'u') { if (id === f && allow(f)) { heard(f); uplink(f, d); } }
     }
@@ -113,7 +117,7 @@
     var s = S;
     if (t.main) {
       s.joined = true; s.joinedSince = Date.now(); s.bunAt = Date.now() + (s.everJoined ? rnd(0, 1500) : 0); s.opening = 0; setTimeout(function () { if (S === s && s.joined && Date.now() - s.joinedSince > 4500) s.tries = 0; }, 5000);
-      if (s.tracked) s.trackDue = Date.now() + (Date.now() < s.calm ? 1 : rnd(0, heads() * 200));   // after a cut everybody comes back at once, and each arrival is told to all
+      s.led.forEach(function (x) { if (x.k === 'f' && !x.seen) x.seen = Date.now(); }); if (s.tracked && Date.now() < s.calm) s.knockAt = Date.now() + rnd(20000, 35000); if (s.tracked) s.trackDue = Date.now() + (Date.now() < s.calm ? 1 : rnd(0, 900));   // after a cut everybody comes back at once, and each arrival is told to all
       if (s.everJoined) { for (var r in s.unacked) if (Date.now() - s.unacked[r].at < KEEP_MS) { var x = s.unacked[r]; if (x.many) x.many.forEach(function (d) { if (!SHORT[d.y]) s.out.push({ d: d, at: Date.now(), up: 0 }); }); else if (!SHORT[x.d.y] && !(LAST[x.d.y] && s.out.some(function (y) { return y.d.y === x.d.y; }))) s.out.unshift(x); } s.out.forEach(function (x) { x.up = 0; }); s.askAt = Date.now() + (Date.now() < s.calm ? rnd(2000, 9000) : rnd(200, 900)); s.askMore = 1; }
       s.unacked = map(); s.everJoined = true; setStatus('joined'); return;
     }
@@ -148,12 +152,21 @@
   function track() {
     var s = S, t = Date.now(); s.tracks = s.tracks.filter(function (x) { return t - x < 31000; });
     if (!s.joined || s.tracks.length >= 5) { s.trackDue = s.tracks.length >= 5 ? s.tracks[0] + 31000 + rnd(0, 6000) : 0; return; }
-    s.trackDue = 0; s.tracks.push(t); billed(heads());
+    s.trackDue = 0; s.tracks.push(t); s.signedOnce = true; billed(ears());
     raw(s.room.name, 'presence', { type: 'presence', event: 'track', payload: { m: s.meta, t: s.t, b: s.boot, r: s.rtc ? 1 : 0 } }, s.room.ref);
   }
   function firstTrack() { // later than everybody who is already here, even if this phone's clock is wrong
     var s = S, t = Date.now(); for (var k in s.pres) { var m = metaOf(k); if (m) t = Math.max(t, m.t + 1); }
-    s.t = t; s.tracked = true; if (load() < 40) track(); else s.trackDue = Date.now() + rnd(300, 2000);
+    s.t = t; s.tracked = true; s.trackDue = Date.now() + (Object.keys(s.pres).length ? rnd(50, 2500) : rnd(1, 3500));
+  }
+  function patience() { return Math.min(12000, 1500 * Math.pow(1.45, S.heardSign.length) + (S.heardSign.length ? 2000 : 0)); }
+  /** time to sign the list: every signature is told to everybody in the room */
+  function signing() {
+    var s = S, t = Date.now(), N = ears(), ref = refId();
+    if (ref === s.id && !api.PAID && (s.signedOnce || t - s.otherAt > 4000)) { if (owe() + N + 2 <= BUDGET) { book('t', s.id, N + 2); track(); } return; }
+    if (t - s.anyAt < 7500 && !api.PAID) { if (t > s.knockAt && (reach(ref) || !s.linked || !managed())) { s.knockAt = t + rnd(4000, 8000); knock(1); } return; }          // linked: it goes with what I hand in
+    if (t < s.calm && t - s.joinedSince < 8000) return;                                                                              // the referee comes back first and calls everybody
+    if (api.PAID || t > s.mute && load() + N <= 42) track(); else s.trackDue = t + rnd(200, patience());
   }
   function metaOf(k) { var a = S.pres[k], best = null; if (a) for (var r in a) if (!best || a[r].t >= best.t) best = a[r]; return best; }
   function presence(p, leave) {
@@ -177,7 +190,7 @@
     // someone whose entry has just gone stays for a moment: a short break in the line, or a line to the service that is down while the direct one works
     for (k in s.people) if (!s.pres[k] && !s.blocked[k]) {
       var o = s.people[k]; if (!o.left) o.left = t;
-      if (k === s.id || t - o.left < (s.gone && o.left - s.gone < 1000 ? t < s.calm ? 35000 : 14000 : 2500) || t - o.heard < 3000 && isOpen(k)) list.push({ id: k, joinedAt: o.joinedAt, m: null, o: o });
+      if (k === s.id || t - o.left < (s.gone && o.left - s.gone < 1000 ? t < s.calm + 40000 ? 70000 : 14000 : 2500) || t - o.heard < 3000 && isOpen(k)) list.push({ id: k, joinedAt: o.joinedAt, m: null, o: o });
     }
     list.sort(function (a, b) { return a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1); });
     list.slice(0, MAX).forEach(function (x) {
@@ -200,37 +213,55 @@
   function order() { var p = S.people; return Object.keys(p).sort(function (a, b) { return p[a].joinedAt - p[b].joinedAt || (a < b ? -1 : 1); }); }
   function people() { return S ? order().map(function (k) { var o = S.people[k]; return { id: k, meta: o.meta, joinedAt: o.joinedAt }; }) : []; }
   function rank() { return Math.max(0, order().indexOf(S.id)); }
-  function myTurn(ms) { return Math.floor(now() / ms) % heads() === rank(); }
+  function myTurn(ms) { var n = heads(), c = ears() > n; return Math.floor(now() / ms) % (c ? MAX : n) === (c ? hash(S.id) % MAX : rank()); }   // while people arrive the lists differ, so the place in the list says nothing
   function heard(f) { var o = S.people[f]; if (o) o.heard = Date.now(); }
   function refId() { var s = S; return s.referee && (s.referee === s.id || s.people[s.referee]) ? s.referee : order()[0] || s.id; }
 
   /* ---------- messages that must arrive, once ---------- */
   function send(type, data, o) {
-    var s = S; if (!s || !WORD.test(type)) return false;
+    var s = S, t0 = Date.now(); if (!s || !WORD.test(type)) return false;
     var soft = o && o.lossy !== undefined ? o.lossy : type === 'cheer', d = { f: s.id, b: s.boot, n: ++s.seq, y: type, d: data === undefined ? null : data, a: Math.round(now()) };
     if (size(d) > MAX_MSG) return false;
     var miss = ctlAll({ k: soft ? 'l' : 'm', m: d });
-    if (soft) { if (!miss || !s.joined || !s.softRate()) return true; if (speaker() || ready()) { d.s = 1; if (speaker()) s.soft.push(d); else hand([d]); } else if (load() + heads() < 30) { push(s.room, 'l', d); billed(heads()); } return true; }
+    if (soft) { if (!miss || !s.joined || !s.softRate()) return true; if (speaker() || managed()) { d.s = 1; if (speaker()) s.soft.push(d); else if (reach(refId())) hand([d]); else if (s.softOut.length < 3) s.softOut.push(d); } else if (t0 - s.anyAt > 20000 && myTurn(150) && load() + ears() < 30) { push(s.room, 'l', d); billed(ears()); } return true; }
     if (LAST[type]) s.out = s.out.filter(function (x) { return x.d.y !== type; });
     remember(d); s.out.push({ d: d, at: Date.now(), up: 0 }); if (s.out.length > 64) s.out.shift(); flush(); if (speaker()) service(); return true;
   }
   function speaker() { return S.frames && refId() === S.id && !api.PAID; }                                  // I am the one who speaks to the room
-  function ready() { var s = S, f = refId(); return !api.PAID && f !== s.id && Date.now() - s.frameAt < 7500 && (isOpen(f) || !!s.via[f] || s.linked && s.inbox.joined); }   // the referee speaks, and hears me
-  function hand(l) { var s = S, f = refId(); if (isOpen(f)) { l.forEach(function (d) { if (d.s) ctl(s.peers[f], { k: 'l', m: d }); }); } else if (s.via[f]) sig(f, { w: l }); else { push(s.inbox, 'u', { f: s.id, m: l }); billed(2, true); } }
+  /* the book of the referee, and what the others see of it */
+  function book(kind, id, cost, seen) { var t = Date.now(); S.led.push({ k: kind, i: id, c: cost, at: t, seen: seen ? t : 0 }); }
+  function settle(kind, id) { for (var l = S.led, i = 0; i < l.length; i++) if (l[i].k === kind && l[i].i === id && !l[i].seen) { l[i].seen = Date.now(); return true; } return false; }
+  function open_(kind, id) { return S.led.some(function (x) { return x.k === kind && !x.seen && (!id || x.i === id); }); }
+  function owe() { var t = Date.now(), n = 0; S.led = S.led.filter(function (x) { return x.seen ? t - x.seen < 1080 : t - x.at < GRANT_MS; }); S.led.forEach(function (x) { n += x.c; }); return n; }
+  /** somebody speaks for all: I send nothing unasked. Unless he does not know me for a long time */
+  function managed() { var s = S, t = Date.now(); if (refId() === s.id) return speaker(); return !api.PAID && ( t - s.anyAt < 7500 && (reach(refId()) || t - Math.max(s.linkAt, s.quietAt) < 9000)); }
+  /** to the speaker: 1 = let me sign the list, 0 = I hear nobody, call me up */
+  function knock(n) { var s = S, ref = refId(); if (ref !== s.id && reach(ref)) sig(ref, { n: n }); else post(s.other || ref, 's', { f: s.id, to: s.other || ref, d: { n: n } }); }
+  function hand(l) { var s = S, f = refId(); if (isOpen(f)) l.forEach(function (d) { if (d.s) ctl(s.peers[f], { k: 'l', m: d }); }); else sig(f, { w: l }); }   // whoever has a line said it there already
+  /** called up: everything I have in one packet */
+  function handIn() {
+    var s = S, t = Date.now(), T = now(), l = t - s.posAt < 600 ? pick(s.hist, Math.max(s.upT, T - 4000)) : [], n = 0; if (!s.inbox.joined) return;
+    if (l.length) s.upT = l[l.length - 1].t; var b = l.length ? l[0].t : Math.round(T), d = { f: s.id, t: b, s: thin(l, b), k: t }, m = s.softOut.splice(0, 3);
+    s.out.forEach(function (x) { if (!x.up && m.length < 16 && (n += size(x.d)) < 24000) { x.up = t; m.push(x.d); } }); if (m.length) d.m = m;
+    s.post = s.post.filter(function (x) { return t - x.at < 12000; }); if (s.post.length) d.o = s.post.splice(0, 4).map(function (x) { return [x.to, x.d]; });
+    for (var k in s.people) if (k !== s.id && !reach(k)) { d.y = 1; break; } if (s.trackDue) d.w = 1; push(s.inbox, 'u', d); billed(2, true);
+  }
+  function route(from, to, d) { var s = S; if (to === s.id) signal(from, d); else if (isOpen(to)) ctl(s.peers[to], { k: 's', to: to, f: from, d: d }); else if (s.people[to] && s.post.length < 60) s.post.push({ to: to, d: d, from: from, at: Date.now() }); }
   function flush() {
-    var s = S, t = Date.now(); if (!s.joined) return;
+    var s = S, t = Date.now(); if (!s.joined || !s.signedOnce) return;                             // nobody knows me yet
     s.out = s.out.filter(function (x) { return t - x.at < (SHORT[x.d.y] ? 6000 : KEEP_MS); });
     if (speaker()) { s.out.forEach(function (x) { s.words.push(x.d); }); s.out = []; return; }
-    if (ready() && t > s.bossTill && t - s.handAt > 400 && (t > s.calm || myTurn(150))) { var l = s.out.filter(function (x) { return !x.up; }); if (l.length) { s.handAt = t; l.forEach(function (x) { x.up = t; }); hand(l.map(function (x) { return x.d; })); } }
+    s.out.forEach(function (x) { if (x.up && t - x.up > 4500) x.up = 0; });                                                    // he never sent it on: once more
+    if (managed()) { if (reach(refId()) && t - s.handAt > 400) { var l = s.out.filter(function (x) { return !x.up; }); if (l.length) { s.handAt = t; l.forEach(function (x) { x.up = t; }); hand(l.map(function (x) { return x.d; })); } } return; }
+    if (t < s.calm && t - s.joinedSince < 8000) return;
     for (var i = 0; i < s.out.length; i++) {
-      var x = s.out[i], old = t - x.at, one = api.PAID ? 1 : heads(), boss = refId() === s.id || t < s.bossTill, calm = t < s.calm;
-      if (!boss && t < s.waitTill) continue;
-      if (x.up ? t - x.up < 5000 : ready() && t > s.bossTill) continue;                                                        // he has it and will send it on; if he does not, say it myself
+      var x = s.out[i], old = t - x.at, one = api.PAID ? 1 : ears(), boss = refId() === s.id || t < s.bossTill, calm = t < s.calm;
+      if (!boss && t < s.waitTill || !api.PAID && t - s.anyAt < 7500 && old < 20000) continue;                                        // somebody speaks for all: he will call me up
       // Everybody may have the same reason to speak at the same moment. So each has his own turn, 120 ms long, for one message; whoever has a direct line got it already
-      if (t < s.hold || !api.PAID && (calm ? !myTurn(230) : !boss && one > 5 && old < 6000 && !myTurn(120))) return;
-      if (old < 12000 && load() > 0 && (load(true) + one > (calm ? 26 : 42) || load() + one > (calm ? 50 : boss ? 76 : 70))) { if (boss) s.hold = t + rnd(60, 300); return; }
+      if (t < s.hold || !api.PAID && (calm ? !myTurn(230) : one > 5 && (!myTurn(120) || t < s.mute))) return;
+      if ((old < 12000 || load() + one > 74) && load() > 0 && (load(true) + one > (calm ? 26 : 42) || load() + one > 50)) { if (boss) s.hold = t + rnd(60, 300); return; }
       var ref = push(s.room, 'm', x.d); if (!ref) return; s.out.splice(i--, 1);
-      s.unacked[ref] = x; billed(heads()); if (!boss && one > 5) s.hold = t + 150;
+      s.unacked[ref] = x; billed(one); if (!boss && one > 5) s.hold = t + 150;
     }
   }
   function keyOf(d) { return d.f + d.b + '.' + d.n; }
@@ -251,7 +282,7 @@
     var s = S, t = Date.now(); if (!Array.isArray(h) || !s.everJoined) return;
     h.slice(0, 40).forEach(function (k) {
       if (!isKey(k) || s.seen[k]) return;
-      if (!s.miss[k]) { if (Object.keys(s.miss).length < 60) s.miss[k] = t; } else if (t - s.miss[k] > 900 && t - s.miss[k] < 20000 && t - s.asked > 2500 && Math.random() < .5) ask(from);
+      if (!s.miss[k]) { if (Object.keys(s.miss).length < 60) s.miss[k] = t; } else if (t - s.miss[k] > 900 && t - s.miss[k] < 20000 && t - s.asked > 2500 && !s.askDue) { s.askDue = t + rnd(100, heads() * 150); s.askWho = from; }
     });
   }
   function isKey(k) { return typeof k === 'string' && /^[a-z0-9]{9,16}\.\d{1,9}$/.test(k) && k.slice(0, 8) !== S.id && !S.blocked[k.slice(0, 8)]; }
@@ -326,6 +357,7 @@
   }
   function signal(f, d) {
     var s = S; if (!obj(d)) return;
+    if (d.n === 0 || d.n === 1) { if (d.n && (s.want[f] || Object.keys(s.want).length < MAX)) s.want[f] = Date.now(); s.needs[f] = Date.now(); return; }
     if (!s.people[f]) { if (d.o && Object.keys(s.early).length < 12) s.early[f] = d; if (!d.t) return; }   // his call is faster than the news that he is here
     var p, pc, sdp;
     if (d.o) { // the smaller id offers, always; the other one answers
@@ -358,9 +390,16 @@
     var s = S, p = s.peers[to], y;
     if (p && p.open) { if (d.q) d.z = now(); return ctl(p, { k: 's', to: to, f: s.id, d: d }); }
     if ((y = path(to))) { if (d.q) d.z = now(); return ctl(y, { k: 's', to: to, f: s.id, d: d }); }
-    s.post.push({ to: to, d: d, at: Date.now() }); if (s.post.length > 60) s.post.shift(); posts();
+    s.postRate(); s.post.push({ to: to, d: d, at: Date.now() }); if (s.post.length > 60) s.post.shift(); posts();
   }
-  function posts() { var s = S; if (Date.now() < s.calm && (!myTurn(250) || load() > 40)) return; while (s.post.length && load() < 44 && s.postRate(true)) { s.postRate(); var x = s.post.shift(); if (Date.now() - x.at > 9000) continue; if (Date.now() < s.calm) s.hold = Math.max(s.hold, Date.now() + 200); if (x.d.q) x.d.z = now(); post(x.to, 's', { f: s.id, to: x.to, d: x.d }); } }
+  function posts() {
+    var s = S, t = Date.now(), x, ref = refId(); if (!s.post.length || speaker()) return;                  // the speaker puts them into his frame
+    if (managed()) { if (isOpen(ref)) { while ((x = s.post.shift())) ctl(s.peers[ref], { k: 'f', to: x.to, d: x.d }); } return; }   // or they go with what I hand in
+    if (t < s.postAt || t < s.mute || !s.joined || !s.signedOnce || load() >= (t - s.anyAt < 7500 ? 45 : 30) || t < s.calm && t - s.joinedSince < 8000) return;
+    if (ears() > 6 && !myTurn(120)) return;
+    x = s.post.shift(); s.postAt = t + (rank() < 2 || ref === s.id ? 350 : heads() * 90) * rnd(.7, 1.3) * (t < s.calm ? 2 : 1); if (t - x.at > 12000) return;
+    if (x.d.q) x.d.z = now(); post(x.to, 's', { f: x.from || s.id, to: x.to, d: x.d });
+  }
   function ctl(p, m) { try { if (p.ctl.bufferedAmount > 400000) return false; p.ctl.send(JSON.stringify(m)); return true; } catch (e) { return false; } }
   /** to everybody with a line; returns how many have none */
   function ctlAll(m) { var s = S, miss = 0; for (var k in s.people) if (k !== s.id) { if (!isOpen(k) || !ctl(s.peers[k], m)) miss++; } return miss; }
@@ -374,6 +413,7 @@
       if (typeof m.f !== 'string' || !ID.test(m.f) || s.blocked[m.f]) return;
       if (m.to === s.id) { if (allow(m.f)) { heard(m.f); signal(m.f, m.d); } } else if (m.f === p.id && typeof m.to === 'string' && (q = s.peers[m.to]) && q.open && size(m.d) < 70000) ctl(q, { k: 's', to: m.to, f: m.f, d: m.d });
     } else if (m.k === 'r') { p.relay = map(); p.relayAt = Date.now(); if (Array.isArray(m.i)) m.i.slice(0, MAX).forEach(function (x) { if (typeof x === 'string' && ID.test(x)) p.relay[x] = 1; }); }
+    else if (m.k === 'f') { if (typeof m.to === 'string' && ID.test(m.to) && refId() === s.id && allow(p.id) && size(m.d) < 9000) route(p.id, m.to, m.d); }
     else if (m.k === 'b') bundle(p.id, m.d);
     else if (m.k === 'w') s.needs[p.id] = Date.now();
   }
@@ -483,68 +523,89 @@
   function thin(l, base) { return l.map(function (q) { return [q.t - base, Math.round(q.x), Math.round(q.y), Math.round(q.z), Math.round(q.w * 1000) / 1000, Math.round(q.v), Math.round(q.i * 100) / 100]; }); }
   function thick(l, base) { if (!Array.isArray(l) || !num(base, 1e14)) return []; return l.slice(0, 26).filter(Array.isArray).map(function (a) { return { t: base + a[0], x: a[1], y: a[2], z: a[3], w: a[4], v: a[5], i: a[6] }; }).filter(goodPos); }
   function uplink(f, d) {
-    var s = S; words_(d.m); if (!num(d.t, 1e14)) return; s.needs[f] = Date.now(); if (num(d.k, 1e14)) s.clocks[f] = [d.k, now()];
-    if (!isOpen(f) && Array.isArray(d.s)) { s.ups[f] = d.s.length ? Date.now() : s.ups[f] || 0; arrive(f, thick(d.s, d.t), 3); }
+    var s = S; settle('u', f); if (Array.isArray(d.m)) d.m.slice(0, 40).forEach(function (x) { if (good(x) && !x.s && s.seen[keyOf(x)] && s.echo.length < 40) s.echo.push(keyOf(x)); });   // had it: only say so
+    words_(d.m); if (!num(d.t, 1e14)) return; if (num(d.k, 1e14)) s.clocks[f] = [d.k, now()]; if (d.w) s.want[f] = Date.now(); if (d.y) s.needs[f] = Date.now();
+    if (Array.isArray(d.o)) d.o.slice(0, 6).forEach(function (x) { if (Array.isArray(x) && typeof x[0] === 'string' && ID.test(x[0]) && size(x[1]) < 9000) route(f, x[0], x[1]); });
+    if (!isOpen(f) && Array.isArray(d.s)) arrive(f, thick(d.s, d.t), 3);
   }
-  /* the period he announces: every rider sends just before the next bundle; in slow times spread out, or all come in one second */
-  function bundle(f, d) {
-    var s = S; if (!obj(d)) return; if (f === refId()) { if (num(d.u, MAX) && d.u > 0) s.load.push([Date.now(), 2 * d.u, true]); if (num(d.p, 9000) && d.p >= 200) { s.period = d.p; s.periodAt = Date.now(); if (d.q) s.upNext = Date.now() + d.p - 180 - rank() / heads() * d.p * (heads() < 9 ? .3 : heads() > 20 ? .8 : .65); } if (obj(d.k) && Array.isArray(d.k[s.id])) clock(f, d.k[s.id][0], d.k[s.id][1], d.a); digest(f, d.h);
-      if (Array.isArray(d.l)) { s.frameAt = Date.now(); s.linked = d.l.indexOf(s.id) >= 0; }
-      var has = map(); if (Array.isArray(d.h)) d.h.slice(0, 40).forEach(function (k) { has[k] = 1; }); if (Array.isArray(d.m)) d.m.slice(0, 40).forEach(function (x) { if (good(x)) has[keyOf(x)] = 1; }); s.out = s.out.filter(function (x) { return !has[keyOf(x.d)]; });
-      words_(d.m);
+  function bundle(f, d, room) {
+    var s = S, t = Date.now(); if (!obj(d)) return;
+    if (room) { if (t - s.anyAt > 7500) s.quietAt = t; s.anyAt = t; if (num(d.u, 200) && d.u > 0) s.load.push([t, d.u, true]); if (Array.isArray(d.g)) { book('x', '', ears(), true); d.g.slice(0, MAX).forEach(function () { book('x', '', 2, true); }); } }   // whoever takes over as referee knows what is on its way
+    if (num(d.p, 9000) && d.p >= 200) { s.period = d.p; s.periodAt = t; }
+    if (num(d.c, 30000) && d.c > 0) s.calm = Math.max(s.calm, t + d.c);
+    if (Array.isArray(d.l)) { var in_ = d.l.indexOf(s.id) >= 0; if (in_) s.linkAt = t; if (f === refId()) { s.frameAt = t; s.linked = in_; } }
+    if (f === refId() && obj(d.k) && Array.isArray(d.k[s.id])) clock(f, d.k[s.id][0], d.k[s.id][1], d.a);
+    var has = map(); if (Array.isArray(d.h)) d.h.slice(0, 80).forEach(function (k) { has[k] = 1; }); if (Array.isArray(d.m)) d.m.slice(0, 40).forEach(function (x) { if (good(x)) has[keyOf(x)] = 1; }); s.out = s.out.filter(function (x) { return !has[keyOf(x.d)]; });
+    words_(d.m); if (f === refId()) digest(f, d.h);
+    if (room && Array.isArray(d.o)) d.o.slice(0, 12).forEach(function (x) { if (Array.isArray(x) && x[1] === s.id && typeof x[0] === 'string' && ID.test(x[0]) && x[0] !== s.id && !s.blocked[x[0]]) { heard(x[0]); signal(x[0], x[2]); } });
+    if (room && !(s.synced && now() - d.a > GRANT_MS - 700)) {                                                                          // too late: he no longer counts on it
+      if (Array.isArray(d.i) && d.i.indexOf(s.id) >= 0 && (s.trackDue || !s.pres[s.id])) track();
+      if (Array.isArray(d.g) && d.g.indexOf(s.id) >= 0) handIn();
     }
     if (Array.isArray(d.r)) d.r.slice(0, MAX).forEach(function (x) { if (Array.isArray(x) && typeof x[0] === 'string' && ID.test(x[0]) && x[0] !== s.id && !isOpen(x[0]) && !s.via[x[0]] && !s.blocked[x[0]]) { if (x[0] !== f && x[2] && x[2].length) heard(x[0]); arrive(x[0], thick(x[2], x[1]), 3); } });
   }
   function reach(id) { return isOpen(id) || !!S.via[id]; }
   function service() {
     var s = S, t = Date.now(), T = now(), ref = refId(), riding = t - s.posAt < 600, k; if (!s.joined || heads() < 2) return;
+    if (!api.PAID && !s.signedOnce) { for (k in s.boxes) if (s.boxes[k].keep) { s.boxes[k].keep = false; dropBox(k); } s.frames = false; return; }     // nobody knows me yet, so I cannot speak for all
     if (api.PAID) { if (riding && t - s.upAt > 195) { s.upAt = t; var l0 = pick(s.hist, s.upT); if (l0.length) { s.upT = l0[l0.length - 1].t; push(s.room, 'q', { f: s.id, t: l0[0].t, s: thin(l0, l0[0].t) }); billed(heads()); } } return; }
     if (ref !== s.id) {
       for (k in s.boxes) if (s.boxes[k].keep) { s.boxes[k].keep = false; dropBox(k); }
       var lack = false; for (k in s.people) if (k !== s.id && !reach(k) && t - s.people[k].since > 5000) lack = true;
       if (isOpen(ref)) { if (lack && t - s.upAt > 4000) { s.upAt = t; ctl(s.peers[ref], { k: 'w' }); } return; }
       if (s.rtc && s.people[ref] && s.people[ref].rtc && t - Math.max(s.joinedSince, s.people[ref].since) < 5000 || !lack || !s.inbox.joined) return;
-      var P = t - s.periodAt < 9000 ? s.period : 1500, relayed = s.via[ref] && riding; if (!riding || relayed) P = 5000;
-      if (P === 5000 ? t - s.upAt < P : t < s.upNext && s.upNext - t < 6000 || t - s.upAt < 250) return; if ((load() > 64 || t < s.calm - 15000) && t - s.upAt < 9000) return; s.upNext = t + P; s.upAt = t; // just before the referee packs his bundle
-      var l = relayed || !riding ? [] : pick(s.hist, Math.max(s.upT, T - 4000)); if (l.length) s.upT = l[l.length - 1].t; var b = l.length ? l[0].t : Math.round(T);
-      push(s.inbox, 'u', { f: s.id, t: b, s: thin(l, b), k: t }); billed(2, true); return;
+      if (reach(ref) || t - Math.max(s.linkAt, s.quietAt, s.joinedSince, s.refSince) > (t < s.calm ? 9000 : 5000)) { if (!s.lone) s.lone = t + (reach(ref) ? 0 : rnd(0, heads() * 300)); if (t > s.mute && t > s.lone && t > s.knockAt && !s.trackDue) { s.knockAt = t + rnd(1, 2) * (reach(ref) ? 4000 : heads() * 300 + 3000); knock(0); } } else s.lone = 0; return;
     }
-    var off = [], line = [], ups = 0, any = riding;
+    var off = [], line = [], any = riding;
     for (k in s.people) if (k !== s.id) {
       var o = s.people[k], dark = !isOpen(k) && !s.via[k] && (!o.rtc || !s.rtc || t - o.since > 5000), need = t - (s.needs[k] || 0) < 12000;
       if (dark || need && !isOpen(k)) { var bx = s.boxes[k]; if (!bx) { if (t >= s.restOnly && t - (s.links[k] || 0) > 5000) { s.links[k] = t; bx = s.boxes[k] = topicOf(s.topic + ':i:' + k); bx.keep = true; joinTopic(bx); } } else bx.keep = true; off.push(k); }
       else { if (s.boxes[k] && s.boxes[k].keep) { s.boxes[k].keep = false; if (s.boxes[k].joined) dropBox(k); } if (need) line.push(k); }
-      if (t - (s.ups[k] || 0) < 4000) ups++;
       if (s.riders[k] && mono() - s.riders[k].at < 3000) any = true;
     }
-    s.frames = off.length > 0; if (!s.frames) { s.words.forEach(function (d) { if (d.f === s.id) s.out.push({ d: d, at: t, up: 0 }); }); s.words = []; s.soft = []; }
-    if (!off.length && !line.length) { s.per = 0; return; }
-    // the pause counts from anybody's last frame: after a cut several phones may believe for a while that they are the referee
-    // the budget: a frame costs one per person, what the riders hand in costs 2 each. Never two frames closer than the pause, whatever happens
-    var N = heads(), few = 2 * off.length < N, cost = 2 * ups + Math.min(2 * off.length, N), slow = t < s.calm, per = any ? Math.max(slow ? 3000 : 450, Math.min(4000, Math.round(cost / Math.max(18, (slow ? 24 : 50 - Math.max(0, N - 18) * 1.5) - words()) * 1000))) : 3000;
-    per = any && s.per ? Math.round(Math.max(s.per * .85, Math.min(s.per * 1.2, per))) : per; var gap = few ? 350 : N * (slow ? 60 : N > 20 ? 45 : 40), plan_ = t - s.planAt >= s.perWas - 25;
-    if (t - s.bunAt < gap || !plan_ && !s.words.length) return; if (off.length && load() + N > (slow ? 60 : 84) && t - s.bunAt < (slow ? 6000 : 3000)) return; s.bunAt = t;
-    var d = { f: s.id, a: Math.round(T), l: off.filter(function (k) { return s.boxes[k] && s.boxes[k].joined; }) }, n = 0, news = false;
-    if (s.words.length) { d.m = []; news = true; while (s.words.length && d.m.length < 24 && (n += size(s.words[0])) < 40000) d.m.push(s.words.shift()); }
-    if (plan_) {
-      s.per = any ? per : 0; s.perWas = per; s.planAt = t; var r = [], c = {}; if (s.soft.length) { d.m = (d.m || []).concat(s.soft.splice(0, 12)); news = true; s.soft = []; }
-      if (!slow || t > s.calm - 15000) { if (riding) add(s.id, s.hist); for (k in s.riders) add(k, s.riders[k].buf); }
-      for (k in s.clocks) c[k] = s.clocks[k].map(Math.round); s.clocks = map(); d.q = 1; d.p = per; d.u = ups; d.r = r; d.k = c; d.h = keys(30000, 40);
+    var o2 = order(), yield_ = t - s.otherAt < 4000 && o2.indexOf(s.other) >= 0 && o2.indexOf(s.other) < o2.indexOf(s.id) && s.otherAt > s.refSince + 1500;
+    s.frames = off.length > 0 && !yield_; if (!s.frames) { s.words.forEach(function (d) { if (d.f === s.id) s.out.push({ d: d, at: t, up: 0 }); }); s.words = []; s.soft = []; }
+    if (yield_ || !off.length && !line.length) { s.per = 0; return; }
+    // two may speak for a moment when the referee changes: each then takes little more than half
+    // the book decides when: what may still land in the same second, this frame and what it allows must stay within the budget
+    var N = ears(), news = s.words.length || s.soft.length || off.length && (s.post.length || Object.keys(s.want).length), free = MAX * 9, gap = off.length ? news ? 600 : any ? 700 : 900 : 450, slow = t < s.calm; for (k in s.want) if (t - s.want[k] > 40000) delete s.want[k];
+    if (t - s.bunAt < gap) return;
+    if (off.length && t - s.lastFrame > 6000) { if (!s.listen || t - s.listen > 4000) s.listen = t + (t - s.refSince < 4000 ? rnd(100, 700) : rnd(300, 1800)); if (t < s.listen) return; }   // the first word: listen whether somebody else speaks already
+    var g = [], sign = [], cost = 0, each = 2, linked = off.filter(function (k) { return s.boxes[k] && s.boxes[k].joined; });
+    if (off.length) {
+      free = (t - s.otherAt < 4000 || t - s.refSince < 3000 && t - s.joinedSince > 8000 || t - s.listen < 3500 ? 46 : N > heads() || Object.keys(s.want).length ? 60 : BUDGET) - owe() - N; if (open_('f')) return;
+      var call = linked.filter(function (k) { return !open_('u', k); }).sort(function (a, b) { return (s.called[a] || 0) - (s.called[b] || 0); }); each = t - s.refSince < 70000 && s.refWas ? 3 : 2; var least = each * Math.min(call.length, 8);   // the referee before me may hang on and still listen to every inbox
+      if (!news && free < least && !Object.keys(s.want).length) return;
+      var who = Object.keys(s.want).filter(function (k) { return !s.pres[k] || s.people[k]; }).concat(slow ? Object.keys(s.people).filter(function (k) { return k !== s.id && !s.pres[k] && !s.want[k]; }) : []).filter(function (k) { return !open_('t', k) && t - (s.signed[k] || 0) > 4000; }).sort(function (a, b) { return (s.signed[a] || 0) - (s.signed[b] || 0); });
+      if (who.length) { least = Math.min(least, 4); if (free < N + 2 + least && t - s.bunAt < 2600) return; }
+      if (free < 0) return;
+      while (who.length && sign.length < 1 && free - N - 2 >= least) { k = who.shift(); s.signed[k] = t; sign.push(k); free -= N + 2; cost += N + 2; }
+      while (call.length && free >= each) { k = call.shift(); s.called[k] = t; g.push(k); free -= each; cost += each; }
     }
+    if (s.lastFrame && t - s.lastFrame < 5000) s.per = Math.round(s.per ? s.per * .7 + (t - s.lastFrame) * .3 : t - s.lastFrame); s.lastFrame = s.bunAt = t;
+    var d = { f: s.id, a: Math.round(T), c: slow ? s.calm - t : 0, l: linked }, n = 0, r = [], c = {}; news = false;
+    if (s.words.length) { d.m = []; news = true; while (s.words.length && d.m.length < 24 && (n += size(s.words[0])) < 40000) d.m.push(s.words.shift()); }
+    if (s.soft.length) { d.m = (d.m || []).concat(s.soft.splice(0, 12)); s.soft = []; }
+    if (off.length) { s.post = s.post.filter(function (x) { return t - x.at < 12000; }); if (s.post.length) d.o = s.post.splice(0, 10).map(function (x) { return [x.from || s.id, x.to, x.d]; }); }
+    if (riding) add(s.id, s.hist); for (k in s.riders) add(k, s.riders[k].buf);
+    for (k in s.clocks) c[k] = s.clocks[k].map(Math.round); s.clocks = map(); d.p = Math.max(450, Math.min(4000, s.per || 1300)); d.r = r; d.k = c; d.h = keys(30000, 40).concat(s.echo.splice(0)); if (g.length) d.g = g; if (sign.length) d.i = sign; if (cost) d.u = cost;
     function add(id, buf) { var l = pick(buf, Math.max(s.bunT[id] || 0, T - 4000)); if (!l.length) return; s.bunT[id] = l[l.length - 1].t; r.push([id, l[0].t, thin(l, l[0].t)]); }
     for (k in s.peers) if (isOpen(k)) ctl(s.peers[k], { k: 'b', d: d });
     if (!off.length) return;
-    if (few && !news && d.l.length === off.length) off.forEach(function (k) { push(s.boxes[k], 'b', d); billed(2, true); }); else { var no = push(s.room, 'b', d); billed(N, true); if (news && no) s.unacked[no] = { at: t, many: d.m.filter(function (x) { return !x.s; }) }; }
-    if (ups && plan_) s.load.push([t, 2 * ups, true]);
+    var no = push(s.room, 'b', d); if (!no) return; billed(N, true); if (cost) s.load.push([t, cost, true]);
+    if (s.acks || s.unsure < 3) { book('f', no, N); if (!s.acks) s.unsure++; } else book('f', no, N, true);                              // a service that confirms nothing: count from now
+    g.forEach(function (k) { book('u', k, each); }); sign.forEach(function (k) { book('t', k, N + 2); });
+    if (news) s.unacked[no] = { at: t, many: d.m.filter(function (x) { return !x.s; }) };
   }
 
   /* ---------- the clockwork ---------- */
   function tick() {
     var s = S, t = Date.now(), k, p; if (!s) return;
+    if (t - s.tickAt > 250) s.mute = t + rnd(150, 600);                                       // this phone stood still: first hear what the others said meanwhile
     if (t - s.tickAt > 3500 || t < s.tickAt - 1000) wake(); s.tickAt = t;
     if (refId() !== s.id && s.synced) { var d = s.goal - s.off; s.off += Math.max(-4, Math.min(4, d)); }
     flush(); posts(); if (s.rest.length) rest();
-    if (s.trackDue && t > s.trackDue && s.joined && (t < s.calm ? myTurn(heads() * 50) && load() < 45 : load() < 40 || t - s.trackDue > 9000)) track();
+    if (s.trackDue && t > s.trackDue && s.joined) signing();
     if (s.ws) { // is the line to the service still there?
       if (s.opening && t - s.opening > 9000) return lost();
       if (s.beatWait && t > s.beatWait) return lost();
@@ -557,7 +618,8 @@
     for (k in s.people) if (!s.pres[k] && k !== s.id || s.full) { peopleChanged(); break; }
     for (k in s.peers) { p = s.peers[k]; if (p.open) { if (t - p.lastIn > 6000) { drop(p); p.next = t + rnd(200, 900); if (!(s.id < k)) p.beg = 1; } else if (t - (p.pingAt || 0) > 950) { p.pingAt = t; ping(p); } } }
     plan(); relays();
-    var ref = refId(); if (ref !== s.id && !isOpen(ref) && t - s.clockAt > (s.synced ? 45000 : 4000) && (s.joined || path(ref)) && s.people[ref]) { s.clockAt = t; sig(ref, { t: t }); }
+    var ref = refId(); if (ref !== s.id && !isOpen(ref) && t - s.clockAt > (s.synced ? 45000 : 4000) && (path(ref) || s.joined && t - s.anyAt > 10000) && s.people[ref]) { s.clockAt = t + (path(ref) ? 0 : rnd(0, heads() * 250)); sig(ref, { t: t }); }
+    if (s.askDue && t > s.askDue) { s.askDue = 0; for (k in s.miss) if (s.seen[k]) delete s.miss[k]; if (Object.keys(s.miss).length && (s.people[s.askWho] || isOpen(s.askWho))) ask(s.askWho); }
     if (s.askAt && t > s.askAt) { s.askAt = s.askMore ? t + rnd(2500, 3500) : 0; s.askMore = 0; var l = Object.keys(s.peers).filter(isOpen), w = l.length ? l[Math.floor(rnd(0, l.length))] : ref !== s.id ? ref : order().filter(function (x) { return x !== s.id; })[0]; if (w) ask(w); }
     if (t - s.sweep > 10000) { s.sweep = t; s.early = map(); for (k in s.seen) if (t - s.seen[k] > 150000) delete s.seen[k]; for (k in s.miss) if (s.seen[k] || t - s.miss[k] > 25000) delete s.miss[k]; for (k in s.unacked) if (t - s.unacked[k].at > KEEP_MS) delete s.unacked[k]; s.log = s.log.filter(function (x) { return t - x.at < KEEP_MS; }); for (k in s.told_) if (t - s.told_[k] > 9000) delete s.told_[k]; for (k in s.told) if (!s.people[k]) delete s.told[k]; }
     s.meter.push([t, s.sentN, s.recvN]); while (s.meter.length > 11) s.meter.shift();
@@ -589,9 +651,9 @@
       topic: o.topic, id: o.id, meta: o.meta === undefined ? null : o.meta, url: (o.url || HOST).replace(/\/+$/, ''), key: o.key || KEY, ice: o.ice || STUN, boot: Math.random().toString(36).slice(2, 7) || 'x',
       room: topicOf(o.topic, true), inbox: topicOf(o.topic + ':i:' + o.id), boxes: map(), rtc: typeof window.RTCPeerConnection === 'function', ref: 0, ws: null, wsT: 0, tries: 0, status: '', joined: false, everJoined: false, joinedSince: t, calm: 0, opening: 0, gone: 0,
       pres: map(), people: map(), pubSig: '', tracked: false, tracks: [], trackDue: 0, t: t, blocked: map(), rates: map(), referee: null, full: false,
-      seq: 0, hold: 0, out: [], unacked: map(), log: [], seen: map(), miss: map(), told: map(), told_: map(), bossTill: 0, waitTill: 0, asked: 0, askAt: 0, askMore: 0, rest: [], restOnly: 0, post: [], postRate: bucket(3, 3), slow: bucket(.25, 1), softRate: bucket(.5, 2),
+      seq: 0, hold: 0, out: [], unacked: map(), log: [], seen: map(), miss: map(), told: map(), told_: map(), bossTill: 0, refSince: 0, waitTill: 0, asked: 0, askDue: 0, askWho: null, other: null, otherAt: 0, askAt: 0, askMore: 0, rest: [], restOnly: 0, post: [], postRate: bucket(3, 3), slow: bucket(.25, 1), softRate: bucket(.5, 2),
       off: lastOff, goal: 0, synced: false, ticks: [], ticksOf: null, clockAt: 0, clocks: map(), peers: map(), via: map(), riders: map(), hist: [], posAt: 0, needs: map(), ups: map(), links: map(), bunT: map(), bunAt: 0, planAt: 0, frameAt: 0, linked: false, frames: false, words: [], soft: [], handAt: 0, per: 0, perWas: 0, upNext: 0, upAt: 0, upT: 0, period: 1500, periodAt: 0, relAt: 0, relays: 0, relayN: 0, early: map(),
-      load: [], sentN: 0, recvN: 0, meter: [], tickAt: t, slowAt: 0, sweep: t, wakeAt: 0, cutAt: 0, beatAt: t, beatWait: 0
+      load: [], sentN: 0, recvN: 0, meter: [], tickAt: t, slowAt: 0, sweep: t, wakeAt: 0, led: [], acks: 0, unsure: 0, want: map(), signed: map(), called: map(), echo: [], softOut: [], anyAt: 0, quietAt: 0, linkAt: 0, knockAt: 0, lone: 0, lastSign: 0, signedOnce: false, listen: 0, mute: 0, refWas: null, heardSign: [], postAt: 0, lastFrame: 0, cutAt: 0, beatAt: t, beatWait: 0
     };
     s.softRate(); listen(true); s.timer = setInterval(tick, 50); s.wsT = setTimeout(connect, rnd(0, 250)); setStatus('connecting');
   };
@@ -607,7 +669,7 @@
   api.setPos = setPos; api.sample = sample; api.latest = latest; api.now = now; api.people = people;
   api.synced = function () { return !!S && (S.synced || S.joined && refId() === S.id); };
   api.setReferee = function (id) { if (S && S.referee !== id) { var t = Date.now(); if (refId() === S.id) S.bossTill = t + 4000; if (S.frames || t - S.frameAt < 8000) S.waitTill = t + 2500;   // the others say nothing to the room until the new one speaks
-     S.words.forEach(function (d) { S.out.push({ d: d, at: Date.now(), up: 0 }); }); S.words = []; S.referee = id || null; S.clockAt = Date.now() - (S.synced ? 45000 : 4000) + rnd(300, S.synced ? 9000 : 3000); S.per = 0; S.bunAt = t; S.planAt = 0; S.frameAt = 0; S.linked = false; S.frames = false; S.out.forEach(function (x) { x.up = 0; }); } };
+     S.words.forEach(function (d) { S.out.push({ d: d, at: Date.now(), up: 0 }); }); S.words = []; S.refWas = S.referee && S.referee !== S.id ? S.referee : null; S.referee = id || null; S.clockAt = Date.now() - (S.synced ? 45000 : 4000) + rnd(300, S.synced ? 9000 : 3000); S.per = 0; S.refSince = t; S.bunAt = t + rnd(0, 700); S.planAt = 0; S.frameAt = 0; S.linked = false; S.frames = false; S.out.forEach(function (x) { x.up = 0; }); } };
   api.direct = function (id) { return !!S && isOpen(id); };
   /** ms since anything was heard of him, by whatever way */
   api.heard = function (id) { return !S ? Infinity : id === S.id ? 0 : S.people[id] ? Date.now() - S.people[id].heard : Infinity; };
