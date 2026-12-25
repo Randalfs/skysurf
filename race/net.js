@@ -164,8 +164,9 @@
   function signing() {
     var s = S, t = Date.now(), N = ears(), ref = refId();
     if (ref === s.id && !api.PAID && (s.signedOnce || t - s.otherAt > 4000)) { if (owe() + N + 2 <= BUDGET) { book('t', s.id, N + 2); track(); } return; }
-    if (t - s.anyAt < 7500 && !api.PAID) { if (t > s.knockAt && (reach(ref) || !s.linked || !managed())) { s.knockAt = t + rnd(4000, 8000); knock(1); } return; }          // linked: it goes with what I hand in
-    if (t < s.calm && t - s.joinedSince < 8000) return;                                                                              // the referee comes back first and calls everybody
+    if (t - s.anyAt < 7500 && !api.PAID) { s.waited = true; if (t > s.knockAt && (reach(ref) || !s.linked || !managed())) { s.knockAt = t + rnd(4000, 8000); knock(1); } return; }          // linked: it goes with what I hand in
+    if (t < s.calm && t - s.joinedSince < 8000) { s.waited = true; return; }                                                              // the referee comes back first and calls everybody
+    if (s.waited && !api.PAID) { s.waited = false; s.trackDue = t + rnd(200, 400 * MAX); return; }                                     // many may have waited for this moment
     if (api.PAID || t > s.mute && load() + N <= 42) track(); else s.trackDue = t + rnd(200, patience());
   }
   function metaOf(k) { var a = S.pres[k], best = null; if (a) for (var r in a) if (!best || a[r].t >= best.t) best = a[r]; return best; }
@@ -653,7 +654,7 @@
       pres: map(), people: map(), pubSig: '', tracked: false, tracks: [], trackDue: 0, t: t, blocked: map(), rates: map(), referee: null, full: false,
       seq: 0, hold: 0, out: [], unacked: map(), log: [], seen: map(), miss: map(), told: map(), told_: map(), bossTill: 0, refSince: 0, waitTill: 0, asked: 0, askDue: 0, askWho: null, other: null, otherAt: 0, askAt: 0, askMore: 0, rest: [], restOnly: 0, post: [], postRate: bucket(3, 3), slow: bucket(.25, 1), softRate: bucket(.5, 2),
       off: lastOff, goal: 0, synced: false, ticks: [], ticksOf: null, clockAt: 0, clocks: map(), peers: map(), via: map(), riders: map(), hist: [], posAt: 0, needs: map(), ups: map(), links: map(), bunT: map(), bunAt: 0, planAt: 0, frameAt: 0, linked: false, frames: false, words: [], soft: [], handAt: 0, per: 0, perWas: 0, upNext: 0, upAt: 0, upT: 0, period: 1500, periodAt: 0, relAt: 0, relays: 0, relayN: 0, early: map(),
-      load: [], sentN: 0, recvN: 0, meter: [], tickAt: t, slowAt: 0, sweep: t, wakeAt: 0, led: [], acks: 0, unsure: 0, want: map(), signed: map(), called: map(), echo: [], softOut: [], anyAt: 0, quietAt: 0, linkAt: 0, knockAt: 0, lone: 0, lastSign: 0, signedOnce: false, listen: 0, mute: 0, refWas: null, heardSign: [], postAt: 0, lastFrame: 0, cutAt: 0, beatAt: t, beatWait: 0
+      load: [], sentN: 0, recvN: 0, meter: [], tickAt: t, slowAt: 0, sweep: t, wakeAt: 0, led: [], acks: 0, unsure: 0, want: map(), signed: map(), called: map(), echo: [], softOut: [], anyAt: 0, quietAt: 0, linkAt: 0, knockAt: 0, lone: 0, lastSign: 0, signedOnce: false, listen: 0, mute: 0, waited: false, refWas: null, heardSign: [], postAt: 0, lastFrame: 0, cutAt: 0, beatAt: t, beatWait: 0
     };
     s.softRate(); listen(true); s.timer = setInterval(tick, 50); s.wsT = setTimeout(connect, rnd(0, 250)); setStatus('connecting');
   };
