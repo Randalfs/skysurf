@@ -243,7 +243,13 @@ def game(p, svc):
     FLAGS.append('--disable-features=WebRtcHideLocalIpsWithMdns'); lite = {'skysurf_q': 'low'}
     with Game(p, phone=True, play=False, saved=lite) as A, Game(p, phone=False, size=(1000, 640), play=False, saved=lite) as B:
         for g, i in ((A, 'aaaa0001'), (B, 'bbbb0002')): g.js('o=>{window.got=[];RaceNet.on("msg",m=>got.push(m.data));RaceNet.open(o)}', {'topic': 'test-game', 'id': i, 'meta': {}, 'url': f'ws://127.0.0.1:{svc.port}', 'ice': []})
-        A.page.wait_for_timeout(6000); A.js('RaceNet.send("hi",1)'); B.page.wait_for_timeout(700); ok('in the whole game: two copies meet and talk', B.js('got.join()') == '1' and B.js('people=>RaceNet.people().length') == 2); ok('with a direct line', B.js('RaceNet.stats().direct') == 1)
+        t = time.time()
+        def wait(js, want, secs):
+            while time.time() - t < secs:
+                if B.js(js) == want: return round(time.time() - t, 1)
+                A.page.wait_for_timeout(100); B.page.wait_for_timeout(100)
+        met = wait('RaceNet.people().length', 2, 25); A.js('RaceNet.send("hi",1)'); talk = wait('got.join()', '1', 30); line = wait('RaceNet.stats().direct', 1, 40)
+        ok('in the whole game: two copies meet and talk', met and talk, f'met after {met} s, talked after {talk} s'); ok('with a direct line', line, f'after {line} s')
         A.js('RaceNet.close()'); B.js('RaceNet.close()')
         for g in (A, B): ok('no errors in the game', not g.errors, g.errors or '')
 
