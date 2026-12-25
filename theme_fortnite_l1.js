@@ -1,251 +1,137 @@
-/* FORTNITE - valley floor layer 1 (band d = 3000..6500 from the course, both sides).
-   Low cartoon vegetation and ground detail on the bare grass floor: round trees in clumps, cone pines, bushes,
-   lavender boulders, ponds with boulder and bush rims, field quilts and flower dots inside the quilts and around ponds.
-   Wraps the base 'fortnite' theme (theme_fortnite.js) and adds one THREE.Group of nine InstancedMesh draw calls.
-   Every object clears the course by BAND_LO plus its own footprint, and its top stays under the lowest course point
-   within reach minus 700 and under 1200 above the floor, so nothing enters the flight space. No shadows, no
-   animation, no textures, no per-frame work. The teardown removes the group and disposes every geometry, material
-   and InstancedMesh created here. */
+/* Shared kit of two worlds, Isla de Colores (theme_fortnite.js) and Mundo de Bloques (theme_minecraft.js).
+   Everything is made in code: no models, no pictures to download. All scenery of a world shares one material and is packed into a few big meshes,
+   so a whole world costs about ten drawing steps. Scenery is placed by measuring: never closer than CLEAR to the riding line, never between the rider and the next stretch of track. */
 (function () {
   'use strict';
-  var list = window.ThemePack || [], base = null, i;
-  for (i = 0; i < list.length; i++) if (list[i].id === 'fortnite') base = list[i];
-  if (!base || typeof base.apply !== 'function' || base.__l1) return;
-  base.__l1 = true;
-  var orig = base.apply;
-  base.apply = function (ctx) {
-    var d1 = orig.call(this, ctx), d2 = null;
-    try { d2 = build(ctx); } catch (e) { console.error('fortnite l1', e); }
-    return function () {
-      try { if (typeof d1 === 'function') d1(); } catch (e) {}
-      try { if (typeof d2 === 'function') d2(); } catch (e) {}
-    };
-  };
+  var T = window.THREE; if (!T) return;
+  var CLEAR = 2850, FAR = 36000;
 
-  var TAU = Math.PI * 2;
-  var BAND_LO = 3000, BAND_HI = 6500, FLOOR_OFF = 2500, CAP_GAP = 700, MAX_TOP = 1200, SINK = 20, SEED = 5101;
-  /* palette from theme_fortnite.js: dark/light canopy pairs, trunks, lavender rock, crate/quilt colours, flowers */
-  var TREE_PAIRS = [[0x2fd35a, 0x6af07a], [0x1fbf9a, 0x66f0c0], [0xff9a3a, 0xffd23a], [0xff5aa8, 0xffa0d0]];
-  var TRUNKS = [0x8a5230, 0x9a5a2e, 0xb06a34];
-  var TEAL = [0x1fbf9a, 0x66f0c0];
-  var BUSHES = [0x2fd35a, 0x6af07a, 0xff5aa8, 0xffa0d0];
-  var ROCKS = [0x9e80d9, 0x7352b3, 0xc4cbe8];
-  var QUILTS = [0xffd23a, 0xff9a3a, 0x6af07a, 0xffa0d0];
-  var FLOWERS = [0xffe14a, 0xff3d8a, 0xffffff, 0x2fd0ff];
-  var POND_COL = 0x2fb8ff, POND_EMI = 0x1a6fb0;
-  var KINDS = ['trunk', 'lower', 'upper', 'cone', 'bush', 'rock', 'pond', 'quilt', 'flower'];
+  function rng(seed) { var s = seed % 2147483647; if (s <= 0) s += 2147483646; return function () { return (s = s * 16807 % 2147483647) / 2147483647; }; }
+  function rgb(h) { return [h >> 16 & 255, h >> 8 & 255, h & 255]; }
+  function mix(a, b, t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function smooth(a, b, x) { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
 
-  function prng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-  function pick(arr, r) { return arr[Math.floor(r() * arr.length)]; }
-  /* largest height factor (<= 1) that keeps a total height Htot inside the room avail and the 1200 cap */
-  function fitK(Htot, avail) { return Math.min(1, avail / Htot, MAX_TOP / Htot); }
-
-  function build(ctx) {
-    var T = ctx.THREE || window.THREE, RAW = ctx.path;
-    if (!T || !RAW || RAW.length < 8) return null;
-    var pts = [], q, PL, floorY = 1e18, n, k, c, t, tries, l;
-    for (q = 0; q < RAW.length; q++) {
-      var Pt = RAW[q];
-      if (Pt && Pt.p && Pt.r && isFinite(Pt.p[0]) && isFinite(Pt.p[1]) && isFinite(Pt.p[2]) && isFinite(Pt.r[0]) && isFinite(Pt.r[2])) pts.push(Pt);
-    }
-    PL = pts.length;
-    if (PL < 8) return null;
-    for (q = 0; q < PL; q++) if (pts[q].p[1] < floorY) floorY = pts[q].p[1];
-    floorY -= FLOOR_OFF;
-
-    var rnd = prng(SEED), group = new T.Group(), geos = [], mats = [], ims = [], REC = {}, quilts = [], ponds = [];
-    for (k = 0; k < KINDS.length; k++) REC[KINDS[k]] = [];
-
-    /* nearest course point to (x,z), and the lowest course point within reach */
-    function scan(x, z, reach) {
-      var best = 1e18, minY = 1e18, bi = 0, lim = reach * reach, n2, dx, dz, d, Qp;
-      for (n2 = 0; n2 < PL; n2++) {
-        Qp = pts[n2]; dx = x - Qp.p[0]; dz = z - Qp.p[2]; d = dx * dx + dz * dz;
-        if (d < best) { best = d; bi = n2; }
-        if (d < lim && Qp.p[1] < minY) minY = Qp.p[1];
-      }
-      return { d: Math.sqrt(best), i: bi, minY: minY };
-    }
-    /* room above the floor at (x,z) for a footprint of radius R, or null when the band or the height test fails */
-    function probe(x, z, R) {
-      var s = scan(x, z, BAND_HI + R + 3000);
-      if (!(s.d - R >= BAND_LO && s.d + R <= BAND_HI)) return null;
-      var avail = (s.minY - CAP_GAP) - floorY;
-      return avail >= 300 ? avail : null;
-    }
-    /* point on the course's right-hand side (side = +1) or left (side = -1), lat units out from path index idx */
-    function offsetFrom(idx, side, lat) {
-      var Qp = pts[idx], rx = Qp.r[0], rz = Qp.r[2], rl = Math.sqrt(rx * rx + rz * rz) || 1, f = side * lat / rl;
-      return { x: Qp.p[0] + rx * f, z: Qp.p[2] + rz * f };
-    }
-    /* test one exact position */
-    function tryAt(x, z, R) {
-      var av = probe(x, z, R);
-      return av === null ? null : { x: x, z: z, av: av };
-    }
-    /* random course index (uniform along the whole course), random side, lat in [lo, hi]; a few tries */
-    function spot(lo, hi, R, n3) {
-      for (var t2 = 0; t2 < n3; t2++) {
-        var o = offsetFrom(Math.floor(rnd() * PL), rnd() < 0.5 ? -1 : 1, lo + rnd() * (hi - lo));
-        var s2 = tryAt(o.x, o.z, R);
-        if (s2) return s2;
-      }
-      return null;
-    }
-    /* record: [x, y, z, sx, sy, sz, yaw, colour or null] */
-    function put(kind, x, y, z, sx, sy, sz, yaw, col) { REC[kind].push([x, y, z, sx, sy, sz, yaw, col]); }
-
-    var base0 = floorY - SINK, cen, cnt, pair, ang, rad, x, z, h, hh, fr, av, sp, rb, rr, qw, qd, qr, qa, pr, ph, a, rbr, rad2;
-
-    /* 1. round trees: 90 clumps of 4..7 trees within 450 units, every tree tested on its own */
-    for (c = 0; c < 90; c++) {
-      cen = offsetFrom(Math.floor(rnd() * PL), rnd() < 0.5 ? -1 : 1, 3600 + rnd() * 2300);
-      cnt = 4 + Math.floor(rnd() * 4);
-      pair = pick(TREE_PAIRS, rnd);
-      for (t = 0; t < cnt; t++) {
-        for (tries = 0; tries < 3; tries++) {
-          ang = rnd() * TAU; rad = Math.sqrt(rnd()) * 450;
-          x = cen.x + Math.cos(ang) * rad; z = cen.z + Math.sin(ang) * rad;
-          h = 500 + rnd() * 600;
-          av = probe(x, z, h * 0.4);
-          if (av === null) continue;
-          hh = h * fitK(h * 1.12, av);
-          put('trunk', x, base0, z, hh * 0.16, hh * 0.55, hh * 0.16, 0, pick(TRUNKS, rnd));
-          put('lower', x, base0 + hh * 0.62, z, hh * 0.36, hh * 0.30, hh * 0.36, 0, pair[0]);
-          put('upper', x + hh * 0.1, base0 + hh * 0.9, z, hh * 0.26, hh * 0.22, hh * 0.26, 0, pair[1]);
-          break;
-        }
-      }
-    }
-
-    /* 2. cone pines: 220 single pines, three stacked teal cones each on a trunk */
-    for (n = 0; n < 220; n++) {
-      h = 600 + rnd() * 600;
-      sp = spot(3000, 6500, h * 0.4, 3);
-      if (!sp) continue;
-      hh = h * fitK(h * 1.18, sp.av);
-      put('trunk', sp.x, base0, sp.z, hh * 0.16, hh * 0.55, hh * 0.16, 0, pick(TRUNKS, rnd));
-      for (l = 0; l < 3; l++) {
-        rr = hh * (0.38 - l * 0.09);
-        put('cone', sp.x, base0 + hh * (0.45 + l * 0.22), sp.z, rr, hh * 0.36, rr, 0, TEAL[l % 2]);
-      }
-    }
-
-    /* 3. bushes: squashed spheres sitting on the floor */
-    for (n = 0; n < 400; n++) {
-      rb = 90 + rnd() * 130;
-      sp = spot(3000, 6500, rb, 3);
-      if (!sp) continue;
-      put('bush', sp.x, floorY + rb * 0.25, sp.z, rb, rb * 0.7, rb, 0, pick(BUSHES, rnd));
-    }
-
-    /* 4. lavender boulders with random yaw */
-    for (n = 0; n < 260; n++) {
-      rr = 120 + rnd() * 260;
-      sp = spot(3000, 6500, rr, 3);
-      if (!sp) continue;
-      put('rock', sp.x, floorY + rr * 0.32, sp.z, rr, rr * 0.8, rr, rnd() * TAU, pick(ROCKS, rnd));
-    }
-
-    /* 5. ponds: 26 discs sunk 4 below the floor, top 20 above it, each with 8 boulders and 6 bushes on its rim */
-    for (n = 0; n < 26; n++) {
-      pr = 500 + rnd() * 400;
-      sp = spot(3000, 6500, pr + 250, 4);
-      if (!sp) continue;
-      ponds.push({ x: sp.x, z: sp.z, r: pr });
-      put('pond', sp.x, floorY + 8, sp.z, pr, 24, pr, 0, null);
-      ph = rnd() * TAU;
-      for (k = 0; k < 8; k++) {
-        a = ph + k / 8 * TAU + (rnd() - 0.5) * 0.3; rad2 = pr + 40 + rnd() * 120; rbr = 120 + rnd() * 140;
-        var rimB = tryAt(sp.x + Math.cos(a) * rad2, sp.z + Math.sin(a) * rad2, rbr);
-        if (rimB) put('rock', rimB.x, floorY + rbr * 0.32, rimB.z, rbr, rbr * 0.8, rbr, rnd() * TAU, pick(ROCKS, rnd));
-      }
-      for (k = 0; k < 6; k++) {
-        a = ph + (k + 0.5) / 6 * TAU + (rnd() - 0.5) * 0.3; rad2 = pr + 200 + rnd() * 120; rb = 90 + rnd() * 70;
-        var rimL = tryAt(sp.x + Math.cos(a) * rad2, sp.z + Math.sin(a) * rad2, rb);
-        if (rimL) put('bush', rimL.x, floorY + rb * 0.25, rimL.z, rb, rb * 0.7, rb, 0, pick(BUSHES, rnd));
-      }
-    }
-
-    /* 6. field quilts: flat coloured boxes, top 26 above the floor, half diagonal as footprint */
-    for (n = 0; n < 40; n++) {
-      qw = 500 + rnd() * 400; qd = 500 + rnd() * 400; qr = Math.sqrt(qw * qw + qd * qd) / 2; qa = rnd() * TAU;
-      sp = spot(3000, 6500, qr, 4);
-      if (!sp) continue;
-      put('quilt', sp.x, floorY + 11, sp.z, qw, 30, qd, qa, pick(QUILTS, rnd));
-      quilts.push({ x: sp.x, z: sp.z, w: qw, d: qd, a: qa });
-    }
-
-    /* 7. flower dots: resting on the floor, mostly inside the quilts, the rest around the ponds */
-    for (n = 0; n < 500; n++) {
-      fr = 35 + rnd() * 25;
-      var fx, fz, useQ = quilts.length > 0 && (rnd() < 0.7 || ponds.length === 0);
-      if (useQ) {
-        var Qd = quilts[Math.floor(rnd() * quilts.length)];
-        var u = (rnd() - 0.5) * Qd.w * 0.9, v = (rnd() - 0.5) * Qd.d * 0.9, ca = Math.cos(Qd.a), sa = Math.sin(Qd.a);
-        fx = Qd.x + u * ca + v * sa; fz = Qd.z - u * sa + v * ca;
-      } else if (ponds.length > 0) {
-        var Pd = ponds[Math.floor(rnd() * ponds.length)], an = rnd() * TAU, dd = Pd.r + 80 + rnd() * 320;
-        fx = Pd.x + Math.cos(an) * dd; fz = Pd.z + Math.sin(an) * dd;
-      } else continue;
-      if (!tryAt(fx, fz, 60)) continue;
-      put('flower', fx, floorY + fr * 0.6, fz, fr, fr, fr, 0, pick(FLOWERS, rnd));
-    }
-
-    /* geometry and materials: one unit geometry per shape, one white lambert shared by all instance-coloured meshes */
-    function G(geo) { geos.push(geo); return geo; }
-    var trunkGeo = G(new T.CylinderGeometry(0.5, 0.8, 1, 6)); trunkGeo.translate(0, 0.5, 0);
-    var canopyGeo = G(new T.SphereGeometry(1, 7, 5));
-    var coneGeo = G(new T.ConeGeometry(1, 1.6, 7));
-    var bushGeo = G(new T.SphereGeometry(1, 6, 4));
-    var rockGeo = G(new T.DodecahedronGeometry(1, 0));
-    var pondGeo = G(new T.CylinderGeometry(1, 1, 1, 20));
-    var quiltGeo = G(new T.BoxGeometry(1, 1, 1));
-    var flowerGeo = G(new T.SphereGeometry(1, 5, 3));
-    var mWhite = new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
-    var mPond = new T.MeshLambertMaterial({ color: POND_COL, emissive: POND_EMI, emissiveIntensity: 0.35, flatShading: true });
-    mats.push(mWhite, mPond);
-
-    var scPos = new T.Vector3(), scScl = new T.Vector3(), scQ = new T.Quaternion(), scM = new T.Matrix4(), scCol = new T.Color(), AXIS = new T.Vector3(0, 1, 0);
-    /* one InstancedMesh per shape: matrices and colours filled from the records, count = records (0 skips) */
-    function commit(kind, geo, mat) {
-      var recs = REC[kind], j, rec;
-      if (!recs.length) return;
-      var im = new T.InstancedMesh(geo, mat, recs.length);
-      for (j = 0; j < recs.length; j++) {
-        rec = recs[j];
-        scPos.set(rec[0], rec[1], rec[2]);
-        scQ.setFromAxisAngle(AXIS, rec[6]);
-        scScl.set(rec[3], rec[4], rec[5]);
-        scM.compose(scPos, scQ, scScl);
-        im.setMatrixAt(j, scM);
-        if (rec[7] !== null) im.setColorAt(j, scCol.setHex(rec[7]));
-      }
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      im.computeBoundingSphere();
-      im.castShadow = false; im.receiveShadow = false;
-      group.add(im); ims.push(im);
-    }
-    commit('trunk', trunkGeo, mWhite);
-    commit('lower', canopyGeo, mWhite);
-    commit('upper', canopyGeo, mWhite);
-    commit('cone', coneGeo, mWhite);
-    commit('bush', bushGeo, mWhite);
-    commit('rock', rockGeo, mWhite);
-    commit('pond', pondGeo, mPond);
-    commit('quilt', quiltGeo, mWhite);
-    commit('flower', flowerGeo, mWhite);
-
-    ctx.add(group);
-
-    return function () {
-      try { if (group.parent) group.parent.remove(group); } catch (e) {}
-      var a2;
-      for (a2 = 0; a2 < ims.length; a2++) { try { ims[a2].dispose(); } catch (e) {} }
-      for (a2 = 0; a2 < geos.length; a2++) { try { geos[a2].dispose(); } catch (e) {} }
-      for (a2 = 0; a2 < mats.length; a2++) { try { mats[a2].dispose(); } catch (e) {} }
-      ims.length = 0; geos.length = 0; mats.length = 0;
+  /* ---------- the track, seen from above ---------- */
+  function track(ctx) {
+    var p = ctx.path, n = p.length, L = [], i, j, seg = [], box = [1e9, 1e9, -1e9, -1e9], low = 1e9;
+    for (i = 0; i < n; i++) { var q = p[i].p; L.push([q[0], q[1], q[2]]); box[0] = Math.min(box[0], q[0]); box[1] = Math.min(box[1], q[2]); box[2] = Math.max(box[2], q[0]); box[3] = Math.max(box[3], q[2]); low = Math.min(low, q[1]); }
+    for (i = 0; i < n - 8; i += 4) for (j = i + 7; j < Math.min(n, i + 56); j += 6) seg.push([L[i][0], L[i][1] + 520, L[i][2], L[j][0], L[j][1] + 350, L[j][2]]);
+    return {
+      n: n, L: L, seg: seg, box: box, low: low,
+      /* a place beside the track; before the start and after the end the track is thought to go on straight */
+      at: function (i, lat, up) { var k = Math.max(0, Math.min(n - 1, Math.round(i))), q = p[k], e = (i - k) * 170; return [q.p[0] + q.f[0] * e + q.r[0] * lat, q.p[1] + (up || 0), q.p[2] + q.f[2] * e + q.r[2] * lat]; },
+      dist: function (x, z) { var m = 1e18; for (var i = 0; i < n; i += 2) { var a = L[i][0] - x, b = L[i][2] - z, d = a * a + b * b; if (d < m) m = d; } return Math.sqrt(m); },
+      /* distance of an upright drum (middle x z, radius r, from y0 to y1) from the riding line */
+      room: function (x, z, r, y0, y1) { var m = 1e18; for (var i = 0; i < n; i++) { var a = L[i][0] - x, b = L[i][2] - z, d = Math.max(0, Math.sqrt(a * a + b * b) - r), y = L[i][1] + 250, v = y < y0 ? y0 - y : y > y1 ? y - y1 : 0; d = d * d + v * v; if (d < m) m = d; } return Math.sqrt(m); },
+      /* would that drum stand between a rider and the track that comes next? */
+      hides: function (x, z, r, y0, y1) { r += 420; for (var i = 0; i < seg.length; i++) { var s = seg[i], a = s[3] - s[0], b = s[5] - s[2], t = ((x - s[0]) * a + (z - s[2]) * b) / (a * a + b * b); if (t < 0 || t > 1) continue; var u = s[0] + a * t - x, v = s[2] + b * t - z; if (u * u + v * v > r * r) continue; var y = s[1] + (s[4] - s[1]) * t; if (y > y0 - 350 && y < y1 + 350) return true; } return false; }
     };
   }
+
+  /* ---------- collects shapes; every corner: place, direction, colour, and in the fourth colour number what it is (0 solid, 64 cloud, 128 shines by itself, 255 water) ---------- */
+  function Build() { this.p = []; this.n = []; this.c = []; this.i = []; }
+  Build.prototype = {
+    corner: function (x, y, z, nx, ny, nz, c, k) { this.p.push(x, y, z); this.n.push(nx * 127, ny * 127, nz * 127, 0); this.c.push(c[0], c[1], c[2], k || 0); return this.p.length / 3 - 1; },
+    /* a sheet of rows x cols points; fn(row, col) gives a point, col(row, col) its colour. around: the last column meets the first. flip: turn it inside out */
+    sheet: function (rows, cols, fn, col, around, kind, flip) {
+      var b = this.p.length / 3, V = [], N = [], r, c, k, w = around ? cols : cols - 1, at = function (r, c) { return r * cols + c % cols; };
+      for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) { V.push(fn(r, c)); N.push([0, 0, 0]); }
+      for (r = 0; r < rows - 1; r++) for (c = 0; c < w; c++) {
+        var q = [at(r, c), at(r + 1, c), at(r + 1, c + 1), at(r, c + 1)], A = V[q[0]], B = V[q[1]], C = V[q[2]], D = V[q[3]], ux = C[0] - A[0], uy = C[1] - A[1], uz = C[2] - A[2], vx = D[0] - B[0], vy = D[1] - B[1], vz = D[2] - B[2], s = flip ? -1 : 1;
+        var n = [(uy * vz - uz * vy) * s, (uz * vx - ux * vz) * s, (ux * vy - uy * vx) * s]; for (k = 0; k < 4; k++) { N[q[k]][0] += n[0]; N[q[k]][1] += n[1]; N[q[k]][2] += n[2]; }
+        if (flip) this.i.push(b + q[0], b + q[2], b + q[1], b + q[0], b + q[3], b + q[2]); else this.i.push(b + q[0], b + q[1], b + q[2], b + q[0], b + q[2], b + q[3]);
+      }
+      /* points of a pole all lie on one spot: they share one direction */
+      [0, rows - 1].forEach(function (r) { var a = V[at(r, 0)], z = V[at(r, 1)]; if (Math.abs(a[0] - z[0]) + Math.abs(a[1] - z[1]) + Math.abs(a[2] - z[2]) > 1e-3) return; var s = [0, 0, 0], c; for (c = 0; c < cols; c++) for (k = 0; k < 3; k++) s[k] += N[at(r, c)][k]; for (c = 0; c < cols; c++) N[at(r, c)] = s; });
+      for (k = 0; k < V.length; k++) { var l = Math.sqrt(N[k][0] * N[k][0] + N[k][1] * N[k][1] + N[k][2] * N[k][2]) || 1; this.corner(V[k][0], V[k][1], V[k][2], N[k][0] / l, N[k][1] / l, N[k][2] / l, col(Math.floor(k / cols), k % cols), kind); }
+    },
+    ball: function (x, y, z, rx, ry, rz, lo, hi, seg, rings, kind) {
+      seg = seg || 10; rings = rings || 7; var b = this.p.length / 3, r, c;
+      for (r = 0; r <= rings; r++) { var f = r / rings * Math.PI, h = Math.cos(f), s = Math.sin(f), k = mix(lo, hi, smooth(-.75, .85, h)); for (c = 0; c < seg; c++) { var a = c / seg * 6.28319 + r * .3, X = Math.cos(a) * s, Z = Math.sin(a) * s, l = Math.sqrt(X * X / rx / rx + h * h / ry / ry + Z * Z / rz / rz); this.corner(x + X * rx, y + h * ry, z + Z * rz, X / rx / l, h / ry / l, Z / rz / l, k, kind); } }
+      for (r = 0; r < rings; r++) for (c = 0; c < seg; c++) { var p = b + r * seg + c, q = b + r * seg + (c + 1) % seg, u = p + seg, v = q + seg; if (r < rings - 1) this.i.push(p, v, u); if (r) this.i.push(p, q, v); }
+    },
+    /* a turned shape: prof = [[radius, height, colour] ...] from top to bottom. hard: every step keeps its own colour */
+    turned: function (x, y, z, prof, seg, hard) {
+      if (hard) { for (var k = 0; k < prof.length - 1; k++) this.turned(x, y, z, [[prof[k][0], prof[k][1], prof[k][2]], [prof[k + 1][0], prof[k + 1][1], prof[k][2]]], seg); return; }
+      this.sheet(prof.length, seg, function (r, c) { var a = -c / seg * 6.28319; return [x + Math.cos(a) * prof[r][0], y + prof[r][1], z + Math.sin(a) * prof[r][0]]; }, function (r) { return prof[r][2]; }, true);
+    },
+    /* a block; f = [top, sides, bottom] colours, side colour gets darker towards the foot. skip: letters of sides that nobody sees */
+    block: function (x, y, z, sx, sy, sz, top, side, foot, kind, noBottom) {
+      var X = sx / 2, Z = sz / 2, me = this, F = function (a, b, c, d, n, ca, cb) { var i = me.corner(a[0], a[1], a[2], n[0], n[1], n[2], ca, kind); me.corner(b[0], b[1], b[2], n[0], n[1], n[2], cb, kind); me.corner(c[0], c[1], c[2], n[0], n[1], n[2], cb, kind); me.corner(d[0], d[1], d[2], n[0], n[1], n[2], ca, kind); me.i.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+      var a = x - X, b = x + X, c = z - Z, d = z + Z, e = y + sy;
+      F([a, e, c], [a, e, d], [b, e, d], [b, e, c], [0, 1, 0], top, top); F([a, e, d], [a, y, d], [b, y, d], [b, e, d], [0, 0, 1], side, foot); F([b, e, c], [b, y, c], [a, y, c], [a, e, c], [0, 0, -1], side, foot);
+      F([b, e, d], [b, y, d], [b, y, c], [b, e, c], [1, 0, 0], side, foot); F([a, e, c], [a, y, c], [a, y, d], [a, e, d], [-1, 0, 0], side, foot); if (!noBottom) F([a, y, d], [a, y, c], [b, y, c], [b, y, d], [0, -1, 0], foot, foot);
+    },
+    mesh: function (mat) {
+      var g = new T.BufferGeometry(), n = this.p.length / 3; g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(this.n), 4, true)); g.setAttribute('color', new T.BufferAttribute(new Uint8ClampedArray(this.c), 4, true));
+      g.attributes.color.array = new Uint8Array(g.attributes.color.array.buffer); g.setIndex(new T.BufferAttribute(n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1)); g.computeBoundingSphere();
+      var m = new T.Mesh(g, mat); m.userData.noClear = m.userData.noBatch = true; m.userData.tcl = 1; /* placed by measuring: the game need not cut it */ m.castShadow = m.receiveShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); return m;
+    }
+  };
+
+  /* pieces of land: things that stand close together become one mesh, so that what is behind the rider costs nothing */
+  function Land(size) { this.s = size; this.m = {}; }
+  Land.prototype.at = function (x, z) { var k = Math.floor(x / this.s) + ',' + Math.floor(z / this.s); return this.m[k] || (this.m[k] = new Build()); };
+  Land.prototype.meshes = function (mat, name) { var o = []; for (var k in this.m) if (this.m[k].i.length) { var q = this.m[k].mesh(mat); q.name = name; o.push(q); } return o; };
+
+  /* ---------- sky and light: one description, used by the sky itself and by the haze, so far things melt into exactly the sky behind them ---------- */
+  function light(o) { /* top, mid, low: sky colours; sun: direction; warm, cool: colour of the lit and the shaded side; clouds 0..1 */
+    var v = function (h) { var c = rgb(h); return new T.Vector3(c[0] / 255, c[1] / 255, c[2] / 255); }, s = new T.Vector3(o.sun[0], o.sun[1], o.sun[2]).normalize();
+    var U = { uTop: { value: v(o.top) }, uMid: { value: v(o.mid) }, uLow: { value: v(o.low) }, uSun: { value: s }, uWarm: { value: new T.Vector3(o.warm[0], o.warm[1], o.warm[2]) }, uCool: { value: new T.Vector3(o.cool[0], o.cool[1], o.cool[2]) }, uTime: { value: 0 }, uHaze: { value: o.haze || 24000 } };
+    var SKY = 'uniform vec3 uTop,uMid,uLow,uSun;vec3 skyc(vec3 d){float h=max(d.y,0.);vec3 c=mix(uLow,uMid,smoothstep(0.,.20,h));c=mix(c,uTop,smoothstep(.10,.78,h));float s=max(dot(d,uSun),0.);c+=vec3(.16,.13,.05)*s*s*s*s;return pow(min(c,1.),vec3(2.2));}\n';
+    return {
+      U: U, SKY: SKY, low: rgb(o.low),
+      dome: function () {
+        var m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: U, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+          fragmentShader: 'varying vec3 vD;' + SKY + 'void main(){vec3 d=normalize(vD);vec3 c=skyc(d);float s=dot(d,uSun);c=mix(c,vec3(1.,.97,.86),smoothstep(.9986,.9992,s)+.35*smoothstep(.985,.9992,s));gl_FragColor=vec4(c,1.);}' });
+        var q = new T.Mesh(new T.SphereGeometry(30000, 32, 20), m); q.renderOrder = -50; q.frustumCulled = false; q.userData.noClear = q.userData.noBatch = true; q.userData.tcl = 1; q.name = 'sky'; return q;
+      },
+      /* the material of all scenery. near: haze starts later for the landmark. extra: more code for the colour */
+      solid: function (o2) {
+        o2 = o2 || {}; var u = Object.assign({}, U, o2.uniforms || {}); if (o2.haze) u.uHaze = { value: o2.haze };
+        return new T.ShaderMaterial({ fog: false, uniforms: u, side: o2.side || T.FrontSide,
+          vertexShader: 'attribute vec4 color;varying vec4 vC;varying vec3 vN,vW;void main(){vC=color;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+          fragmentShader: 'varying vec4 vC;varying vec3 vN,vW;uniform vec3 uWarm,uCool;uniform float uTime,uHaze;' + SKY + (o2.head || '') +
+            'void main(){vec3 n=normalize(vN),e=vW-cameraPosition;float D=length(e);e/=D;vec3 c=pow(vC.rgb,vec3(2.2));' + (o2.color || '') +
+            'float l=dot(n,uSun)*.5+.5;l=smoothstep(.22,.92,l);vec3 L=mix(uCool,uWarm,l)*(1.+.10*n.y);if(vC.a>.2&&vC.a<.3)L=mix(vec3(.76,.85,1.),vec3(.99,.99,.97),smoothstep(.12,1.,dot(n,uSun)*.5+.5));c*=vC.a>.4&&vC.a<.6?vec3(1.15):L;' +
+            'float f=1.-exp(-pow(D/uHaze,1.6));gl_FragColor=vec4(mix(c,skyc(e),f),1.);}' });
+      }
+    };
+  }
+
+  /* ---------- the landmark: stands beyond the finish. From far away it keeps its size, so everybody always sees where the finish is ---------- */
+  function markSpot(W, size) { /* the nearest free place behind the finish: straight ahead if possible, else more and more to the side */
+    var e = W.at(W.n - 1, 0, 0), g = W.at(W.n + 9, 0, 0), a0 = Math.atan2(g[2] - e[2], g[0] - e[0]), r, i; for (r = 9000 + size; r < 150000; r += 2500) for (i = 0; i < 13; i++) { var a = a0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * .3, x = e[0] + Math.cos(a) * r, z = e[2] + Math.sin(a) * r; if (W.dist(x, z) - size > 6500) return [x, e[1], z]; }
+    return [e[0], e[1] - 60000, e[2]];
+  }
+  function landmark(ctx, W, mesh, best, drop) {
+    var a = W.at(W.n - 1, 0, 0), G = new T.Group(); best[1] = a[1] - drop; mesh.frustumCulled = false; G.add(mesh); G.userData.noBatch = true; G.name = 'landmark'; ctx.add(G);
+    return function (c) { var x = best[0] - c.x, y = best[1] - c.y, z = best[2] - c.z, d = Math.sqrt(x * x + z * z) || 1, k = Math.min(1, FAR / d); G.position.set(c.x + x * k, c.y + Math.max(-drop - 1500, Math.min(-drop * .55, y * k)), c.z + z * k); if (k === 1) G.position.y = c.y + Math.max(-drop - 1500 - (FAR - d) * .4, Math.min(-drop * .55 + (FAR - d) * .4, y)); };
+  }
+
+  /* what both worlds need at the beginning and at the end */
+  function world(id, fn) {
+    var pack = window.ThemePack = window.ThemePack || [], old = pack.filter(function (t) { return t.id === id; })[0];
+    return function apply(ctx) {
+      if (window.FloorTex) delete FloorTex[id]; /* the scratches of the old close-up floor: noise on a calm ramp */
+      var undo = [], W = track(ctx); W.phone = document.documentElement.classList.contains('touch'); W.undo = undo; W.name = old && old.name;
+      ctx.islands.visible = ctx.clouds.visible = false; ctx.sky.visible = false;
+      /* exact colours, and no glow or light rays: those cost nine passes over the whole screen and blind the rider */
+      ctx.setTone(1, 'linear'); ctx.setPost({ bloom: 0, rays: 0, saturation: 1.05, contrast: 1.03, exposure: 1, tint: [1, 1, 1], lift: [0, 0, 0], vignette: .08, grain: 0, aberration: 0, speedBlur: .12 }); ctx.setGodRays(0);
+      W.show = function (list, far) { list.forEach(function (m) { ctx.add(m); }); if (far) (W.fade = W.fade || []).push([list, far]); };
+      var each = fn(ctx, W), n = 0;
+      ctx.addAnimated(function (t, dt) {
+        var c = ctx.camera.position; each(t % 3600, c, dt || .016);
+        if (W.fade && n++ % 12 === 0) W.fade.forEach(function (f) { f[0].forEach(function (m) { var s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(c) - s.radius < f[1]; }); }); /* fully in the haze: not drawn */
+      });
+      return function () { undo.forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); };
+    };
+  }
+  /* the ramp: a calm picture with soft edges in every size, so it never flickers */
+  function ramp(ctx, canvas, o) {
+    var t = new T.CanvasTexture(canvas); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; ctx.setRampMaps({ map: t }); ctx.recolorRamps([0xffffff], 1, 1);
+    ctx.rampMat.roughness = 1; ctx.rampMat.metalness = 0; ctx.rampMat.normalMap = null; ctx.rampMat.roughnessMap = null; ctx.rampMat.needsUpdate = true; ctx.setEnv(0); ctx.setRampFx({ macro: 0, wear: 0, detail: 0, wet: 0, dust: 0, clearcoat: 0, sheen: 0 });
+    ctx.rimColor(o.rim); ctx.slabMat.color.set(o.body); ctx.slabMat.roughness = 1; ctx.slabMat.metalness = 0; return function () { t.dispose(); };
+  }
+  window.ToyKit = { CLEAR: CLEAR, FAR: FAR, rng: rng, rgb: rgb, mix: mix, smooth: smooth, track: track, Build: Build, Land: Land, light: light, landmark: landmark, markSpot: markSpot, world: world, ramp: ramp };
 })();
