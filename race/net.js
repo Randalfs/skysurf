@@ -10,7 +10,7 @@
   'use strict';
   var HOST = 'wss://lmfshkxknilusbnjstfz.supabase.co', KEY = 'sb_publishable_Y2we6jkDgTuaLyLCXbM47g_n3QTKsdK'; // public on purpose, same as multiplayer.js
   var STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-  var MAX = 24, MAX_MSG = 16000, POS_MS = 72, HARD = 76, POS_BUDGET = 36, KEEP_MS = 60000, TRY_MS = 13000, RETRY = [15000, 40000, 120000, 300000];
+  var MAX = 24, MAX_MSG = 16000, POS_MS = 72, HARD = 70, POS_BUDGET = 36, KEEP_MS = 60000, TRY_MS = 13000, RETRY = [15000, 40000, 120000, 300000];
   var ID = /^[a-z0-9]{8}$/, WORD = /^[\w:.-]{1,24}$/;
 
   var api = { PAID: false }, on = {}, S = null;                 // S: everything about the open room; null while closed
@@ -68,7 +68,7 @@
   function billed(n, pos) { S.sentN++; S.load.push([Date.now(), n, pos]); }
   function heads() { return Math.max(1, Object.keys(S.people).length); }
   /** what this phone knows of the traffic of the last second; everything in the room topic reaches everybody, so all see nearly the same */
-  function load() { var l = S.load, t = Date.now(), n = 0; while (l.length && l[0][0] < t - 4000) l.shift(); for (var i = 0; i < l.length; i++) if (l[i][0] > t - 1000) n += l[i][1]; return n; }
+  function load() { var l = S.load, t = Date.now(), n = 0; while (l.length && l[0][0] < t - 4000) l.shift(); for (var i = 0; i < l.length; i++) if (l[i][0] > t - 1000) n += l[i][1]; return api.PAID ? n / 25 : n; }   // the paid plan allows 25 times as much
   function words() { for (var l = S.load, n = 0, i = 0; i < l.length; i++) if (!l[i][2]) n += l[i][1]; return n / 4; }   // per second, without positions
 
   function frame(m) {
@@ -98,7 +98,7 @@
         s.load.push([Date.now(), heads(), p.event === 'b' || p.event === 'q']);
         if (!allow(f)) return;
         heard(f);
-        if (p.event === 'm') { s.wordAt = Date.now(); take(d, false); } else if (p.event === 'b') bundle(f, d); else if (p.event === 'q') uplink(f, d); else if (p.event === 'l') lossy(d);
+        if (p.event === 'm') { s.wordAt = Date.now(); take(d, false); } else if (p.event === 'b') bundle(f, d); else if (p.event === 'q') { if (api.PAID) arrive(f, thick(d.s, d.t), 2); } else if (p.event === 'l') lossy(d);
       } else if (p.event === 's') { if (d.to === s.id && allow(f)) { heard(f); signal(f, d.d); } }
       else if (p.event === 'b') { if (id === s.id && allow(f)) { heard(f); bundle(f, d); } }
       else if (p.event === 'u') { if (id === f && allow(f)) { heard(f); uplink(f, d); } }
@@ -142,7 +142,7 @@
   /* ---------- who is here ---------- */
   function track() {
     var s = S, t = Date.now(); s.tracks = s.tracks.filter(function (x) { return t - x < 31000; });
-    if (!s.joined || s.tracks.length >= 5) { s.trackDue = s.tracks.length >= 5 ? s.tracks[0] + 31000 : 0; return; }
+    if (!s.joined || s.tracks.length >= 5) { s.trackDue = s.tracks.length >= 5 ? s.tracks[0] + 31000 + rnd(0, 6000) : 0; return; }
     s.trackDue = 0; s.tracks.push(t); billed(heads());
     raw(s.room.name, 'presence', { type: 'presence', event: 'track', payload: { m: s.meta, t: s.t, b: s.boot, r: s.rtc ? 1 : 0 } }, s.room.ref);
   }
@@ -172,7 +172,7 @@
     // someone whose entry has just gone stays for a moment: a short break in the line, or a line to the service that is down while the direct one works
     for (k in s.people) if (!s.pres[k] && !s.blocked[k]) {
       var o = s.people[k]; if (!o.left) o.left = t;
-      if (k === s.id || t - o.left < (s.gone && o.left - s.gone < 1000 ? 14000 : 2500) || t - o.heard < 3000 && isOpen(k)) list.push({ id: k, joinedAt: o.joinedAt, m: null, o: o });
+      if (k === s.id || t - o.left < (s.gone && o.left - s.gone < 1000 ? t < s.calm ? 25000 : 14000 : 2500) || t - o.heard < 3000 && isOpen(k)) list.push({ id: k, joinedAt: o.joinedAt, m: null, o: o });
     }
     list.sort(function (a, b) { return a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1); });
     list.slice(0, MAX).forEach(function (x) {
@@ -212,10 +212,10 @@
   function flush() {
     var s = S; if (!s.joined) return;
     while (s.out.length) {
-      var x = s.out[0], old = Date.now() - x.at, lim = (Date.now() < s.calm ? 58 : HARD) - (refId() === s.id ? 0 : 14); // the referee first
+      var x = s.out[0], old = Date.now() - x.at, lim = Date.now() < s.calm ? 42 : HARD - (refId() === s.id ? 0 : 14); // the referee first
       if (old > KEEP_MS) { s.out.shift(); continue; }
       if (Date.now() < s.hold || Date.now() < s.calm && !myTurn(230)) return;
-      if (load() + heads() > Math.max(lim, heads()) && old < 9000) { s.hold = Date.now() + rnd(60, 700); return; }
+      if (load() + (api.PAID ? 1 : heads()) > Math.max(lim, heads()) && old < 9000) { s.hold = Date.now() + rnd(60, 700); return; }
       s.out.shift(); var ref = push(s.room, 'm', x.d); if (!ref) { s.out.unshift(x); return; }
       s.unacked[ref] = x; billed(heads());
     }
@@ -478,7 +478,7 @@
   }
   function reach(id) { return isOpen(id) || !!S.via[id]; }
   function service() {
-    var s = S, t = Date.now(), T = now(), ref = refId(), riding = t - s.posAt < 600, k; if (!s.joined || heads() < 2) return;
+    var s = S, t = Date.now(), T = now(), ref = refId(), riding = t - s.posAt < 600, k; if (!s.joined || heads() < 2 || t < s.calm - 16000) return;   // cut for too much traffic: first everybody comes back, then positions
     if (api.PAID) { if (riding && t - s.upAt > 195) { s.upAt = t; var l0 = pick(s.hist, s.upT); if (l0.length) { s.upT = l0[l0.length - 1].t; push(s.room, 'q', { f: s.id, t: l0[0].t, s: thin(l0, l0[0].t) }); billed(heads()); } } return; }
     if (ref !== s.id) {
       for (k in s.boxes) if (s.boxes[k].keep) { s.boxes[k].keep = false; dropBox(k); }
@@ -518,7 +518,7 @@
     if (t - s.tickAt > 3500 || t < s.tickAt - 1000) wake(); s.tickAt = t;
     if (refId() !== s.id && s.synced) { var d = s.goal - s.off; s.off += Math.max(-4, Math.min(4, d)); }
     flush(); posts(); if (s.rest.length) rest();
-    if (s.trackDue && t > s.trackDue && s.joined && (t < s.calm ? myTurn(420) && load() < 40 : load() < 58 || t - s.trackDue > 6000)) track();
+    if (s.trackDue && t > s.trackDue && s.joined && (t < s.calm ? myTurn(700) && load() < 30 : load() < 58 || t - s.trackDue > 6000)) track();
     if (s.ws) { // is the line to the service still there?
       if (s.opening && t - s.opening > 9000) return lost();
       if (s.beatWait && t > s.beatWait) return lost();

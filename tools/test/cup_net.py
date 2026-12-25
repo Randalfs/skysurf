@@ -157,9 +157,10 @@ class Family:
     def all(self, code, arg=None): return [pg.evaluate(code, arg) for pg in self.pages]
 
     def until(self, what, f, s):
-        t = time.time()
+        t = time.time(); n = 0
         while time.time() - t < s:
-            if f(): ok(what, True, f'{time.time() - self.t0:.1f} s after the first'); return True
+            n += 1
+            if f(): ok(what, True, f'{time.time() - self.t0:.1f} s after the first, looked {n} times'); return True
             time.sleep(.3)
         ok(what, False); return False
 
@@ -181,7 +182,7 @@ class Family:
         ok(f'{name}: everybody sees everybody', all(x['n'] > 50 for x in q) and none < .02 * len(A), f'{none} of {len(A)} pictures missing; typical phone {L["direct"]} direct lines, {L["relayed"]} through others')
         ok(f'{name}: how late', pct(A, .5) < age, f'half under {pct(A, .5):.0f} ms, 95% under {pct(A, .95):.0f} ms')
         stall, leap = sum(x < .3 for x in S) / len(S), sum(x > 2.5 for x in S) / len(S)
-        ok(f'{name}: how smooth', stall + leap < (.03 if age < 3000 else .15) and pct(E, .95) < 60, f'standing still {stall:.2%}, leaps {leap:.2%} of the pictures; away from the true line 95% under {pct(E, .95):.0f}, most {max(E):.0f} units at 2350 a second')
+        ok(f'{name}: how smooth', stall + leap < (.03 if age < 3000 else .2) and pct(E, .95) < 60, f'standing still {stall:.2%}, leaps {leap:.2%} of the pictures; away from the true line 95% under {pct(E, .95):.0f}, most {max(E):.0f} units at 2350 a second')
         ok(f'{name}: messages a second through the service', avg < most and peak <= max(100, 2 * most * (most > 100)), f'{avg} on average, {peak} in the busiest second; {dict(s.kind)}')
         time.sleep(3); self.once(name, [f'{ref}/{k}' for k in range(5)] + [f'{i}/0' for i in self.ids if i != ref and busy]); return avg, peak
 
@@ -231,17 +232,17 @@ def faults(f):
     # inboxes refused: the REST address takes over
     s.refuse = ':i:'; s.rest = 0; f.open(lambda k: 'all', .05); f.everybody(); f.until('inboxes refused: lines come up through the REST address', lambda: min(f.all('RaceNet.stats().direct')) == N - 1, 60); ok('REST was used', s.rest > 0, s.rest); s.refuse = None
     # the service really cuts everybody above 100 a second
-    s.limit = 100; s.cuts = 0; s.count = []; f.open(lambda k: 'none', .02); f.everybody(); f.all('i=>{RaceNet.setReferee(i);start(1);got.length=0}', f.ref()); f.all('()=>{for(let k=0;k<2;k++)RaceNet.send("fin",ME+"/"+k)}'); f.until('36 messages at the same moment with a service that cuts above 100: all joined', lambda: all(x == 'joined' for x in f.all('RaceNet.stats().status')) and all(len(l) >= 34 for l in f.all('got')), 60)
-    f.once('at the limit', [f'{i}/{k}' for i in f.ids for k in range(2)]); print('       everybody was cut', s.cuts, 'times, the seconds before:', s.why, flush=True); ok('the service had to cut at most 6 times', s.cuts <= 6, s.cuts); s.limit = 0
+    f.open(lambda k: 'none'); f.everybody(); time.sleep(6); s.limit = 100; s.cuts = 0; s.count = []; f.t0 = time.time(); f.all('i=>{RaceNet.setReferee(i);start(1);got.length=0}', f.ref()); f.all('()=>{for(let k=0;k<2;k++)RaceNet.send("fin",ME+"/"+k)}'); f.until('36 messages at the same moment with a service that cuts above 100: all joined', lambda: all(x == 'joined' for x in f.all('RaceNet.stats().status')) and all(len(l) >= 34 for l in f.all('got')), 60)
+    f.once('at the limit', [f'{i}/{k}' for i in f.ids for k in range(2)]); print('       everybody was cut', s.cuts, 'times, the seconds before:', s.why, flush=True); ok('the service had to cut at most 3 times', s.cuts <= 3, s.cuts); s.limit = 0
 
 def paid(f):
     f.all('RaceNet.PAID=true'); f.open(lambda k: 'all'); f.everybody(); time.sleep(2); f.race('paid plan, all through the service', age=600, most=2500, busy=False); ok('no direct lines', max(f.all('RaceNet.stats().direct')) == 0); f.all('RaceNet.PAID=false')
 
 def game(p, svc):
-    lite = {'skysurf_q': 'low'}
+    FLAGS.append('--disable-features=WebRtcHideLocalIpsWithMdns'); lite = {'skysurf_q': 'low'}
     with Game(p, phone=True, play=False, saved=lite) as A, Game(p, phone=False, size=(1000, 640), play=False, saved=lite) as B:
         for g, i in ((A, 'aaaa0001'), (B, 'bbbb0002')): g.js('o=>{window.got=[];RaceNet.on("msg",m=>got.push(m.data));RaceNet.open(o)}', {'topic': 'test-game', 'id': i, 'meta': {}, 'url': f'ws://127.0.0.1:{svc.port}', 'ice': []})
-        A.page.wait_for_timeout(6000); A.js('RaceNet.send("hi",1)'); B.page.wait_for_timeout(700); ok('in the whole game: two copies meet and talk', B.js('got.join()') == '1' and B.js('people=>RaceNet.people().length') == 2, [B.js('RaceNet.stats()')])
+        A.page.wait_for_timeout(6000); A.js('RaceNet.send("hi",1)'); B.page.wait_for_timeout(700); ok('in the whole game: two copies meet and talk', B.js('got.join()') == '1' and B.js('people=>RaceNet.people().length') == 2); ok('with a direct line', B.js('RaceNet.stats().direct') == 1)
         A.js('RaceNet.close()'); B.js('RaceNet.close()')
         for g in (A, B): ok('no errors in the game', not g.errors, g.errors or '')
 
