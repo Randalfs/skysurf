@@ -40,6 +40,9 @@ def main():
                     if g.js(js, arg): return True
                     g.page.wait_for_timeout(150)
                 ok(what or 'waiting for ' + js[:80], False, 'nothing after %d s' % s); return False
+            CHIP = "()=>{const n=document.querySelector('#rcUi .rc-net');if(!n)return ['no label'];const was=n.hidden;n.hidden=false;const a=n.getBoundingClientRect(),r=[...document.querySelectorAll('#rcUi .rc-main button,#rcUi .rc-main h2>span,#rcUi .rc-res h2,#rcUi .rc-main .rc-n')].filter(e=>{const q=e.getBoundingClientRect(),R=document.createRange();R.selectNodeContents(e);const t=e.tagName==='H2'?R.getBoundingClientRect():q;return t.width&&t.left<a.right&&t.right>a.left&&t.top<a.bottom&&t.bottom>a.top}).map(e=>e.innerText||e.dataset.a);n.hidden=was;return r}"
+            def chip(where):
+                for g, n in ((A, 'phone'), (B, 'computer')): x = g.js(CHIP); ok(f'{where}, {n}: the word "connecting" covers nothing', not x, x or '')
             tap = lambda g, sel: (g.page.tap if g.phone else g.page.click)(sel, timeout=15000)
             if nort: [g.js('window.RTCPeerConnection=undefined') for g in (A, B)]
             # ---- the first screens, by hand
@@ -63,7 +66,7 @@ def main():
                 pg.evaluate("([n,c])=>Race.join({name:n,color:c}).then(()=>{Race.setTut()})", [name or NAMES[k], k % 12]); return pg
             for k in range(MANY - 2 - (1 if MODE == 'trouble' else 0)): bots.append(newbot(k))
             until(A, f"Race.people().length==={MANY - (1 if MODE == 'trouble' else 0)}", 40, 'everybody is in the waiting room'); A.page.wait_for_timeout(6000); pic(A, '05_waiting'); pic(B, '05_waiting_en')
-            ok('nobody but the host can start', not B.js('Race.start()')); tap(B, '[data-a=uk]'); B.page.wait_for_timeout(1500); ok('one tap on the flag makes the computer the host', B.js('Race.me().host')); tap(A, '[data-a=uk]'); A.page.wait_for_timeout(1200); ok('the second tap on it does nothing', not A.js('Race.me().host') and B.js('Race.me().host')); pic(B, '06_host')
+            ok('nobody but the host can start', not B.js('Race.start()')); tap(B, '[data-a=uk]'); B.page.wait_for_timeout(1500); chip('waiting room'); ok('one tap on the flag makes the computer the host', B.js('Race.me().host')); tap(A, '[data-a=uk]'); A.page.wait_for_timeout(1200); ok('the second tap on it does nothing', not A.js('Race.me().host') and B.js('Race.me().host')); pic(B, '06_host')
             A.js(PILOT, {'height': .42, 'lag': 0}); B.js(PILOT, {'height': .3, 'lag': 12}); C = lambda: [x for x in [A.page, B.page] + bots]; winners = []
             def state(pg): return pg.evaluate("(()=>{const s=Race.state(),m=Race.me();return s?{phase:s.phase,round:s.round,alive:s.alive,out:s.out,ranks:s.ranks,names:s.names,places:s.places,role:m&&m.role,cup:s.cup,rounds:s.rounds,host:s.host,fin:s.fin}:null})()")
             for cup in range(CUPS):
@@ -89,6 +92,7 @@ def main():
                         if r == 1: bots[1].evaluate("Race.leave()"); note('one more leaves')
                     until(A, "r=>{const s=Race.state();return s.phase==='podium'||s.phase==='result'||s.round>r}", 135, f'round {r + 1} ends', r); A.page.wait_for_timeout(1800); s = state(A.page)
                     if cup == 0: pic(A, f'12_result{r + 1}'); pic(B, f'12_result{r + 1}_computer')
+                    if cup == 0 and s['phase'] == 'result': chip(f'result {r + 1}')
                     left = len(s['alive']) if s['phase'] != 'podium' else 1; note(f'  round {r + 1}: {before} -> {left}, first {s["names"][s["alive"][0]][0]}, phone at {fps} pictures a second')
                     if MODE != 'trouble': ok(f'round {r + 1}: exactly {want[r]} go through', left == want[r], left)
                     if s['phase'] == 'podium' or left == 1: break

@@ -192,3 +192,6 @@
 :is(html.rc-on,html.race) :is(#hud,#tc,#muteBtn,#fsBtn,#inpSw,#minimap),html.rc-on #rot{visibility:hidden!important}
 :is(html.rc-on,html.race) #tc *{pointer-events:none!important}
 @media (prefers-reduced-motion:reduce){#rcUi .rc-bg img,#rcUi .rc-hero img,#rcUi .rc-own img,#rcUi .rc-own:before{animation:none!important}#rcUi .rc-conf{display:none}}
+/* "connecting": in the waiting room and beside the results it sits in the top line, where nothing else is */
+#rcUi:has(.rc-lob) .rc-net{right:auto;left:calc(var(--pl) + clamp(52px,8vw,76px));top:var(--pt);width:44px;height:44px;box-sizing:border-box;padding:0;justify-content:center;font-size:0;gap:0}
+#rcUi:has(.rc-res) .rc-net{right:calc(var(--pr) + 176px);top:calc(var(--pt) + 4px);padding:8px 13px}
