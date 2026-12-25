@@ -28,6 +28,8 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 | `python3 tools/test/ride.py map [map ...]` | Do six automatic riders reach the end, and where do they fall? |
 | `python3 tools/test/falls.py map [map ...]` | Does anybody keep falling in the same place, from the start or from any checkpoint? |
 | `python3 tools/test/online.py [part ...]` | Do quick matches and private rooms work? Three pretend players, a pretend online service |
+| `python3 tools/test/cup.py [cups] [direct\|blocked\|trouble] [people]` | Does a whole family race work, from the menu to the podium? One phone, one computer, the rest pretend players, a pretend online service. Run `cup_rides.py` once before it, and again when a race track or the physics changes |
+| `python3 tools/test/cup_net.py`, `python3 tools/test/cup_race.py`, `node tools/test/cup_rules.js` | The parts of the family race: the connection and its traffic, the ride itself, the rules (1500 cups) |
 | `python3 tools/test/menu.py [size ...]` | Do words or buttons in the menu overlap? |
 | `node tools/random_test.js` | Are 200 random tracks valid? |
 
@@ -50,6 +52,8 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 | Menu and screens | `menu.js`, `modeflow.js` (one player, online, hot seat), `buttons.*`, `results.*`, `leaderboard.js`, `tutorial.*` |
 | Phone | `touch.js`, `mobile_*`, `safearea.*`, `install.js`, `appmode.js`; the styles sit under `html.touch` |
 | Other players | `ghost.js` (replays), `multiplayer.js` (online rooms), `hotseat.js` (taking turns on one device). `skater/` is the body they all ride in, also in the tutorial: `skater.js` loads him, dresses him in the player's colour and moves him |
+| Family race | `race/`: `rules.js` (the cup, no screen), `net.js` (phones talk directly; what cannot goes through the online service, under a fixed limit), `race.js` (joins both to the game), `ui.*` (screens), `view.js` (the race on screen), `show.*` (watching, cheers, podium). Tracks: `maps/cup_1.js` to `cup_4.js`, not in the normal map list |
+| Languages and first lessons | `lang.js` (Spanish or English, asked once; event `skysurf:lang`), `tutorial_kids.*` (the short tutorial before the first family race) |
 | Online service | Supabase: leaderboard, ghosts and rooms. Tables in `supabase_*.sql`. The `sb_publishable_` key in the code is meant to be public |
 | Updates | `version.json` and `<meta name="build">` in `index.html` make `updater.js` show "New version available" |
 
