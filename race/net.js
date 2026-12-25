@@ -257,6 +257,10 @@
     s.out = s.out.filter(function (x) { return t - x.at < (SHORT[x.d.y] ? 6000 : KEEP_MS); });
     if (speaker()) { s.out.forEach(function (x) { s.words.push(x.d); }); s.out = []; return; }
     s.out.forEach(function (x) { if (x.up && t - x.up > 4500) x.up = 0; });                                                    // he never sent it on: once more
+    if (!api.PAID && t < s.bossTill && refId() !== s.id && t - s.lastFrame < 9000) {       // I have just handed over. The new referee learns it from this message only, so I say it myself and do not wait for him to call me up
+      var M = ears(true); while (s.out.length && owe() + M <= BUDGET) { var z = s.out.shift(), zr = push(s.room, 'm', z.d); if (!zr) { s.out.unshift(z); break; } s.unacked[zr] = z; billed(M); book('x', '', M, true); }
+      return;
+    }
     if (managed()) { if (reach(refId()) && t - s.handAt > 400) { var l = s.out.filter(function (x) { return !x.up; }); if (l.length) { s.handAt = t; l.forEach(function (x) { x.up = t; }); hand(l.map(function (x) { return x.d; })); } } return; }
     if (t < s.calm && t - s.joinedSince < 8000) return;
     for (var i = 0; i < s.out.length; i++) {
