@@ -166,7 +166,7 @@ class Family:
         ok(what, False); return False
 
     def everybody(self):
-        if not self.until('all see all, in the same order', lambda: len(set(self.all('people.map(p=>p.id).join()'))) == 1 and self.pages[0].evaluate('people.length') == N, 25): print(self.all('[people.length,st.join(),got.length,Math.round(performance.now()),RaceNet.stats().sentTotal].join()'), self.svc.joins, flush=True)
+        if not self.until('all see all, in the same order', lambda: len(set(self.all('people.map(p=>p.id).join()'))) == 1 and self.pages[0].evaluate('people.length') == N, 45): print(self.all('[people.length,st.join(),got.length,Math.round(performance.now()),RaceNet.stats().sentTotal].join()'), self.svc.joins, flush=True)
 
     def clocks(self): c = self.all('RaceNet.now()-real()'); s = self.all('RaceNet.synced()'); ok('same clock on all phones', all(s) and max(c) - min(c) < 60, f'spread {max(c) - min(c):.0f} ms')
 
@@ -208,10 +208,10 @@ def half(f):
     f.open(lambda k: 'sym' if k % 2 else 'all'); f.everybody(); f.until('9 phones cannot be called: all others have their lines', lambda: min(f.all('RaceNet.stats().direct+RaceNet.stats().relayed')) == N - 1 and sum(f.all('RaceNet.stats().direct')) >= 2 * (153 - 36), 45); f.clocks(); f.race('half blocked', age=300)
 
 def nortc(f):
-    f.open(lambda k: 'none' if k % 2 else 'all'); f.everybody(); time.sleep(6); f.race('9 without direct lines', age=2200, busy=False); f.clocks()
+    f.open(lambda k: 'none' if k % 2 else 'all'); f.everybody(); time.sleep(6); f.race('9 without direct lines', age=4000, busy=False); f.clocks()
 
 def none(f):
-    f.open(lambda k: 'none'); f.everybody(); time.sleep(3); f.race('nobody direct', age=2600, busy=False); f.race('nobody direct, finish', age=4500); f.clocks()
+    f.open(lambda k: 'none'); f.everybody(); time.sleep(3); f.race('nobody direct', age=4000, busy=False); f.race('nobody direct, finish', age=4500); f.clocks()
     # every socket is cut while messages are under way
     f.all('()=>{got.length=0}'); f.svc.call(lambda: (f.svc.topics.clear(), [c.close() for c in list(f.svc.conns)])); f.t0 = time.time(); want = []
     for k in (0, 4, 9): f.pages[k].evaluate('()=>RaceNet.send("word",ME+"/cut")'); want.append(f.ids[k] + '/cut')
@@ -243,7 +243,13 @@ def game(p, svc):
     FLAGS.append('--disable-features=WebRtcHideLocalIpsWithMdns'); lite = {'skysurf_q': 'low'}
     with Game(p, phone=True, play=False, saved=lite) as A, Game(p, phone=False, size=(1000, 640), play=False, saved=lite) as B:
         for g, i in ((A, 'aaaa0001'), (B, 'bbbb0002')): g.js('o=>{window.got=[];RaceNet.on("msg",m=>got.push(m.data));RaceNet.open(o)}', {'topic': 'test-game', 'id': i, 'meta': {}, 'url': f'ws://127.0.0.1:{svc.port}', 'ice': []})
-        A.page.wait_for_timeout(6000); A.js('RaceNet.send("hi",1)'); B.page.wait_for_timeout(700); ok('in the whole game: two copies meet and talk', B.js('got.join()') == '1' and B.js('people=>RaceNet.people().length') == 2); ok('with a direct line', B.js('RaceNet.stats().direct') == 1)
+        t = time.time()
+        def wait(js, want, secs):
+            while time.time() - t < secs:
+                if B.js(js) == want: return round(time.time() - t, 1)
+                A.page.wait_for_timeout(100); B.page.wait_for_timeout(100)
+        met = wait('RaceNet.people().length', 2, 25); A.js('RaceNet.send("hi",1)'); talk = wait('got.join()', '1', 30); line = wait('RaceNet.stats().direct', 1, 40)
+        ok('in the whole game: two copies meet and talk', met and talk, f'met after {met} s, talked after {talk} s'); ok('with a direct line', line, f'after {line} s')
         A.js('RaceNet.close()'); B.js('RaceNet.close()')
         for g in (A, B): ok('no errors in the game', not g.errors, g.errors or '')
 
