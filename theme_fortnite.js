@@ -54,8 +54,8 @@
     for (i = 0; i < 26; i++) { var a = rnd() * TAU, t = .55 + rnd() * .33, q = I.r(a) * t; tree(B, Math.cos(a) * q, I.y(t) - 20, Math.sin(a) * q, 1000 + rnd() * 700, rnd, i % 5 === 0, false); }
     for (i = 0; i < 5; i++) { var b = 1 + i * 1.25, u = I.r(b) * .56; house(B, Math.cos(b) * u, I.y(.56) - 20, Math.sin(b) * u, 1000, rnd); }
     fall(B, 0, 0, 0, I, .9, 5200, 5200); fall(B, 0, 0, 0, I, 3.9, 5200, 5200);
-    var bow = [0xff5a5f, 0xff9a3c, 0xffd83d, 0x5fd45c, 0x3fa9f5, 0x8a63e8]; bow.forEach(function (c, k) { var r = 8200 - k * 400, n = 44; B.sheet(n + 1, 8, function (q, s) { var a = q / n * Math.PI * 1.08 - .04 * Math.PI, f = s / 8 * TAU, o = r + Math.cos(f) * 205; return [Math.cos(a) * o, Math.sin(a) * o - 1200, Math.sin(f) * 215 - 900]; }, function () { return R(c); }, true); });
-    [-7300, 7300].forEach(function (q) { cloud(B, q, -2300, -900, 2300, K.rng(q > 0 ? 5 : 9)); }); return B; /* the rainbow stands in two clouds */
+    var bow = [0xff5a5f, 0xff9a3c, 0xffd83d, 0x5fd45c, 0x3fa9f5, 0x8a63e8]; bow.forEach(function (c, k) { var r = 8200 - k * 400, n = 44; B.sheet(n + 1, 8, function (q, s) { var a = q / n * Math.PI, f = s / 8 * TAU, o = r + Math.cos(f) * 205; return [Math.cos(a) * o, Math.sin(a) * o - 1200, Math.sin(f) * 215 - 900]; }, function () { return R(c); }, true); });
+    [-1, 1].forEach(function (q) { [[7100, -1500, 1500], [5700, -1700, 1150], [8500, -1700, 1200], [6500, -1900, 1000], [7900, -1900, 1050]].forEach(function (p, i) { [-1, 1].forEach(function (z) { B.ball(q * p[0], p[1], -900 + z * (i ? 420 : 150), p[2], p[2] * .85, p[2], C.white, C.white, 14, 9, 64); }); }); }); return B; /* the rainbow stands in two clouds */
   }
   function rampPicture() { /* soft periwinkle (every rider colour stands out against it), light arrows that point where to go, broad white and yellow edges */
     var c = document.createElement('canvas'), g = c.getContext('2d'), y, W = 512, H = 512; c.width = W; c.height = H; g.translate(0, H); g.scale(1, -1); /* up in the picture = forward on the track */ var b = g.createLinearGradient(0, 0, W, 0); b.addColorStop(0, '#7d8cc2'); b.addColorStop(.5, '#7080b7'); b.addColorStop(1, '#7d8cc2'); g.fillStyle = b; g.fillRect(0, 0, W, H);
@@ -69,9 +69,9 @@
     ctx.setSky([.16, .56, .96], [.80, .94, 1], [.35, .75, .85], 0); ctx.setSun(sun, { range: 3000, normalBias: 6 }); ctx.setLights({ hemi: 2.7, hemiSky: 0xffffff, hemiGround: 0xc4d4ff, sun: 1.3, sunColor: 0xfff0d0 });
     ctx.fog.near = 7000; ctx.fog.far = 40000; ctx.fog.color.setRGB(.824, .953, 1, T.SRGBColorSpace); ctx.streakColor(0xffffff); ctx.setHud({ accent: '#ffd23f', accent2: '#3fc6ff', text: '#ffffff' });
     W.undo.push(K.ramp(ctx, rampPicture(), { rim: 0xffd23f, body: 0x9aa6dc }));
-    var solid = S.solid({ side: T.DoubleSide, color: 'if(vC.a>.9){float w=sin(vW.y*.011+uTime*5.+sin(vW.x*.02+vW.z*.02)*2.);c=mix(c,vec3(.42,.84,.98),.30+.22*w);}' }), L = new K.Land(14000), F = new K.Land(26000), taken = [], spot = K.markSpot(W, 8300), count = [0, 0, 0];
+    var solid = S.solid({ side: T.DoubleSide, color: 'if(vC.a>.9){float w=sin(vW.y*.011+uTime*5.+sin(vW.x*.02+vW.z*.02)*2.);c=mix(c,vec3(.42,.84,.98),.30+.22*w);}' }), L = new K.Land(14000), F = new K.Land(26000), taken = [], spot = K.markSpot(W, 9800), count = [0, 0, 0];
     var free = function (x, z, r, y0, y1) { /* nothing touches anything else */ for (var k = 0; k < taken.length; k++) { var t = taken[k], d = Math.hypot(t[0] - x, t[1] - z); if (d < r + t[2] + 350 && y0 < t[4] + 700 && y1 > t[3] - 700) return false; } return W.room(x, z, r, y0, y1) > K.CLEAR && !W.hides(x, z, r, y0, y1); };
-    taken.push([spot[0], spot[2], 8600, -1e6, 1e6]);
+    taken.push([spot[0], spot[2], 10000, -1e6, 1e6]);
     /* near islands: most of them lower than the track, so that you look down on them */
     for (var i = -30; i < W.n + 40; i += 6) [-1, 1].forEach(function (s) {
       if (rnd() < .22) return; for (var t = 0; t < 5; t++) {
@@ -93,7 +93,7 @@
         'void main(){vec3 e=vW-cameraPosition;float D=length(e);e/=D;vec2 p=vW.xz;float a=n(p*.00022)*.65+n(p*.0007+7.)*.35;vec3 c=mix(vec3(.05,.53,.76),vec3(.13,.79,.84),smoothstep(.35,.62,a));c=mix(c,vec3(.55,.94,.88),smoothstep(.64,.74,a));c=mix(c,vec3(1.,.93,.72),smoothstep(.745,.76,a));c=mix(c,vec3(.45,.80,.40),smoothstep(.785,.80,a));' +
         'float w=n(vec2(p.x*.0021+uTime*.10,p.y*.0045));c+=.05*smoothstep(.62,.8,w)*(1.-smoothstep(.6,.72,a));c=pow(c,vec3(2.2));float f=1.-exp(-pow(D/uHaze/1.25,1.7));gl_FragColor=vec4(mix(c,skyc(e),f),1.);}' });
     var sea = new T.Mesh(new T.CircleGeometry(56000, 40), seaM); sea.rotation.x = -Math.PI / 2; sea.name = 'sea'; sea.frustumCulled = false; sea.userData.noClear = sea.userData.noBatch = true; sea.userData.tcl = 1; ctx.add(sea);
-    var dome = S.dome(); ctx.add(dome); var mark = K.landmark(ctx, W, landmark().mesh(S.solid({ side: T.DoubleSide, haze: 62000, color: 'if(vC.a>.9)c=mix(c,vec3(.42,.84,.98),.3+.2*sin(vW.y*.004+uTime*3.));' })), spot, 3200); W.count = count; window.__toy = W;
+    var dome = S.dome(); ctx.add(dome); var mark = K.landmark(ctx, W, landmark().mesh(S.solid({ side: T.DoubleSide, haze: 62000, color: 'if(vC.a>.9)c=mix(c,vec3(.42,.84,.98),.3+.2*sin(vW.y*.004+uTime*3.));' })), spot, 3200, 9800); W.count = count; window.__toy = W;
     return function (t, c) { S.U.uTime.value = t; dome.position.copy(c); sea.position.set(c.x, Math.min(W.low - 9500, c.y) + Math.max(0, (c.y - W.low)) * .72, c.z); mark(c); };
   }
   (window.ThemePack = window.ThemePack || []).push(theme);
