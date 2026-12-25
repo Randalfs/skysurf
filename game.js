@@ -316,14 +316,15 @@ function layFinish() { // finish platform + back wall
   curtain.position.set(0, (H - 200) / 2, 0); G.add(curtain);
   window.__gateFx = { mat: curtainMat, group: G, t0: -1 };
   // back wall: big screen with a trophy + checkered border, flanked by waving flags
-  const wallTex = cv(1024, 460, (g, w, h) => {
+  const wallDraw = (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * .6); gr.addColorStop(0, '#3b2b8f'); gr.addColorStop(1, '#0b0820'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     const s = 24; for (let x = 0; x < w; x += s) { g.fillStyle = (x / s) % 2 ? '#111' : '#eee'; g.fillRect(x, 0, s, s); g.fillRect(x + s, h - s, s, s); }
     g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(w / 2 - 70, 90); g.lineTo(w / 2 + 70, 90); g.quadraticCurveTo(w / 2 + 70, 220, w / 2, 240); g.quadraticCurveTo(w / 2 - 70, 220, w / 2 - 70, 90); g.fill();
     g.lineWidth = 16; g.strokeStyle = '#ffd24a'; g.beginPath(); g.arc(w / 2 - 78, 140, 34, Math.PI * .5, Math.PI * 1.5); g.stroke(); g.beginPath(); g.arc(w / 2 + 78, 140, 34, -Math.PI * .5, Math.PI * .5); g.stroke();
     g.fillRect(w / 2 - 14, 238, 28, 50); g.fillRect(w / 2 - 60, 285, 120, 24);
-    g.font = '900 64px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('RUN COMPLETE', w / 2, 380);
-  });
+    g.font = '900 64px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(window.Lang && Lang.get() === 'es' ? '¡HAS LLEGADO!' : 'RUN COMPLETE', w / 2, 380);
+  };
+  const wallTex = cv(1024, 460, wallDraw); window.__wallWords = () => { wallDraw(wallTex.image.getContext('2d'), 1024, 460); wallTex.needsUpdate = true; };
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 900), new THREE.MeshBasicMaterial({ map: wallTex, toneMapped: false })); wall.position.set(0, 450, dz * (len - 2)); if (dz > 0) wall.rotation.y = Math.PI; G.add(wall);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 80, 940, 30), archMat); frame.position.set(0, 450, dz * (len + 18)); G.add(frame);
   const flags = [];
@@ -1520,5 +1521,6 @@ requestAnimationFrame(frame);
   };
   requestAnimationFrame(loop);
 }
+addEventListener('skysurf:lang', () => window.__wallWords && window.__wallWords());
 window.__vm = vm; window.__g = { sync: () => { ppos.copy(pos); }, get W() { return W; }, get ANG() { return ANG; }, get G() { return G; }, get L() { return L; }, sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), pos, vel, K, tick, path, checkpoints, backTo, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished: finished && !window.__race, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, lookRad: (a, b) => { if (!playing) return; yaw -= a; pitch -= b; yawAcc -= a; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: pauseRide, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R };
 })();
