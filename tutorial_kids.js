@@ -132,12 +132,19 @@
   function te(e) { if (!e.touches || !e.touches.length) { F.down = false; F.id = undefined; F.run = 0; } else if (F.id !== undefined) { var k = false, i; for (i = 0; i < e.touches.length; i++) if (e.touches[i].identifier === F.id) k = true; if (!k) { F.id = e.touches[0].identifier; F.x = e.touches[0].clientX; F.y = e.touches[0].clientY; } } }
   addEventListener('touchstart', ts, { passive: true, capture: true }); addEventListener('touchmove', tm, { passive: true, capture: true }); addEventListener('touchend', te, true); addEventListener('touchcancel', te, true);
   addEventListener('mousemove', function (e) { if (live && !touch()) moved(e.movementX); });
+  /* A small child often rubs the glass to and fro. Taken literally that stops the skater dead, so quick rubbing turns him only a little and the hand steers along. force = the hand has it alone */
+  var ty = null, tq = 0, rub = 0, force = false;
+  function tame() {
+    if (!live || ty === null || window.__freeze) return; var q = performance.now(), dt = Math.min(q - tq, 34) / 1000, y = g.state().yaw, d = wrap(y - ty), m = (force ? 0 : rub > 2.2 ? .9 : 8) * dt; rub = Math.min(rub * Math.exp(-dt / .7) + Math.abs(d), 5); tq = q;
+    if (Math.abs(d) > m) g.lookRad(d - Math.sign(d) * m, 0); ty = g.state().yaw;
+  }
+  ['touchmove', 'mousemove'].forEach(function (n) { addEventListener(n, function () { if (ty !== null) tame(); }, { passive: true }); });
   function idle() { return (performance.now() - Math.max(F.at, stepAt)) / 1000; }
   function guide(L, dt, aim) { /* need: -1 slide left, 1 right, 0 either. After a while without a finger the hand takes over and rides on */
-    var t = performance.now() / 1000, away = idle(), auto = away > (F.ever ? 2.2 : 2.8), go = auto ? (Math.abs(hd.x) > .22 ? Math.sign(hd.x) : 0) : need || Math.sign(Math.sin(t * 3.2)), good = need && F.run * need > 12 && away < .35; hd.drive = auto;
+    tame(); var t = performance.now() / 1000, away = idle(), auto = force || rub > 2.2 || away > (F.ever ? 2.2 : 2.8), go = auto ? (Math.abs(hd.x) > .22 ? Math.sign(hd.x) : 0) : need || Math.sign(Math.sin(t * 3.2)), good = need && F.run * need > 12 && away < .35; hd.drive = auto;
     if (auto) { var d = cl(wrap(aim - g.state().yaw) * 5, -1.9, 1.9) * dt; g.lookRad(-d, 0); hd.x += (cl(-L.rel * 3, -1, 1) - hd.x) * (1 - Math.exp(-9 * dt)); }
     else { var c = (t * .95) % 1, w = c < .16 ? 0 : soft((c - .16) / .5); hd.x += ((need ? (need > 0 ? w : -w) : Math.sin(t * 3.2) * .8) - hd.x) * (1 - Math.exp(-16 * dt)); }
-    var show = away > .9 || (!touch() && !good); hd.show += ((show ? 1 : 0) - hd.show) * (1 - Math.exp(-10 * dt)); if (good) right = .5; else right = Math.max(0, right - dt);
+    ty = g.state().yaw; var show = force || away > .9 || (!touch() && !good); hd.show += ((show ? 1 : 0) - hd.show) * (1 - Math.exp(-10 * dt)); if (good) right = .5; else right = Math.max(0, right - dt);
     el.hand.style.opacity = hd.show.toFixed(3); var hw = el.hand.offsetWidth * .30; el.h.style.transform = 'translate(' + (hd.x * hw).toFixed(1) + 'px,0) rotate(' + (hd.x * 9).toFixed(1) + 'deg)'; el.hand.classList.toggle('ok', right > 0);
     [el.arr, el.ra].forEach(function (A) { A[0].className = 'l' + (go < 0 ? ' on' : ''); A[1].className = 'r' + (go > 0 ? ' on' : ''); });
     var r = touch() && F.down; el.ring.style.opacity = r ? 1 : 0; if (r) { el.ring.style.transform = 'translate(' + F.x + 'px,' + F.y + 'px)'; el.ring.className = 'k-ring' + (right > 0 ? ' ok' : '') + (need ? ' need' : ''); }
@@ -146,16 +153,17 @@
 
   /* ---------- riding ---------- */
   var idx = 0, falls = 0, off = 0, live = false, stepAt = 0;
-  function ride(i, f, v) { g.restartRun(); g.spawnAt(i, f < 0 ? -1 : 1, { t: Math.abs(f) }, v); g.sync(); idx = i; off = 0; }
+  function ride(i, f, v) { g.restartRun(); g.spawnAt(i, f < 0 ? -1 : 1, { t: Math.abs(f) }, v); g.sync(); idx = i; off = 0; ty = null; rub = 0; force = false; }
   function care(L, dt, floor, wallUp) { /* the help described at the top */
-    var over = Math.abs(L.rel) - LIM, q = path[L.i]; if (over > 0) g.lookRad(Math.sign(L.rel) * Math.min(over, 9 * dt), 0);
+    tame(); L = here(idx);
+    var over = Math.abs(L.rel) - LIM, q = path[L.i]; if (over > 0) g.lookRad(Math.sign(L.rel) * over, 0); if (ty !== null) ty = g.state().yaw;
     if (L.vf < floor && L.gap < 60) { var a = Math.min(floor - L.vf, 1500 * dt); g.vel.x += q.f[0] * a; g.vel.z += q.f[2] * a; }
     if (wallUp && Math.abs(L.f) > .68) { var s = Math.sign(L.f), o = (g.vel.x * q.r[0] + g.vel.z * q.r[2]) * s; if (o > 0) { var k = o * (Math.abs(L.f) > .86 ? 1 : 1 - Math.exp(-14 * dt)) * s; g.vel.x -= q.r[0] * k; g.vel.z -= q.r[2] * k; if (g.vel.y > 0) g.vel.y *= Math.abs(L.f) > .86 ? 0 : Math.exp(-14 * dt); } }
   }
   function fell(L, dt, v) { /* over the edge: he falls for a moment, then he is back on the ramp a little further on */
     if (Math.abs(L.f) < 1.03 && L.h > -200) { if (off && L.gap < 30) off = 0; if (!off) return false; }
     if (!off) { sfx('jump', .5, .7); buzz(60); pop(T('kt_ups'), true); falls++; } off += dt; if (off < .62) return true;
-    var s = L.f < 0 ? -1 : 1, i = Math.min(L.i + 1, FIN - 8); g.spawnAt(i, s, { t: .38 }, v); g.sync(); idx = i; off = 0; puff(g.pos); sfx('land', .7); return true;
+    var s = L.f < 0 ? -1 : 1, i = Math.min(L.i + 1, FIN - 8); g.spawnAt(i, s, { t: .38 }, v); g.sync(); idx = i; off = 0; ty = null; puff(g.pos); sfx('land', .7); return true;
   }
   function yawTo(p) { return Math.atan2(-(p.x - g.pos.x), -(p.z - g.pos.z)); }
   function aimWall(L, s, f) { return yawTo(on(Math.min(L.i + cl(Math.round(L.v * .6 / 170), 5, 12), path.length - 2), s * f)); }
@@ -247,10 +255,10 @@
     return loop('race', function (dt, t) {
       var L, n, k; if (t < 2.1) { L = here(idx); k = 3 - Math.floor(t / .7); if (k !== cnt) { cnt = k; el.pop.innerHTML = '<span class="cnt">' + k + '</span>'; sfx('countdown', .6); } need = 0; guide(L, 0, g.state().yaw); hd.x = 0; at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); }); return false; }
       if (!t1) { t1 = t; window.__freeze = false; stepAt = performance.now(); pop(T('kt_go')); sfx('countdown', .8, 1.6); }
-      L = here(idx); idx = L.i; var u = cl((L.u - i0) / LEN, 0, 1), s = L.f < 0 ? -1 : 1, late = t - t1; if (!end) { care(L, dt, late > 12 ? 1500 : 780, falls - seen > 1); fell(L, dt, 950); } moveBots(dt, u, L.u); at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); });
+      L = here(idx); idx = L.i; var u = cl((L.u - i0) / LEN, 0, 1), s = L.f < 0 ? -1 : 1, late = t - t1; force = late > 13; if (!end) { care(L, dt, late > 12 ? 1500 : 780, falls - seen > 1); fell(L, dt, 950); } moveBots(dt, u, L.u); at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); });
       n = 1 + B.filter(function (b) { return b.i > L.u + .3; }).length; if (!end && n !== pl) { if (n < pl && late > .4) { sfx('checkpoint', .5, 1.2); el.place.classList.remove('hop'); void el.place.offsetWidth; el.place.classList.add('hop'); } pl = n; el.place.innerHTML = '<b>' + n + '</b>'; el.place.className = 'k-place on p' + n + (n < 4 && late > .4 ? ' hop' : ''); }
       need = Math.abs(L.f) > .62 ? -s : 0; el.red[0].style.opacity = s < 0 ? cl((Math.abs(L.f) - .65) / .3, 0, 1) : 0; el.red[1].style.opacity = s > 0 ? cl((Math.abs(L.f) - .65) / .3, 0, 1) : 0;
-      if (!end && L.u >= FIN - .4) { end = t; race.place = pl; noGuide(); buzz([40, 40, 80]); rain(110); } if (end) { noGuide(); return t > end + .3; } guide(L, dt, aimWall(L, s, .4));
+      if (!end && (L.u >= FIN - .4 || late > 24)) { end = t; race.place = pl; noGuide(); buzz([40, 40, 80]); rain(110); } if (end) { noGuide(); return t > end + .3; } guide(L, dt, aimWall(L, s, .4));
     });
   }
 

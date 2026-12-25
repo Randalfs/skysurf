@@ -1,5 +1,5 @@
 /* TWO LANGUAGES. T('key', {n: 3}) gives the word in the language the player picked; every part adds its own words with Lang.add({ key: ['español', 'english'] }).
-   Lang.get() 'es' | 'en' | null (nothing picked yet) · Lang.set('es') · Lang.ask() shows the choice again · event 'skysurf:lang' {detail:{lang}} when it changes.
+   Lang.get() 'es' | 'en' | null (nothing picked yet) · Lang.set('es') · event 'skysurf:lang' {detail:{lang}} when it changes.
    Lang.dom('#root', { English: 'Español' }) translates a screen that some other file builds in English: whole pieces of text, also those that appear later.
    Without a choice the first thing anybody sees is "Español / English". Loaded before game.js. */
 (function () {
@@ -35,15 +35,6 @@
   dom('#psBox', { PAUSED: 'PAUSA', Time: 'Tiempo', Speed: 'Velocidad', Best: 'Récord', RESUME: 'SEGUIR', Restart: 'Reiniciar', Menu: 'Menú', REPLAY: 'REPETICIÓN', Space: 'Espacio', Enter: 'Intro' });
   dom('#rot', { 'Turn your phone sideways to surf ↻': 'Gira el móvil para jugar' });
   dom('#inpSw', { Phone: 'Móvil', PC: 'PC' });
-  dom('#tc', { RESTART: 'REINICIAR', RESPAWN: 'VOLVER', STEERING: 'GIRO', 'Drag anywhere to steer': 'Desliza el dedo para girar' });
-  dom('#updBar', { 'New version available': 'Hay una versión nueva', 'Tap to update': 'Toca para actualizar' });
-  dom('#inst', {
-    'Add Skysurf to your Home Screen': 'Pon Skysurf en tu pantalla de inicio', 'The game needs fullscreen to play properly on a phone. It takes 10 seconds and it’s free.': 'Así se juega a pantalla completa. Son 10 segundos y es gratis.',
-    'INSTALL SKYSURF': 'INSTALAR SKYSURF', 'One tap · it opens fullscreen like a real app': 'Un toque, y se abre como una app', 'Play in the browser anyway': 'Jugar en el navegador',
-    Tap: 'Toca', Share: 'Compartir', 'in Safari’s bar': 'en la barra de Safari', '(or': '(o', '→ Share)': '→ Compartir)', '(top right)': '(arriba a la derecha)', 'Scroll down and tap': 'Baja y toca', 'Add to Home Screen': 'Añadir a pantalla de inicio', 'Add to Home screen': 'Añadir a pantalla de inicio',
-    Add: 'Añadir', ', then open': 'y abre', 'from your Home Screen': 'desde tu pantalla de inicio', 'from your Home screen': 'desde tu pantalla de inicio', 'in the browser’s top-right corner': 'arriba a la derecha', 'Install app': 'Instalar aplicación', or: 'o', Open: 'Abre', 'from there': 'desde ahí',
-    'Open your browser’s menu or Share button': 'Abre el menú del navegador o Compartir', Choose: 'Elige', 'and choose': 'y elige', 'Open in Safari': 'Abrir en Safari', 'Open in browser': 'Abrir en el navegador', '/': '/', 'Then come back to this page there': 'Y vuelve allí a esta página'
-  });
 
   /* the tips on the loading screen */
   var touch = H.classList.contains('touch'), TIPS = ['Las curvas amplias y suaves te dan velocidad.', 'Mira adonde quieres ir: la rampa hace el resto.', touch ? 'Desliza el dedo despacio. No hay prisa.' : 'Mueve el ratón despacio. No hay prisa.'], cu = window.__cu, old = cu && cu.tip;
@@ -73,6 +64,6 @@
       D.body.appendChild(scr);
     });
   }
-  window.T = T; window.Lang = { get: function () { return cur; }, set: set, add: add, dom: dom, ask: ask, asking: function () { return !!scr; } };
+  window.T = T; window.Lang = { get: function () { return cur; }, set: set, add: add, dom: dom, asking: function () { return !!scr; } };
   if (!cur) ask();
 })();

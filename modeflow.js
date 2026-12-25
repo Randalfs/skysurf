@@ -1,5 +1,5 @@
 /* MODE FLOW: the start menu. The big card is the family race (race/ui.js); under it Single player / Multiplayer / Hot seat, then theme + map + PLAY.
-   Its words are in both languages (lang.js) and change at once when somebody picks the other one. */
+   Its words are in both languages (lang.js) and change at once when the other one is set. */
 (function () {
   var html = document.documentElement, MODE = null;
   var ART = { family: 'img/mode_family.jpg', single: 'img/mode_single.jpg', multi: 'img/mode_online.jpg?v=2', hot: 'img/mode_local.jpg?v=2' };
@@ -8,7 +8,7 @@
     mf_single: ['UN JUGADOR', 'SINGLE PLAYER'], mf_single_s: ['Mejora tu tiempo y gana a los fantasmas', 'Chase your best time and the world ghosts'], mf_single_go: ['JUGAR', 'PLAY'],
     mf_multi: ['ONLINE', 'ONLINE MULTIPLAYER'], mf_multi_s: ['Salas online con tus amigos', 'Online rooms · race friends live'], mf_multi_go: ['SEGUIR', 'CONTINUE'],
     mf_hot: ['POR TURNOS', 'LOCAL MULTIPLAYER'], mf_hot_s: ['Un solo móvil, de mano en mano', 'One device · pass it around · slowest drives'], mf_hot_go: ['ELEGIR JUGADORES', 'CHOOSE PLAYERS'],
-    mf_mode: ['MODO', 'MODE'], mf_learn: ['Aprender', 'Learn to surf'], mf_tricks: ['Trucos', 'Tricks'], mf_lb: ['Récords', 'Leaderboard'], mf_ctl: ['Controles', 'Controls'], mf_lang: ['Idioma: Español', 'Language: English'], mf_ok: ['Vale', 'Got it'],
+    mf_mode: ['MODO', 'MODE'], mf_learn: ['Aprender', 'Learn to surf'], mf_lb: ['Récords', 'Leaderboard'], mf_ctl: ['Controles', 'Controls'], mf_ok: ['Vale', 'Got it'],
     mc_slide: ['Desliza el dedo', 'Slide your finger'], mc_slide_s: ['para girar', 'to steer'], mc_mouse: ['Mueve el ratón', 'Move the mouse'], mc_back: ['Volver', 'Respawn'], mc_back_s: ['si te caes', 'if you fall off'], mc_re: ['Reiniciar', 'Restart'], mc_re_s: ['desde el principio', 'from the start'],
     mc_pause: ['Pausa', 'Pause'], mc_pause_s: ['parar y ver el menú', 'stop and see the menu'], mc_speed: ['Giro', 'Steering'], mc_speed_s: ['más lento o más rápido', 'slower or faster'], mc_space: ['Espacio', 'Space'], mc_full: ['pantalla completa', 'full screen'], mc_mute: ['sonido sí / no', 'sound on / off'], mc_backpc: ['volver a la rampa', 'back on the ramp'], mc_pausepc: ['pausa', 'pause']
   });
@@ -40,8 +40,8 @@
     '#modeScr .mf-fam i{position:relative;z-index:2;flex:none;font:900 clamp(20px,min(3vw,7vh),38px)/1 system-ui,sans-serif;font-style:normal;letter-spacing:.01em;color:#2a1050;padding:.62em .9em;border-radius:999px;background:linear-gradient(180deg,#fff3a8,#ffd23e 55%,#ffb52e);box-shadow:0 6px 0 #c97a10,0 12px 28px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.8)}',
     '#modeScr{gap:clamp(9px,2.4vh,24px)}#modeScr h1{font-size:clamp(34px,min(8vw,11vh),84px)}#modeScr .mf-card{min-height:0;height:clamp(76px,23vh,210px)}',
     '#modeScr .mf-mini #tutBtn{background:#ffe45e;color:#1a1030;border-color:transparent;font-weight:800}',
-    '#modeScr .mf-mini{flex-wrap:nowrap;justify-content:center;max-width:100%}#modeScr .mf-mini button{min-height:44px;white-space:nowrap}#modeScr .mf-mini [data-lang]{display:inline-flex;align-items:center;gap:7px}#modeScr .mf-mini svg{width:17px;height:17px;flex:none}',
-    '@media (max-height:560px){#modeScr h1{display:none}#modeScr .mf-tag{display:none}#modeScr .mf-card small{display:none}#modeScr .mf-card{align-items:center;text-align:center}#modeScr .mf-mini{gap:7px}#modeScr .mf-mini button{min-height:48px;padding:0 clamp(11px,1.9vw,20px);letter-spacing:.02em;font-size:13px}#modeScr .mf-mini [data-lang] span{display:inline}}',
+    '#modeScr .mf-mini{flex-wrap:nowrap;justify-content:center;max-width:100%}#modeScr .mf-mini button{min-height:44px;white-space:nowrap}',
+    '@media (max-height:560px){#modeScr h1{display:none}#modeScr .mf-tag{display:none}#modeScr .mf-card small{display:none}#modeScr .mf-card{align-items:center;text-align:center}#modeScr .mf-mini{gap:7px}#modeScr .mf-mini button{min-height:48px;padding:0 clamp(11px,1.9vw,20px);letter-spacing:.02em;font-size:13px}}',
     '@media (orientation:landscape) and (max-height:560px){html.touch #modeScr{padding-top:calc(max(8px,var(--sat,0px)) + 50px);padding-bottom:max(10px,env(safe-area-inset-bottom));justify-content:space-between;gap:8px}#modeScr .mf-fam{flex:1 1 auto;height:auto;min-height:104px;max-height:190px}}',
     '@media (orientation:portrait) and (max-width:700px){#modeScr .mf-fam{height:auto;min-height:170px;flex-direction:column;align-items:flex-start;justify-content:center}#modeScr .mf-row{gap:8px}#modeScr .mf-card{height:120px;padding:10px}#modeScr .mf-card b{font-size:14px}#modeScr .mf-card small{display:none}#modeScr .mf-mini{flex-wrap:wrap}}',
     /* what the controls are */
@@ -64,7 +64,6 @@
     if (back) back.innerHTML = '<i>&#8249;</i>' + T('mf_mode') + ' · <em>' + M.t + '</em>'; if (sp) sp.textContent = M.go;
   }
   function I(p) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
-  var GLOBE = I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>');
   function controls() { /* shown over the start menu */
     var old = $('mfCtl'); if (old) old.remove(); var d = document.createElement('div'), touch = html.classList.contains('touch'), li = function (k, b, s) { return '<li><u>' + k + '</u><span>' + (b ? '<b>' + b + '</b>' : '') + (s || '') + '</span></li>'; }; d.id = 'mfCtl'; d.className = 'race-ui'; d.setAttribute('role', 'dialog');
     d.innerHTML = '<div><h2>' + T('mf_ctl') + '</h2><ul>' + (touch ?
@@ -87,7 +86,7 @@
       scr.innerHTML = '<h1>SKYSURF</h1><div class="mf-tag">' + T('mf_how') + '</div>' +
         '<button type="button" class="mf-fam" id="famBtn"><img src="' + ART.family + '" alt="" draggable="false"><span><b>' + T('mf_fam') + '</b><small>' + T('mf_fam_s') + '</small></span><i>' + T('mf_fam_go') + '</i></button><div class="mf-row">' +
         Object.keys(MODES).map(function (k) { var M = MODES[k]; return '<button type="button" class="mf-card" data-mode="' + k + '"><img class="mf-art" src="' + ART[k] + '" alt="" draggable="false"><b>' + M.t + '</b><small>' + M.s + '</small></button>'; }).join('') +
-        '</div><div class="mf-mini"><button type="button" id="tutBtn">' + T('mf_learn') + '</button><button type="button" id="trkBtn">' + T('mf_tricks') + '</button><button type="button" data-cl="lbBtn">' + T('mf_lb') + '</button><button type="button" id="ctlBtn">' + T('mf_ctl') + '</button><button type="button" data-lang aria-label="' + T('mf_lang') + '">' + GLOBE + '<span>' + (T('mf_lang').split(': ')[1]) + '</span></button></div>';
+        '</div><div class="mf-mini"><button type="button" id="tutBtn">' + T('mf_learn') + '</button><button type="button" data-cl="lbBtn">' + T('mf_lb') + '</button><button type="button" id="ctlBtn">' + T('mf_ctl') + '</button></div>';
     }
     fill(); addEventListener('skysurf:lang', function () { fill(); label(); });
     ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach(function (t) { scr.addEventListener(t, function (e) { e.stopPropagation(); }); });
@@ -95,9 +94,7 @@
       var b = e.target.closest('button'); if (!b) return;
       if (b.id === 'famBtn') { if (window.RaceUI && RaceUI.open) RaceUI.open(); }
       else if (b.id === 'tutBtn') { if (window.KidsTutorial) KidsTutorial.run({ exit: true }); }
-      else if (b.id === 'trkBtn') { if (window.Tutorial) Tutorial.offer(false); }
       else if (b.id === 'ctlBtn') controls();
-      else if (b.hasAttribute('data-lang')) Lang.ask();
       else if (b.dataset.mode) pick(b.dataset.mode);
       else if (b.dataset.cl) { var el = $(b.dataset.cl); if (el) el.click(); }
     });
