@@ -1,258 +1,100 @@
-/* theme_fortnite.js - stylised cartoon battle-royale look. Classic script, Three.js r160. */
+/* ISLA DE COLORES (id 'fortnite'): sunny toy islands in the sky, far above a turquoise sea. At the end of the track stands a lighthouse under a rainbow.
+   Uses ToyKit (theme_fortnite_l1.js). Files l2, l3, l4 and arena of this world are empty now. */
 (function () {
   'use strict';
-  var T = (typeof THREE !== 'undefined') ? THREE : null;
-  if (!T) return;
-  var TAU = Math.PI * 2;
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function call(ctx, name) { var a = Array.prototype.slice.call(arguments, 2); try { if (ctx && typeof ctx[name] === 'function') return ctx[name].apply(ctx, a); } catch (e) {} }
-  function canvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  var T = window.THREE; if (!T) return;
+  var K = null, TAU = 6.28319, C = null;
+  function colours() { var r = K.rgb; return { grassA: r(0x8fe04a), grassB: r(0x4cc455), grassC: r(0x2fa85c), rockA: r(0xffd9a0), rockB: r(0xf59a78), rockC: r(0xc4688c), rockD: r(0x7d55a0), trunk: r(0xa86b45), trunkD: r(0x7c4a3c), white: r(0xffffff), cloudLo: r(0xb9cdf5), sand: r(0xffe9b0), shade: r(0x2f9a58),
+    trees: [[r(0x1f8f62), r(0x5fd45c)], [r(0x258f4e), r(0x8ade4a)], [r(0x178a78), r(0x46cf90)], [r(0x258f4e), r(0x7ad850)]], happy: [[r(0xe0507e), r(0xffa3b5)], [r(0xf08a2c), r(0xffd452)]] }; }
 
-  /* ---------- ramp textures: glossy painted-plastic, seamless 256x512 ---------- */
-  function rampMap() {
-    var W = 256, H = 512, c = canvas(W, H), g = c.getContext('2d'), i, y;
-    var gr = g.createLinearGradient(0, 0, W, 0);
-    gr.addColorStop(0, '#19b8f0'); gr.addColorStop(0.5, '#4f8cf5'); gr.addColorStop(1, '#8a4ef0');
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    // soft large chevrons (period 128 divides 512 -> seamless)
-    for (y = -128; y <= H + 128; y += 128) {
-      for (i = 0; i < 2; i++) {
-        var yy = y + i * 64, a = i ? 0.07 : 0.12;
-        g.fillStyle = i ? 'rgba(20,10,90,' + a + ')' : 'rgba(255,255,255,' + a + ')';
-        g.beginPath(); g.moveTo(0, yy + 30); g.lineTo(W / 2, yy - 6); g.lineTo(W, yy + 30);
-        g.lineTo(W, yy + 52); g.lineTo(W / 2, yy + 16); g.lineTo(0, yy + 52); g.closePath(); g.fill();
+  function tree(B, x, y, z, h, rnd, happy, lo) {
+    var p = happy ? C.happy[Math.floor(rnd() * 2)] : C.trees[Math.floor(rnd() * 4)], a = rnd() * TAU, w = h * (.36 + rnd() * .08), lean = h * .05 * (rnd() - .5), s = lo ? 7 : 12, q = lo ? 5 : 8;
+    B.turned(x, y, z, [[h * .045, h * .5, C.trunk], [h * .055, h * .2, C.trunk], [h * .1, -h * .03, C.trunkD]], lo ? 4 : 6);
+    B.ball(x + lean, y + h * .62, z, w, w * .82, w, p[0], p[1], s, q); if (lo) return;
+    B.ball(x + Math.cos(a) * w * .52, y + h * .84, z + Math.sin(a) * w * .52, w * .62, w * .55, w * .62, K.mix(p[0], p[1], .35), p[1], 10, 6);
+    B.ball(x + Math.cos(a + 2.5) * w * .72, y + h * .55, z + Math.sin(a + 2.5) * w * .72, w * .55, w * .48, w * .55, p[0], K.mix(p[0], p[1], .8), 9, 6);
+    B.sheet(2, 8, function (r, c) { var t = c / 8 * TAU, k = r ? 0 : w * .95; return [x + Math.cos(t) * k - w * .25, y + h * .022, z + Math.sin(t) * k + w * .3]; }, function () { return C.shade; }, true, 0, true); /* its soft shadow on the grass */
+  }
+  function house(B, x, y, z, h, rnd) {
+    var R = K.rgb, roof = [R(0xff6b5e), R(0x3f8df0), R(0xffb52e)][Math.floor(rnd() * 3)], wall = R(0xfff3dc), w = h * .34;
+    B.turned(x, y, z, [[w, h * .55, wall], [w * 1.04, h * .2, wall], [w * 1.08, -h * .04, K.mix(wall, C.rockB, .35)]], 12);
+    B.turned(x, y, z, [[0, h * 1.12, K.mix(roof, C.white, .25)], [w * .55, h * .82, roof], [w * 1.32, h * .5, K.mix(roof, C.rockD, .25)], [w * .9, h * .5, C.rockC]], 12);
+    for (var i = 0; i < 5; i++) { var a = i / 5 * TAU + .4; B.ball(x + Math.cos(a) * w * 1.0, y + h * .34, z + Math.sin(a) * w * 1.0, w * .16, w * .2, w * .16, R(0x4a6fc0), R(0x6f9be8), 6, 4); }
+  }
+  /* one island: a grass cap that hangs over the edge a little, and a stone body that gets thinner below. Gives back a function: height of the grass at a place */
+  function island(B, x, y, z, R, rnd, lo) {
+    var s = lo ? 14 : 30, a1 = rnd() * TAU, a2 = rnd() * TAU, a3 = rnd() * TAU, deep = R * (.75 + rnd() * .4), hill = R * (.09 + rnd() * .09), rr = function (a) { return R * (.93 + .09 * Math.sin(2 * a + a1) + .06 * Math.sin(3 * a + a2) + (lo ? 0 : .025 * Math.sin(7 * a + a3))); };
+    var up = function (t) { return hill * (1 - t * t) * (1 - t * t * .4); }, G = [0, .3, .6, .85, .96, 1.0, .975], Y = [up(0), up(.3), up(.6), up(.85), up(.96) * .8, -.025 * R, -.085 * R];
+    B.sheet(7, s, function (r, c) { var a = -c / s * TAU, q = rr(a) * G[r], dr = r === 6 ? -R * .05 * (.5 + .5 * Math.sin(9 * a + a2)) : 0; return [x + Math.cos(a) * q, y + Y[r] + dr, z + Math.sin(a) * q]; }, function (r) { return r < 4 ? K.mix(C.grassA, C.grassB, r / 3.4) : K.mix(C.grassB, C.grassC, (r - 3) / 3); }, true);
+    var rows = lo ? 5 : 9, tx = (rnd() - .5) * R * .25, tz = (rnd() - .5) * R * .25;
+    B.sheet(rows, s, function (r, c) { var a = -c / s * TAU, u = r / (rows - 1), q = rr(a) * .94 * Math.pow(1 - u, .66) * (1 + (lo ? 0 : .045 * Math.cos(r * Math.PI) + .05 * Math.sin(4 * a + a3 + r * .5))); return [x + Math.cos(a) * q + tx * u, y - .05 * R - deep * u * (1 + .06 * Math.sin(3 * a + a1)), z + Math.sin(a) * q + tz * u]; },
+      function (r) { var u = r / (rows - 1); return u < .3 ? K.mix(C.rockA, C.rockB, u / .3) : u < .65 ? K.mix(C.rockB, C.rockC, (u - .3) / .35) : K.mix(C.rockC, C.rockD, (u - .65) / .35); }, true);
+    return { y: function (t) { return y + up(t); }, r: rr, deep: deep };
+  }
+  function fall(B, x, y, z, I, a, R, len) { /* water that runs over the edge */
+    var w = R * .10, ca = Math.cos(a), sa = Math.sin(a), r0 = I.r(a);
+    var foam = I.r(a) * 1.10; B.ball(x + ca * foam, y - len, z + sa * foam, w * 1.9, w * 1.1, w * 1.9, C.white, C.white, 10, 6, 64); B.ball(x + ca * foam - sa * w * 1.6, y - len - w * .3, z + sa * foam + ca * w * 1.6, w * 1.2, w * .8, w * 1.2, C.white, C.white, 9, 5, 64);
+    B.sheet(9, 4, function (r, c) { var u = r / 8, q = r0 * (r === 0 ? .55 : r === 1 ? .9 : 1.03 + .07 * Math.sqrt(u)), v = (c / 3 - .5) * 2 * w * (r < 2 ? .8 : 1 + u * .35), h = r === 0 ? I.y(.55) + R * .012 : r === 1 ? I.y(.9) + R * .015 : y - R * .01 - len * (r - 2) / 6; return [x + ca * q - sa * v, h, z + sa * q + ca * v]; }, function (r) { return r < 2 ? K.rgb(0x5fd6f0) : K.mix(K.rgb(0xc9f6ff), C.white, r / 8); }, false, 255, true);
+  }
+  function cloud(B, x, y, z, s, rnd) { /* a heap of puffs on one flat foot: big in the middle, small around it */
+    var a = rnd() * TAU, ca = Math.cos(a), sa = Math.sin(a), put = function (u, o, r, up) { B.ball(x + (ca * u - sa * o) * s, y + (r * .45 + up) * s, z + (sa * u + ca * o) * s, r * s, r * .82 * s, r * s, C.white, C.white, 14, 9, 64); };
+    put(0, 0, .62, .12); put(.55, .12, .46, 0); put(-.58, .05, .44, 0); put(.2, .42, .42, 0); put(-.24, -.42, .40, 0); put(1.02, -.05, .28, -.03); put(-1.0, .16, .27, -.03); if (rnd() < .6) put(-.3, .1, .42, .42);
+  }
+  function balloon(B, x, y, z, s, rnd) {
+    var R = K.rgb, P = [[R(0xff5d6c), C.white], [R(0xffb52e), R(0xff6f4a)], [R(0x2fb5e8), C.white], [R(0x8a5cf0), R(0xffd452)]][Math.floor(rnd() * 4)], prof = [[0, 1], [.42, .93], [.78, .68], [.98, .3], [1, -.02], [.86, -.42], [.55, -.82], [.2, -1.15]], i;
+    for (i = 0; i < 12; i++) (function (i) { B.sheet(8, 2, function (r, c) { var a = -(i + c) / 12 * TAU; return [x + Math.cos(a) * prof[r][0] * s, y + prof[r][1] * s, z + Math.sin(a) * prof[r][0] * s]; }, function (r) { return K.mix(P[i % 2], C.rockD, r > 4 ? (r - 4) * .09 : 0); }, false); })(i);
+    B.block(x, y - s * 1.75, z, s * .34, s * .26, s * .34, C.trunk, C.trunk, C.trunkD);
+    for (i = 0; i < 4; i++) B.block(x + (i % 2 - .5) * s * .3, y - s * 1.5, z + ((i >> 1) - .5) * s * .3, s * .025, s * .42, s * .025, C.trunkD, C.trunkD, C.trunkD);
+  }
+  function landmark() { /* a big island with a striped lighthouse under a rainbow */
+    var B = new K.Build(), rnd = K.rng(77), R = K.rgb, I = island(B, 0, 0, 0, 5200, rnd, false), i, h = 5600, W = C.white, red = R(0xff5a5a), P = [];
+    B.ball(0, 150, 0, 2300, 1500, 2300, C.grassC, C.grassA, 22, 12); var y0 = 1500;
+    for (i = 0; i <= 6; i++) P.push([620 - i * 45, h - i * h / 6 * .999, i % 2 ? W : red]); P.reverse(); P = []; for (i = 0; i <= 7; i++) P.push([400 + i * 42, h - i * h / 7, i % 2 ? W : red]); B.turned(0, y0, 0, P, 20, true);
+    B.turned(0, y0 + h, 0, [[0, 1250, red], [330, 950, red], [560, 720, K.mix(red, C.rockD, .3)], [300, 720, C.rockD]], 20); B.turned(0, y0 + h, 0, [[300, 720, R(0xfff0a0)], [300, 130, R(0xffd84a)]], 14); B.turned(0, y0 + h, 0, [[620, 150, W], [640, 0, W], [380, -160, C.rockB]], 20);
+    for (i = 0; i < 26; i++) { var a = rnd() * TAU, t = .55 + rnd() * .33, q = I.r(a) * t; tree(B, Math.cos(a) * q, I.y(t) - 20, Math.sin(a) * q, 1000 + rnd() * 700, rnd, i % 5 === 0, false); }
+    for (i = 0; i < 5; i++) { var b = 1 + i * 1.25, u = I.r(b) * .56; house(B, Math.cos(b) * u, I.y(.56) - 20, Math.sin(b) * u, 1000, rnd); }
+    fall(B, 0, 0, 0, I, .9, 5200, 5200); fall(B, 0, 0, 0, I, 3.9, 5200, 5200);
+    var bow = [0xff5a5f, 0xff9a3c, 0xffd83d, 0x5fd45c, 0x3fa9f5, 0x8a63e8]; bow.forEach(function (c, k) { var r = 8200 - k * 400, n = 44; B.sheet(n + 1, 8, function (q, s) { var a = q / n * Math.PI * 1.08 - .04 * Math.PI, f = s / 8 * TAU, o = r + Math.cos(f) * 205; return [Math.cos(a) * o, Math.sin(a) * o - 1200, Math.sin(f) * 215 - 900]; }, function () { return R(c); }, true); });
+    [-7300, 7300].forEach(function (q) { cloud(B, q, -2300, -900, 2300, K.rng(q > 0 ? 5 : 9)); }); return B; /* the rainbow stands in two clouds */
+  }
+  function rampPicture() { /* soft periwinkle (every rider colour stands out against it), light arrows that point where to go, broad white and yellow edges */
+    var c = document.createElement('canvas'), g = c.getContext('2d'), y, W = 512, H = 512; c.width = W; c.height = H; g.translate(0, H); g.scale(1, -1); /* up in the picture = forward on the track */ var b = g.createLinearGradient(0, 0, W, 0); b.addColorStop(0, '#7d8cc2'); b.addColorStop(.5, '#7080b7'); b.addColorStop(1, '#7d8cc2'); g.fillStyle = b; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(225,235,255,.16)'; for (y = -H; y <= H; y += H / 2) { g.beginPath(); g.moveTo(80, y + 90); g.lineTo(W / 2, y + 220); g.lineTo(W - 80, y + 90); g.lineTo(W - 80, y + 190); g.lineTo(W / 2, y + 320); g.lineTo(80, y + 190); g.fill(); }
+    [0, 1].forEach(function (s) { var x = function (a, w) { return s ? W - a - w : a; }; g.fillStyle = '#ffffff'; g.fillRect(x(0, 34), 0, 34, H); g.fillStyle = '#ffc93c'; g.fillRect(x(34, 16), 0, 16, H); }); return c;
+  }
+
+  var theme = { id: 'fortnite', name: 'Fortnite-like', apply: function (ctx) { K = window.ToyKit; C = C || colours(); return (theme.go = theme.go || K.world('fortnite', make))(ctx); } };
+  function make(ctx, W) {
+    var rnd = K.rng(20260 + W.n), sun = [.42, .72, -.38], S = K.light({ top: 0x1f8af2, mid: 0x7fd0ff, low: 0xd2f3ff, sun: sun, warm: [1.06, 1.02, .93], cool: [.50, .55, .74], haze: 29000 });
+    ctx.setSky([.16, .56, .96], [.80, .94, 1], [.35, .75, .85], 0); ctx.setSun(sun, { range: 3000, normalBias: 6 }); ctx.setLights({ hemi: 2.7, hemiSky: 0xffffff, hemiGround: 0xc4d4ff, sun: 1.3, sunColor: 0xfff0d0 });
+    ctx.fog.near = 7000; ctx.fog.far = 40000; ctx.fog.color.setRGB(.824, .953, 1, T.SRGBColorSpace); ctx.streakColor(0xffffff); ctx.setHud({ accent: '#ffd23f', accent2: '#3fc6ff', text: '#ffffff' });
+    W.undo.push(K.ramp(ctx, rampPicture(), { rim: 0xffd23f, body: 0x9aa6dc }));
+    var solid = S.solid({ side: T.DoubleSide, color: 'if(vC.a>.9){float w=sin(vW.y*.011+uTime*5.+sin(vW.x*.02+vW.z*.02)*2.);c=mix(c,vec3(.42,.84,.98),.30+.22*w);}' }), L = new K.Land(14000), F = new K.Land(26000), taken = [], spot = K.markSpot(W, 8300), count = [0, 0, 0];
+    var free = function (x, z, r, y0, y1) { /* nothing touches anything else */ for (var k = 0; k < taken.length; k++) { var t = taken[k], d = Math.hypot(t[0] - x, t[1] - z); if (d < r + t[2] + 350 && y0 < t[4] + 700 && y1 > t[3] - 700) return false; } return W.room(x, z, r, y0, y1) > K.CLEAR && !W.hides(x, z, r, y0, y1); };
+    taken.push([spot[0], spot[2], 8600, -1e6, 1e6]);
+    /* near islands: most of them lower than the track, so that you look down on them */
+    for (var i = -30; i < W.n + 40; i += 6) [-1, 1].forEach(function (s) {
+      if (rnd() < .22) return; for (var t = 0; t < 5; t++) {
+        var R = 650 + Math.pow(rnd(), 1.6) * 1700, big = R > 1300, lat = s * (3300 + R + rnd() * rnd() * 5200), p = W.at(i + rnd() * 4, lat, -900 - rnd() * 2900), H = Math.min(R * .95, 1250); if (!free(p[0], p[2], R * 1.12, p[1] - R * 1.25, p[1] + H * 1.3)) continue;
+        var B = L.at(p[0], p[2]), I = island(B, p[0], p[1], p[2], R, rnd, false), n = big ? 5 + Math.floor(rnd() * 3) : 2 + Math.floor(rnd() * 2), a0 = rnd() * TAU, gold = rnd() < .24, home = big && rnd() < .5; taken.push([p[0], p[2], R * 1.12, p[1] - R * 1.25, p[1] + H * 1.3]); count[0]++;
+        for (var k = 0; k < n; k++) { var a = a0 + k / n * TAU * .72 + rnd() * .35, q = .42 + rnd() * .34, r = I.r(a) * q; tree(B, p[0] + Math.cos(a) * r, I.y(q) - 12, p[2] + Math.sin(a) * r, H * (.62 + rnd() * .42), rnd, gold && k % 2 === 0, false); }
+        if (home) house(B, p[0] + Math.cos(a0) * R * .08, I.y(.1) - 14, p[2] + Math.sin(a0) * R * .08, H * .72, rnd); if (big && rnd() < .6) fall(B, p[0], p[1], p[2], I, a0 - .75, R, R * 1.15); return;
       }
-    }
-    // faint candy checker, very low contrast
-    g.fillStyle = 'rgba(255,255,255,0.035)';
-    for (y = 0; y < H; y += 64) for (i = 0; i < W; i += 64) if (((y + i) / 64) % 2 === 0) g.fillRect(i, y, 64, 64);
-    // lane edge lines (crisp, light) and wear
-    g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(5, 0, 3, H); g.fillRect(W - 8, 0, 3, H);
-    g.fillStyle = 'rgba(255,230,120,0.7)'; g.fillRect(11, 0, 1.5, H); g.fillRect(W - 12.5, 0, 1.5, H);
-    g.fillStyle = 'rgba(255,255,255,0.5)';
-    for (y = 0; y < H; y += 128) { g.fillRect(2, y + 8, 2, 40); g.fillRect(W - 4, y + 70, 2, 40); }
-    // subtle sparkle
-    var s = 7; function rr() { s = (s * 16807) % 2147483647; return s / 2147483647; }
-    for (i = 0; i < 90; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.3 + rr() * 0.5) + ')'; var r = 0.8 + rr() * 1.4; g.fillRect(rr() * W, rr() * H, r, r); }
-    return c;
-  }
-  function rampNormal() {
-    var W = 256, H = 512, c = canvas(W, H), g = c.getContext('2d');
-    g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, W, H);
-    // gentle bevel on chevron bands
-    var y; for (y = -128; y <= H + 128; y += 128) {
-      g.fillStyle = 'rgba(150,170,255,0.5)';
-      g.beginPath(); g.moveTo(0, y + 30); g.lineTo(W / 2, y - 6); g.lineTo(W, y + 30); g.lineTo(W, y + 36); g.lineTo(W / 2, y); g.lineTo(0, y + 36); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(106,86,255,0.5)';
-      g.beginPath(); g.moveTo(0, y + 46); g.lineTo(W / 2, y + 10); g.lineTo(W, y + 46); g.lineTo(W, y + 52); g.lineTo(W / 2, y + 16); g.lineTo(0, y + 52); g.closePath(); g.fill();
-    }
-    return c;
-  }
-
-  /* ---------- geometry helpers ---------- */
-  function Merge() { this.p = []; this.n = []; this.c = []; this.s = []; this.ph = []; }
-  Merge.prototype.add = function (geo, m4, col, sway, phase, colFn) {
-    var pos = geo.attributes.position, nor = geo.attributes.normal, idx = geo.index, v = new T.Vector3(), nv = new T.Vector3(), nm = new T.Matrix3().getNormalMatrix(m4), k, order = [];
-    var cnt = idx ? idx.count : pos.count;
-    for (k = 0; k < cnt; k++) order.push(idx ? idx.getX(k) : k);
-    for (k = 0; k < cnt; k++) {
-      var j = order[k]; v.fromBufferAttribute(pos, j); nv.fromBufferAttribute(nor, j).applyMatrix3(nm).normalize();
-      var lx = v.x, ly = v.y, lz = v.z; v.applyMatrix4(m4);
-      this.p.push(v.x, v.y, v.z); this.n.push(nv.x, nv.y, nv.z);
-      var cc = colFn ? colFn(lx, ly, lz) : col; this.c.push(cc[0], cc[1], cc[2]);
-      this.s.push(sway ? sway(v.y) : 0); this.ph.push(phase || 0);
-    }
-  };
-  Merge.prototype.geo = function () {
-    var g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('aSway', new T.Float32BufferAttribute(this.s, 1)); g.setAttribute('aPh', new T.Float32BufferAttribute(this.ph, 1));
-    return g;
-  };
-  var M4 = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S3 = new T.Vector3(), E = new T.Euler();
-  function mat(x, y, z, sx, sy, sz, ry) { E.set(0, ry || 0, 0); Q.setFromEuler(E); return new T.Matrix4().compose(P.set(x, y, z), Q, S3.set(sx, sy, sz)); }
-  function col3(h) { var k = new T.Color(h); return [k.r, k.g, k.b]; }
-
-  var SWAY_PARS = '\nuniform float uTime; uniform float uAmp; attribute float aSway; attribute float aPh;\n';
-  function swayChunk() { return '\n vec3 transformedS = transformed; float w = aSway; transformed.x += sin(uTime*1.4 + aPh + transformed.y*0.0015)*uAmp*w*w; transformed.z += cos(uTime*1.1 + aPh*1.3)*uAmp*0.6*w*w;\n'; }
-  function patchSway(mat, uni) {
-    mat.onBeforeCompile = function (sh) {
-      sh.uniforms.uTime = uni.uTime; sh.uniforms.uAmp = uni.uAmp;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + SWAY_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>' + swayChunk());
-    };
-    return mat;
-  }
-  function outlineMat(uni, thick) {
-    return new T.ShaderMaterial({
-      side: T.BackSide, uniforms: { uTime: uni.uTime, uAmp: uni.uAmp, uT: { value: thick } }, fog: false,
-      vertexShader: 'uniform float uTime; uniform float uAmp; uniform float uT; attribute float aSway; attribute float aPh; void main(){ vec3 p = position + normal*uT; float w=aSway; p.x += sin(uTime*1.4+aPh+position.y*0.0015)*uAmp*w*w; p.z += cos(uTime*1.1+aPh*1.3)*uAmp*0.6*w*w; gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.0); }',
-      fragmentShader: 'void main(){ gl_FragColor = vec4(0.08,0.05,0.30,1.0); }'
     });
+    /* far islands: big and simple. The haze makes them light */
+    for (i = -60; i < W.n + 90; i += 13) [-1, 1].forEach(function (s) { for (var t = 0; t < 3; t++) { var R = 1700 + rnd() * 2600, p = W.at(i, s * (10500 + R + rnd() * 11000), -5200 + rnd() * 6200), H = 1300; if (!free(p[0], p[2], R * 1.1, p[1] - R * 1.2, p[1] + H)) continue; var B = F.at(p[0], p[2]), I = island(B, p[0], p[1], p[2], R, rnd, true); taken.push([p[0], p[2], R * 1.1, p[1] - R * 1.2, p[1] + H]); count[1]++; for (var k = 0; k < 7; k++) { var a = rnd() * TAU, q = .2 + rnd() * .6; tree(B, p[0] + Math.cos(a) * I.r(a) * q, I.y(q) - 20, p[2] + Math.sin(a) * I.r(a) * q, 800 + rnd() * 700, rnd, k === 6, true); } return; } });
+    /* soft clouds deep below and beside, and a few balloons */
+    for (i = -40; i < W.n + 60; i += 9) { var s = 900 + rnd() * 1300, side = rnd() < .5 ? -1 : 1, p = rnd() < .55 ? W.at(i, side * rnd() * 7000, -6200 - rnd() * 3000) : W.at(i, side * (8000 + rnd() * 9000), 1500 + rnd() * 4500); if (free(p[0], p[2], s * 1.6, p[1] - s * .3, p[1] + s)) cloud(F.at(p[0], p[2]), p[0], p[1], p[2], s, rnd); }
+    for (i = 25; i < W.n + 20; i += 46) { var bs = 520 + rnd() * 260, bp = W.at(i, (rnd() < .5 ? -1 : 1) * (4300 + rnd() * 2500), 300 + rnd() * 1300); if (free(bp[0], bp[2], bs, bp[1] - bs * 1.8, bp[1] + bs)) { balloon(L.at(bp[0], bp[2]), bp[0], bp[1], bp[2], bs, rnd); taken.push([bp[0], bp[2], bs, bp[1] - bs * 1.8, bp[1] + bs]); count[2]++; } }
+    W.show(L.meshes(solid, 'islands'), 30000); W.show(F.meshes(solid, 'far islands and clouds'), 48000);
+    /* the sea, far below. It sinks more slowly than the rider, so it is always deep but never lost in the haze */
+    var seaM = new T.ShaderMaterial({ fog: false, uniforms: S.U, vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: 'varying vec3 vW;uniform float uTime,uHaze;' + S.SKY + 'float h(vec2 p){p=fract(p*vec2(.1231,.4561));p+=dot(p,p+19.19);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}' +
+        'void main(){vec3 e=vW-cameraPosition;float D=length(e);e/=D;vec2 p=vW.xz;float a=n(p*.00022)*.65+n(p*.0007+7.)*.35;vec3 c=mix(vec3(.05,.53,.76),vec3(.13,.79,.84),smoothstep(.35,.62,a));c=mix(c,vec3(.55,.94,.88),smoothstep(.64,.74,a));c=mix(c,vec3(1.,.93,.72),smoothstep(.745,.76,a));c=mix(c,vec3(.45,.80,.40),smoothstep(.785,.80,a));' +
+        'float w=n(vec2(p.x*.0021+uTime*.10,p.y*.0045));c+=.05*smoothstep(.62,.8,w)*(1.-smoothstep(.6,.72,a));c=pow(c,vec3(2.2));float f=1.-exp(-pow(D/uHaze/1.25,1.7));gl_FragColor=vec4(mix(c,skyc(e),f),1.);}' });
+    var sea = new T.Mesh(new T.CircleGeometry(56000, 40), seaM); sea.rotation.x = -Math.PI / 2; sea.name = 'sea'; sea.frustumCulled = false; sea.userData.noClear = sea.userData.noBatch = true; sea.userData.tcl = 1; ctx.add(sea);
+    var dome = S.dome(); ctx.add(dome); var mark = K.landmark(ctx, W, landmark().mesh(S.solid({ side: T.DoubleSide, haze: 62000, color: 'if(vC.a>.9)c=mix(c,vec3(.42,.84,.98),.3+.2*sin(vW.y*.004+uTime*3.));' })), spot, 3200); W.count = count; window.__toy = W;
+    return function (t, c) { S.U.uTime.value = t; dome.position.copy(c); sea.position.set(c.x, Math.min(W.low - 9500, c.y) + Math.max(0, (c.y - W.low)) * .72, c.z); mark(c); };
   }
-
-  var theme = {
-    id: 'fortnite', name: 'Fortnite-like',
-    apply: function (ctx) {
-      var rnd = ctx.rnd || Math.random, owned = [], i;
-      function own(o) { owned.push(o); return o; }
-      var mapC = own(new T.CanvasTexture(rampMap())), nrmC = own(new T.CanvasTexture(rampNormal()));
-      mapC.colorSpace = T.SRGBColorSpace; mapC.anisotropy = 8;
-
-      /* sky / light / post */
-      call(ctx, 'setSky', [0.10, 0.44, 0.96], [0.50, 0.80, 1.0], [0.90, 0.97, 1.0], 1.0);
-      call(ctx, 'setEnv', 0.85);
-      if (ctx.fog) { ctx.fog.near = 5000; ctx.fog.far = 24000; try { ctx.fog.color.setRGB(0.62, 0.84, 1.0); } catch (e) {} }
-      call(ctx, 'setLights', { hemi: 1.0, sun: 1.5, sunColor: 0xfff0c0, hemiSky: 0xbfe6ff, hemiGround: 0xffc8f2 });
-      call(ctx, 'setTone', 1.0, 'neutral');
-      call(ctx, 'setPost', { bloom: 0.5, bloomThreshold: 0.8, saturation: 1.45, contrast: 1.08, exposure: 1.05, tint: [1.02, 1.0, 1.0], lift: [0.0, 0.0, 0.02], vignette: 0.14, grain: 0.0, aberration: 0, speedBlur: 0.4, rays: 0.8 });
-      call(ctx, 'setGodRays', 0.8, [1.0, 0.95, 0.65]);
-      call(ctx, 'streakColor', 0xffffff);
-      call(ctx, 'setHud', { font: "'Impact','Arial Black',sans-serif", accent: '#ffe14a', accent2: '#4ad0ff', text: '#ffffff' });
-
-      /* ramps */
-      var rm = ctx.rampMat;
-      if (rm) {
-        rm.roughness = 0.38; rm.metalness = 0.0; rm.envMapIntensity = 0.9;
-        rm.clearcoat = 1.0; rm.clearcoatRoughness = 0.04; rm.sheen = 0.0;
-      }
-      call(ctx, 'setRampMaps', { map: mapC, normalMap: nrmC, normalScale: [0.35, 0.35] });
-      call(ctx, 'recolorRamps', [0xffffff], 0.82, 1.1);
-      call(ctx, 'setRampFx', { macro: 0.1, wear: 0.35, detail: 0.15, scale: 1, wet: 0, dust: 0, clearcoat: 1.0, clearcoatRoughness: 0.04, sheen: 0.0 });
-      if (ctx.slabMat) { ctx.slabMat.color.setHex(0x3a3fc8); ctx.slabMat.roughness = 0.4; ctx.slabMat.metalness = 0.0; }
-      call(ctx, 'rimColor', 0xffe14a);
-
-      /* shared sway uniforms */
-      var uni = { uTime: { value: 0 }, uAmp: { value: 90 } };
-
-      /* hero trees: stacked spheres + trunk, chunky, with inverted-hull outline */
-      var sph = own(new T.SphereGeometry(1, 8, 6)), cyl = own(new T.CylinderGeometry(0.5, 0.8, 1, 7, 1, true)), cone = own(new T.ConeGeometry(1, 1.6, 8, 1));
-      var mg = new Merge(), side, N = ctx.N || 0, path = ctx.path || [], pal = [[0x2fd35a, 0x6af07a], [0x1fbf9a, 0x66f0c0], [0xff9a3a, 0xffd23a], [0xff5aa8, 0xffa0d0]];
-      var NAT = window.NatureKit && window.NaturePacks && NaturePacks.kenney_nature, nat = null;
-      if (NAT) {
-        /* real CC0 Kenney Nature Kit, saturated cartoon palette, floating at varied heights beside the run */
-        var FP = { leafsGreen: 0x2fd35a, leafsDark: 0x1fb85a, grass: 0x6af07a, woodBark: 0x9a5a2e, woodBarkDark: 0x7a4422, wood: 0xb06a34, dirt: 0x9a5a2e, dirtDark: 0x7a4422, stone: 0xc4cbe8, stoneDark: 0x9aa4d8, colorRed: 0xff3d6a, colorYellow: 0xffe14a, colorPurple: 0xb060ff, colorTan: 0xffc080, colorWhite: 0xffffff };
-        var fyR = 12345, FY = function (x, z, pt) { fyR = (fyR * 1664525 + 1013904223) >>> 0; return pt.p[1] - 1400 + (fyR / 4294967296) * 1600; }, KP = 'kenney_nature';
-        var IP = window.NaturePacks.isles ? 'isles' : null;
-        var tyR = 4242, TY = function (x, z, pt) { tyR = (tyR * 1664525 + 1013904223) >>> 0; return pt.p[1] - 900 + (tyR / 4294967296) * 1500; };
-        var items = IP ? [
-          /* every tree sits on its own little grassy sky island (composed offline from Kenney parts) */
-          { pack: IP, palette: FP, palKey: 'fn', ids: ['isle_tree', 'isle_palm', 'isle_oak', 'isle_tall'], n: 170, h: [1900, 3600], lat: [2000, 7000], y: FY, sway: .002, jitter: .25 },
-          { pack: IP, palette: FP, palKey: 'fn', ids: ['isle_bush'], n: 90, h: [700, 1200], lat: [1600, 6000], y: FY, sway: .004, jitter: .25 }
-        ] : [
-          { pack: KP, palette: FP, palKey: 'fn', ids: ['tree_fat', 'tree_oak', 'tree_default'], n: 190, h: [1500, 3200], lat: [1800, 6500], y: FY, sway: .008, jitter: .3 },
-          { pack: KP, palette: FP, palKey: 'fn', ids: ['tree_palmTall', 'tree_palmBend'], n: 90, h: [1500, 2800], lat: [1800, 6500], y: FY, sway: .012, jitter: .3 }
-        ];
-        /* textured CC0 Kenney Fantasy Town islands: cottages, windmill, fountain, stalls on a grassy-plaza base, far off the track */
-        if (window.NaturePacks && NaturePacks.town) items.push({ pack: 'town', ids: ['town_village', 'town_mill', 'town_fountain', 'town_market'], n: 40, h: [3000, 4000], lat: [3500, 7000], y: TY, sway: 0, jitter: 0 });
-        nat = NatureKit.scatter(ctx, { path: path, groundY: function () { return 0; }, seed: 777, chunks: 6, far: 16000, items: items });
-      } else for (i = 0; i < 44 && path.length > 2; i++) {
-        var pt = path[Math.floor(rnd() * (path.length - 1))]; side = (i % 2) ? 1 : -1;
-        var off = side * (2000 + rnd() * 2600), x = pt.p[0] + pt.r[0] * off + pt.f[0] * (rnd() - 0.5) * 300, z = pt.p[2] + pt.r[2] * off + pt.f[2] * (rnd() - 0.5) * 300, y0 = pt.p[1] + 300 + rnd() * 1500;
-        var h = 1500 + rnd() * 2500, ph = rnd() * 6.28, pc = pal[Math.floor(rnd() * pal.length)], c1 = col3(pc[0]), c2 = col3(pc[1]), tr = col3(0x8a5230);
-        var sw = function (base, hh) { return function (yy) { return clamp((yy - base) / hh, 0, 1); }; }(y0, h * 1.3);
-        mg.add(cyl, mat(x, y0 + h * 0.3, z, h * 0.16, h * 0.6, h * 0.16), tr, sw, ph);
-        var kind = i % 3;
-        if (kind === 2) {
-          for (var l = 0; l < 3; l++) mg.add(cone, mat(x, y0 + h * (0.45 + l * 0.22), z, h * (0.4 - l * 0.09), h * 0.36, h * (0.4 - l * 0.09)), l % 2 ? c2 : c1, sw, ph);
-        } else {
-          mg.add(sph, mat(x, y0 + h * 0.62, z, h * 0.34, h * 0.28, h * 0.34), c1, sw, ph, function (a, b) { return b > 0.2 ? c2 : c1; });
-          mg.add(sph, mat(x + h * 0.1, y0 + h * 0.92, z - h * 0.05, h * 0.26, h * 0.22, h * 0.26), c2, sw, ph);
-        }
-      }
-      if (mg.p.length) {
-        var tg = own(mg.geo()), tm = own(patchSway(new T.MeshLambertMaterial({ vertexColors: true }), uni));
-        var tmesh = new T.Mesh(tg, tm); tmesh.frustumCulled = false; call(ctx, 'add', tmesh);
-        var om = own(outlineMat(uni, h ? 55 : 55)), omesh = new T.Mesh(tg, om); omesh.frustumCulled = false; call(ctx, 'add', omesh);
-      }
-
-      /* supply crates with balloons / parachutes */
-      var crates = [], boxG = own(new T.BoxGeometry(1, 1, 1)), ballG = own(new T.SphereGeometry(1, 10, 8)), canG = own(new T.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI * 0.5));
-      var cm = own(new T.MeshLambertMaterial({ color: 0xffc240 })), stripeM = own(new T.MeshBasicMaterial({ color: 0xfff08a })), olM = own(new T.MeshBasicMaterial({ color: 0x14084c, side: T.BackSide }));
-      var bcol = [0xff3d8a, 0xffe14a, 0x2fd0ff, 0xffffff].map(function (h) { return own(new T.MeshLambertMaterial({ color: h, emissive: h, emissiveIntensity: 0.25 })); });
-      var lineM = own(new T.LineBasicMaterial({ color: 0xffffff }));
-      for (i = 0; i < 16 && path.length > 2; i++) {
-        var pp = path[Math.floor(rnd() * (path.length - 1))], sd = (i % 2) ? 1 : -1, of2 = sd * (2100 + rnd() * 2400);
-        var g = new T.Group(), b = new T.Mesh(boxG, cm); b.scale.set(130, 130, 130); g.add(b);
-        var bo = new T.Mesh(boxG, olM); bo.scale.set(146, 146, 146); g.add(bo);
-        var st = new T.Mesh(boxG, stripeM); st.scale.set(136, 22, 136); g.add(st);
-        var pts = [], k;
-        if (i % 3) {
-          for (k = 0; k < 4; k++) { var an = k / 4 * TAU + 0.5, bx = Math.cos(an) * 110, bz = Math.sin(an) * 110, by = 330 + (k % 2) * 60;
-            var bl = new T.Mesh(ballG, bcol[k]); bl.position.set(bx, by, bz); bl.scale.set(70, 90, 70); g.add(bl);
-            var blo = new T.Mesh(ballG, olM); blo.position.copy(bl.position); blo.scale.set(78, 98, 78); g.add(blo);
-            pts.push(0, 65, 0, bx, by - 88, bz); }
-        } else {
-          for (k = 0; k < 6; k++) { var a2 = k / 6 * TAU; pts.push(0, 65, 0, Math.cos(a2) * 230, 190, Math.sin(a2) * 230); }
-          var can = new T.Mesh(canG, bcol[i % 4]); can.position.y = 190; can.scale.set(230, 150, 230); g.add(can);
-          var cano = new T.Mesh(canG, olM); cano.position.y = 190; cano.scale.set(246, 164, 246); g.add(cano);
-        }
-        var lg = own(new T.BufferGeometry()); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.add(new T.LineSegments(lg, lineM));
-        var yb = pp.p[1] + 700 + rnd() * 1200; g.position.set(pp.p[0] + pp.r[0] * of2, yb, pp.p[2] + pp.r[2] * of2); g.scale.setScalar(2.2);
-        call(ctx, 'add', g); crates.push({ g: g, y: yb, ph: rnd() * 6 });
-      }
-
-      /* confetti / sparkle particles that follow the camera */
-      var NP = 360, pos = new Float32Array(NP * 3), cols = new Float32Array(NP * 3), vel = new Float32Array(NP), R = 2600;
-      var cl = [[1, 0.3, 0.6], [1, 0.9, 0.2], [0.2, 0.8, 1], [0.6, 1, 0.4], [1, 1, 1]];
-      for (i = 0; i < NP; i++) { pos[i * 3] = (rnd() - 0.5) * 2 * R; pos[i * 3 + 1] = (rnd() - 0.5) * 2 * R * 0.6; pos[i * 3 + 2] = (rnd() - 0.5) * 2 * R; var cc = cl[i % 5]; cols[i * 3] = cc[0]; cols[i * 3 + 1] = cc[1]; cols[i * 3 + 2] = cc[2]; vel[i] = 30 + rnd() * 60; }
-      var pg = own(new T.BufferGeometry()); pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('color', new T.BufferAttribute(cols, 3));
-      var pm = own(new T.PointsMaterial({ size: 22, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, sizeAttenuation: true }));
-      var pts2 = new T.Points(pg, pm); pts2.frustumCulled = false; call(ctx, 'add', pts2);
-      var world = new Float32Array(NP * 3), init = false;
-
-      call(ctx, 'addAnimated', function (t, dt) {
-        uni.uTime.value = t; if (nat) nat.update(ctx.camera, t);
-        for (var j = 0; j < crates.length; j++) { var cr = crates[j]; cr.g.position.y = cr.y + Math.sin(t * 0.6 + cr.ph) * 60; cr.g.rotation.z = Math.sin(t * 0.5 + cr.ph) * 0.06; cr.g.rotation.y = t * 0.1 + cr.ph; }
-        var cam = ctx.camera ? ctx.camera.position : null; if (!cam) return;
-        if (!init) { for (var q = 0; q < NP * 3; q += 3) { world[q] = cam.x + pos[q]; world[q + 1] = cam.y + pos[q + 1]; world[q + 2] = cam.z + pos[q + 2]; } init = true; }
-        var d = dt || 0.016, D = R * 2;
-        for (var m = 0; m < NP; m++) {
-          var ix = m * 3; world[ix + 1] -= vel[m] * d; world[ix] += Math.sin(t + m) * 20 * d;
-          var dx = world[ix] - cam.x, dy = world[ix + 1] - cam.y, dz = world[ix + 2] - cam.z;
-          if (dx > R) world[ix] -= D; else if (dx < -R) world[ix] += D;
-          if (dy > R * 0.6) world[ix + 1] -= R * 1.2; else if (dy < -R * 0.6) world[ix + 1] += R * 1.2;
-          if (dz > R) world[ix + 2] -= D; else if (dz < -R) world[ix + 2] += D;
-          pos[ix] = world[ix] - cam.x + cam.x; pos[ix + 1] = world[ix + 1]; pos[ix + 2] = world[ix + 2];
-        }
-        pg.attributes.position.needsUpdate = true;
-      });
-
-      /* clouds: layered puffy sphere clusters with soft top highlight */
-      var cloudG = own(new T.SphereGeometry(1, 7, 4)), cloudM = own(new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x6fa8e8, emissiveIntensity: 0.35 }));
-      var cTop = [1, 1, 1], cBot = [0.66, 0.78, 0.98];
-      call(ctx, 'replaceClouds', function (TH, r) {
-        var grp = new T.Group(), m = new Merge(), n = 3, W = 240 + r() * 300, a;
-        for (a = 0; a < n; a++) {
-          var rad = W * (0.2 + r() * 0.16) * (1 - Math.abs(a - (n - 1) / 2) * 0.15);
-          m.add(cloudG, mat((a - (n - 1) / 2) * W * 0.3 + (r() - 0.5) * 60, rad * 0.4 + (a % 2) * rad * 0.35, (r() - 0.5) * 100, rad, rad * 0.78, rad * 0.9), cTop, null, 0, function (x, y) { var t = clamp((y + 1) / 2, 0, 1); return [cBot[0] + (cTop[0] - cBot[0]) * t, cBot[1] + (cTop[1] - cBot[1]) * t, cBot[2] + (cTop[2] - cBot[2]) * t]; });
-        }
-        grp.add(new T.Mesh(m.geo(), cloudM)); return grp;
-      });
-
-      /* floating islands: grass cap + rock + outline + chunky tree */
-      var olIsl = own(new T.MeshBasicMaterial({ color: 0x14084c, side: T.BackSide })), islM = own(new T.MeshLambertMaterial({ vertexColors: true })), treeG = own(new T.SphereGeometry(1, 6, 4));
-      call(ctx, 'replaceIslands', function (TH, r, S) {
-        var grp = new T.Group(), m = new Merge(), j, depth = S * (0.55 + r() * 0.35);
-        var capG = new T.CylinderGeometry(S, S * 0.94, S * 0.1, 14, 1), rockG = new T.ConeGeometry(S * 0.94, depth, 10, 2);
-        var rp = rockG.attributes.position; for (j = 0; j < rp.count; j++) { rp.setX(j, rp.getX(j) * (0.9 + r() * 0.2)); rp.setZ(j, rp.getZ(j) * (0.9 + r() * 0.2)); }
-        rockG.rotateX(Math.PI); rockG.translate(0, -S * 0.05 - depth * 0.5, 0); capG.translate(0, -S * 0.05, 0);
-        var gTop = [0.35, 0.9, 0.25], gSide = [0.7, 0.4, 0.2], rk1 = [0.62, 0.5, 0.85], rk2 = [0.45, 0.32, 0.7];
-        m.add(capG, new T.Matrix4(), gTop, null, 0, function (x, y, z) { return y > 0 ? gTop : gSide; });
-        m.add(rockG, new T.Matrix4(), rk1, null, 0, function (x, y, z) { var t = clamp((y + depth) / depth, 0, 1); return [rk2[0] + (rk1[0] - rk2[0]) * t, rk2[1] + (rk1[1] - rk2[1]) * t, rk2[2] + (rk1[2] - rk2[2]) * t]; });
-        var nt = 1 + Math.floor(r() * 2), tc = [[0x25c85a, 0x58e86a], [0xff8a3a, 0xffc23a], [0x1fb89a, 0x6af0b0]];
-        for (j = 0; j < nt; j++) {
-          var an = r() * TAU, rd = S * 0.6 * r(), tx = Math.cos(an) * rd, tz = Math.sin(an) * rd, th = S * (0.22 + r() * 0.1), pc = tc[Math.floor(r() * 3)];
-          m.add(treeG, mat(tx, th * 0.62, tz, th * 0.42, th * 0.36, th * 0.42), col3(pc[0]));
-          m.add(treeG, mat(tx + th * 0.1, th * 0.95, tz, th * 0.3, th * 0.26, th * 0.3), col3(pc[1]));
-          m.add(cyl, mat(tx, th * 0.25, tz, th * 0.14, th * 0.5, th * 0.14), col3(0x9a5a2e));
-        }
-        var g = m.geo(); grp.add(new T.Mesh(g, islM));
-        var o = new T.Mesh(g, olIsl); o.scale.set(1.035, 1.03, 1.035); grp.add(o);
-        return grp;
-      });
-
-      return function () { if (nat) nat.dispose(); for (var k = 0; k < owned.length; k++) { try { owned[k].dispose(); } catch (e) {} } owned.length = 0; };
-    }
-  };
   (window.ThemePack = window.ThemePack || []).push(theme);
 })();
