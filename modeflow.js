@@ -1,12 +1,18 @@
-/* MODE FLOW: first pick Single player / Multiplayer / Hot seat, then theme + map + PLAY. */
+/* MODE FLOW: the start menu. The big card is the family race (race/ui.js); under it Single player / Multiplayer / Hot seat, then theme + map + PLAY.
+   Its words are in both languages (lang.js) and change at once when the other one is set. */
 (function () {
   var html = document.documentElement, MODE = null;
-  var ART = { single: 'img/mode_single.jpg', multi: 'img/mode_online.jpg?v=2', hot: 'img/mode_local.jpg?v=2' };
-  var MODES = {
-    single: { t: 'SINGLE PLAYER', s: 'Chase your best time and the world ghosts', go: 'PLAY' },
-    multi: { t: 'ONLINE MULTIPLAYER', s: 'Online rooms · race friends live', go: 'CONTINUE' },
-    hot: { t: 'LOCAL MULTIPLAYER', s: 'One device · pass it around · slowest drives', go: 'CHOOSE PLAYERS' }
-  };
+  var ART = { family: 'img/mode_family.jpg', single: 'img/mode_single.jpg', multi: 'img/mode_online.jpg?v=2', hot: 'img/mode_local.jpg?v=2' };
+  Lang.add({
+    mf_how: ['elige cómo jugar', 'choose how to play'], mf_fam: ['CARRERA FAMILIAR', 'FAMILY RACE'], mf_fam_s: ['Todos juntos, en directo', 'Everybody together, live'], mf_fam_go: ['¡JUGAR!', 'PLAY!'],
+    mf_single: ['UN JUGADOR', 'SINGLE PLAYER'], mf_single_s: ['Mejora tu tiempo y gana a los fantasmas', 'Chase your best time and the world ghosts'], mf_single_go: ['JUGAR', 'PLAY'],
+    mf_multi: ['ONLINE', 'ONLINE MULTIPLAYER'], mf_multi_s: ['Salas online con tus amigos', 'Online rooms · race friends live'], mf_multi_go: ['SEGUIR', 'CONTINUE'],
+    mf_hot: ['POR TURNOS', 'LOCAL MULTIPLAYER'], mf_hot_s: ['Un solo móvil, de mano en mano', 'One device · pass it around · slowest drives'], mf_hot_go: ['ELEGIR JUGADORES', 'CHOOSE PLAYERS'],
+    mf_mode: ['MODO', 'MODE'], mf_learn: ['Aprender', 'Learn to surf'], mf_lb: ['Récords', 'Leaderboard'], mf_ctl: ['Controles', 'Controls'], mf_ok: ['Vale', 'Got it'],
+    mc_slide: ['Desliza el dedo', 'Slide your finger'], mc_slide_s: ['para girar', 'to steer'], mc_mouse: ['Mueve el ratón', 'Move the mouse'], mc_back: ['Volver', 'Respawn'], mc_back_s: ['si te caes', 'if you fall off'], mc_re: ['Reiniciar', 'Restart'], mc_re_s: ['desde el principio', 'from the start'],
+    mc_pause: ['Pausa', 'Pause'], mc_pause_s: ['parar y ver el menú', 'stop and see the menu'], mc_speed: ['Giro', 'Steering'], mc_speed_s: ['más lento o más rápido', 'slower or faster'], mc_space: ['Espacio', 'Space'], mc_full: ['pantalla completa', 'full screen'], mc_mute: ['sonido sí / no', 'sound on / off'], mc_backpc: ['volver a la rampa', 'back on the ramp'], mc_pausepc: ['pausa', 'pause']
+  });
+  var MODES = {}; ['single', 'multi', 'hot'].forEach(function (k) { MODES[k] = { get t() { return T('mf_' + k); }, get s() { return T('mf_' + k + '_s'); }, get go() { return T('mf_' + k + '_go'); } }; });
   var css = document.createElement('style');
   css.textContent = [
     '#modeScr{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,4vh,34px);padding:max(16px,var(--sat,0px)) max(16px,var(--sar,0px)) max(16px,var(--sab,0px)) max(16px,var(--sal,0px));box-sizing:border-box;z-index:5}',
@@ -26,33 +32,72 @@
     '.mf-back i{font-style:normal;font-size:16px;line-height:1}.mf-back em{font-style:normal;color:#5ee7ff}',
     'html.mf-flow #mpBtn,html.mf-flow #hsBtn,html.mf-flow .pm-ic.mf-hide{display:none!important}',
     'html.mf-flow .mn-row:has(#mpBtn):not(:has(button:not(#mpBtn):not(#hsBtn))){display:none}',
-    'html.touch #modeScr .mf-card{min-height:clamp(110px,42vh,220px)}'
+    /* the family race: what everybody has come for, so nobody has to look for it */
+    '#modeScr .mf-fam{position:relative;flex:none;width:min(980px,100%);height:clamp(118px,34vh,290px);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 clamp(16px,3vw,38px);border:4px solid #ffd23e;border-radius:26px;overflow:hidden;cursor:pointer;color:#fff;text-align:left;background:#5b2bb0;box-shadow:0 0 0 0 rgba(255,210,62,.5),0 16px 50px rgba(0,0,0,.45);animation:mfPulse 2.2s ease-in-out infinite;transition:transform .15s}',
+    '#modeScr .mf-fam:hover{transform:translateY(-3px)}#modeScr .mf-fam:active{transform:scale(.985)}#modeScr .mf-fam:focus-visible,#modeScr .mf-mini button:focus-visible{outline:4px solid #5ee7ff;outline-offset:3px}@keyframes mfPulse{50%{box-shadow:0 0 0 9px rgba(255,210,62,.2),0 16px 50px rgba(0,0,0,.45)}}',
+    '#modeScr .mf-fam img{position:absolute;top:0;right:0;width:84%;height:100%;object-fit:cover;object-position:60% 40%;z-index:0}#modeScr .mf-fam:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgb(48,18,108) 0%,rgb(48,18,108) 17%,rgba(48,18,108,.72) 40%,rgba(48,18,108,0) 62%)}',
+    '#modeScr .mf-fam>span{position:relative;z-index:2;min-width:0}#modeScr .mf-fam b{display:block;font:900 clamp(30px,min(5.6vw,12vh),68px)/.98 Impact,"Arial Black",sans-serif;letter-spacing:.03em;text-shadow:0 3px 0 rgba(24,6,60,.7),0 6px 24px rgba(0,0,0,.5)}#modeScr .mf-fam small{display:block;margin-top:6px;font:700 clamp(13px,1.7vw,20px)/1.25 system-ui,sans-serif;color:#ffe9a6;text-shadow:0 1px 6px rgba(0,0,0,.6)}',
+    '#modeScr .mf-fam i{position:relative;z-index:2;flex:none;font:900 clamp(20px,min(3vw,7vh),38px)/1 system-ui,sans-serif;font-style:normal;letter-spacing:.01em;color:#2a1050;padding:.62em .9em;border-radius:999px;background:linear-gradient(180deg,#fff3a8,#ffd23e 55%,#ffb52e);box-shadow:0 6px 0 #c97a10,0 12px 28px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.8)}',
+    '#modeScr{gap:clamp(9px,2.4vh,24px)}#modeScr h1{font-size:clamp(34px,min(8vw,11vh),84px)}#modeScr .mf-card{min-height:0;height:clamp(76px,23vh,210px)}',
+    '#modeScr .mf-mini #tutBtn{background:#ffe45e;color:#1a1030;border-color:transparent;font-weight:800}',
+    '#modeScr .mf-mini{flex-wrap:nowrap;justify-content:center;max-width:100%}#modeScr .mf-mini button{min-height:44px;white-space:nowrap}',
+    '@media (max-height:560px){#modeScr h1{display:none}#modeScr .mf-tag{display:none}#modeScr .mf-card small{display:none}#modeScr .mf-card{align-items:center;text-align:center}#modeScr .mf-mini{gap:7px}#modeScr .mf-mini button{min-height:48px;padding:0 clamp(11px,1.9vw,20px);letter-spacing:.02em;font-size:13px}}',
+    '@media (orientation:landscape) and (max-height:560px){html.touch #modeScr{padding-top:calc(max(8px,var(--sat,0px)) + 50px);padding-bottom:max(10px,env(safe-area-inset-bottom));justify-content:space-between;gap:8px}#modeScr .mf-fam{flex:1 1 auto;height:auto;min-height:104px;max-height:190px}}',
+    '@media (orientation:portrait) and (max-width:700px){#modeScr .mf-fam{height:auto;min-height:170px;flex-direction:column;align-items:flex-start;justify-content:center}#modeScr .mf-row{gap:8px}#modeScr .mf-card{height:120px;padding:10px}#modeScr .mf-card b{font-size:14px}#modeScr .mf-card small{display:none}#modeScr .mf-mini{flex-wrap:wrap}}',
+    /* what the controls are */
+    '#mfCtl{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(12,6,34,.78);padding:max(12px,var(--sat,0px)) max(16px,var(--sar,0px)) max(12px,env(safe-area-inset-bottom)) max(16px,var(--sal,0px));box-sizing:border-box;color:#fff}',
+    '#mfCtl>div{width:min(640px,100%);max-height:100%;background:#231248;border:2px solid rgba(255,255,255,.16);border-radius:24px;padding:clamp(14px,4vh,30px) clamp(16px,3vw,32px);box-shadow:0 24px 70px rgba(0,0,0,.55)}#mfCtl h2{margin:0 0 clamp(8px,2.4vh,18px);font:400 clamp(26px,7vh,42px)/1 Impact,"Arial Black",sans-serif;letter-spacing:.03em}',
+    '#mfCtl ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,1.8vh,14px) 18px}#mfCtl li{display:flex;align-items:center;gap:12px;min-height:44px;font:500 14px/1.25 system-ui,sans-serif;color:#d9d0f5}#mfCtl li b{display:block;font:800 16px/1.2 system-ui,sans-serif;color:#fff}#mfCtl li u{flex:none;min-width:46px;height:44px;padding:0 10px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:13px;background:#3b2470;text-decoration:none;font:800 14px system-ui,sans-serif;color:#fff}#mfCtl u svg{width:24px;height:24px}',
+    '#mfCtl button{display:block;margin:clamp(10px,2.6vh,22px) 0 0 auto;min-height:50px;min-width:150px;border:0;border-radius:16px;background:#ffd23e;color:#2a1050;font:800 18px system-ui,sans-serif;cursor:pointer}',
+    '@media (orientation:portrait) and (max-width:700px){#mfCtl ul{grid-template-columns:1fr}}@media (prefers-reduced-motion:reduce){#modeScr .mf-fam{animation:none}}'
   ].join('\n');
   document.head.appendChild(css);
 
   function $(id) { return document.getElementById(id); }
   function pick(m) {
     MODE = m; html.classList.remove('mf-pick');
-    var M = MODES[m], back = $('mfBack');
-    if (back) back.innerHTML = '<i>&#8249;</i>MODE · <em>' + M.t + '</em>';
-    var sp = document.querySelector('#go span'); if (sp) sp.textContent = M.go;
+    label();
     html.classList.toggle('mf-multi', m === 'multi'); html.classList.toggle('mf-hot', m === 'hot');
   }
+  function label() { /* the way back, and what PLAY says */
+    var M = MODES[MODE], back = $('mfBack'), sp = document.querySelector('#go span'); if (!M) return;
+    if (back) back.innerHTML = '<i>&#8249;</i>' + T('mf_mode') + ' · <em>' + M.t + '</em>'; if (sp) sp.textContent = M.go;
+  }
+  function I(p) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+  function controls() { /* shown over the start menu */
+    var old = $('mfCtl'); if (old) old.remove(); var d = document.createElement('div'), touch = html.classList.contains('touch'), li = function (k, b, s) { return '<li><u>' + k + '</u><span>' + (b ? '<b>' + b + '</b>' : '') + (s || '') + '</span></li>'; }; d.id = 'mfCtl'; d.className = 'race-ui'; d.setAttribute('role', 'dialog');
+    d.innerHTML = '<div><h2>' + T('mf_ctl') + '</h2><ul>' + (touch ?
+      li(I('<path d="M9 21c-2-2-4-5-5-7 0-2 2-2 3-1l2 2V5a1.6 1.6 0 0 1 3.200 0v6l5 1.200c1.600.4 2 1.800 1.700 3.200L18 21z"/>'), T('mc_slide'), T('mc_slide_s')) + li(I('<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'), T('mc_back'), T('mc_back_s')) + li(I('<path d="M3 12a9 9 0 1 0 3-6.700M3 4v5h5"/>'), T('mc_re'), T('mc_re_s')) + li('− +', T('mc_speed'), T('mc_speed_s')) + li(I('<path d="M8 5v14M16 5v14"/>'), T('mc_pause'), T('mc_pause_s')) :
+      li(I('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>'), T('mc_mouse'), T('mc_slide_s')) + li(T('mc_space'), '', T('mc_re_s')) + li('R', '', T('mc_backpc')) + li('Esc', '', T('mc_pausepc')) + li('O', '', T('mc_full')) + li('N', '', T('mc_mute'))) + '</ul><button type="button">' + T('mf_ok') + '</button></div>';
+    var gone = function () { d.remove(); removeEventListener('keydown', key, true); }, key = function (e) { if (e.code === 'Escape') { e.stopImmediatePropagation(); gone(); } };
+    ['pointerdown', 'mousedown', 'touchstart'].forEach(function (n) { d.addEventListener(n, function (e) { e.stopPropagation(); }, { passive: true }); });
+    d.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === d || e.target.closest('button')) gone(); }); addEventListener('keydown', key, true); document.body.appendChild(d); d.querySelector('button').focus({ preventScroll: true });
+  }
   function toPick() { MODE = null; html.classList.add('mf-pick'); }
-  window.ModeFlow = { pick: pick, toPick: toPick, mode: function () { return MODE; } };
+  window.ModeFlow = { pick: pick, controls: controls, toPick: toPick, mode: function () { return MODE; } };
 
   function init() {
     var ov = $('overlay'), left = document.querySelector('.mn-left'), go = $('go');
     if (!ov || !left || !go || $('modeScr')) return;
     html.classList.add('mf-flow', 'mf-pick');
     var scr = document.createElement('div'); scr.id = 'modeScr';
-    scr.innerHTML = '<h1>SKYSURF</h1><div class="mf-tag">choose how to play</div><div class="mf-row">' +
-      Object.keys(MODES).map(function (k) { var M = MODES[k]; return '<button type="button" class="mf-card" data-mode="' + k + '"><img class="mf-art" src="' + ART[k] + '" alt="" draggable="false"><b>' + M.t + '</b><small>' + M.s + '</small></button>'; }).join('') +
-      '</div><div class="mf-mini"><button type="button" data-cl="lbBtn">Leaderboard</button><button type="button" data-cl="howBtn">How to surf</button></div>';
     ov.appendChild(scr);
+    function fill() { /* again when the language changes; the clicks are caught further out, so they stay */
+      scr.innerHTML = '<h1>SKYSURF</h1><div class="mf-tag">' + T('mf_how') + '</div>' +
+        '<button type="button" class="mf-fam" id="famBtn"><img src="' + ART.family + '" alt="" draggable="false"><span><b>' + T('mf_fam') + '</b><small>' + T('mf_fam_s') + '</small></span><i>' + T('mf_fam_go') + '</i></button><div class="mf-row">' +
+        Object.keys(MODES).map(function (k) { var M = MODES[k]; return '<button type="button" class="mf-card" data-mode="' + k + '"><img class="mf-art" src="' + ART[k] + '" alt="" draggable="false"><b>' + M.t + '</b><small>' + M.s + '</small></button>'; }).join('') +
+        '</div><div class="mf-mini"><button type="button" id="tutBtn">' + T('mf_learn') + '</button><button type="button" data-cl="lbBtn">' + T('mf_lb') + '</button><button type="button" id="ctlBtn">' + T('mf_ctl') + '</button></div>';
+    }
+    fill(); addEventListener('skysurf:lang', function () { fill(); label(); });
     ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach(function (t) { scr.addEventListener(t, function (e) { e.stopPropagation(); }); });
-    scr.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { pick(b.dataset.mode); }); });
-    scr.querySelectorAll('[data-cl]').forEach(function (b) { b.addEventListener('click', function () { var el = $(b.dataset.cl); if (el) el.click(); }); });
+    scr.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'famBtn') { if (window.RaceUI && RaceUI.open) RaceUI.open(); }
+      else if (b.id === 'tutBtn') { if (window.KidsTutorial) KidsTutorial.run({ exit: true }); }
+      else if (b.id === 'ctlBtn') controls();
+      else if (b.dataset.mode) pick(b.dataset.mode);
+      else if (b.dataset.cl) { var el = $(b.dataset.cl); if (el) el.click(); }
+    });
 
     var back = document.createElement('button'); back.type = 'button'; back.id = 'mfBack'; back.className = 'mf-back';
     back.addEventListener('click', function (e) { e.stopPropagation(); toPick(); });

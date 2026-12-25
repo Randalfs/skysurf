@@ -4,8 +4,8 @@
    WORLDS says which world uses which packs (a new world that uses packs needs its line here). If a line is missing something, the console says so and the world is built a second time with it. */
 window.Packs = (function () {
   var WORLDS = {
-    andes: ['kenney_nature', 'ph_plants'], arcane: ['arcane'], chrono: ['chrono', 'chrono2'], coast: ['coast', 'coast_l2'], csgo: ['surf'], fortnite: ['kenney_nature', 'isles', 'town'], galaxy: ['gx1', 'gx5'],
-    glowcave: ['glowcave'], hollow: ['hollow', 'hollow_l2'], metro: ['metro', 'metro_l2'], minecraft: ['voxel'], mushroommoon: ['moon'], overgrowth: ['abyss2'], pantry: ['pantry', 'food'], rocketleague: ['arena_kenney', 'arena2'],
+    andes: ['kenney_nature', 'ph_plants'], arcane: ['arcane'], chrono: ['chrono', 'chrono2'], coast: ['coast', 'coast_l2'], csgo: ['surf'], fortnite: [], galaxy: ['gx1', 'gx5'],
+    glowcave: ['glowcave'], hollow: ['hollow', 'hollow_l2'], metro: ['metro', 'metro_l2'], minecraft: [], mushroommoon: ['moon'], overgrowth: ['abyss2'], pantry: ['pantry', 'food'], rocketleague: ['arena_kenney', 'arena2'],
     rust: ['rust2'], skyhold: ['skyhold', 'skyhold_l2'], skysurf: ['kenney_nature'], solar: ['solar2'], starrynight: ['starrynight'], synthwave: ['kenney_nature', 'synth', 'neon'], thunder: ['thunder2'], valorant: ['vtac2'],
     winterpipe: ['winterpipe'], woodland: ['woodland']
   };
