@@ -724,7 +724,7 @@ function tick(dt) {
     $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
   if (!finished && (BOOSTS.length || TELES.length)) surfTriggers(dt);
-  if (pos.y < path[curIdx].p[1] - (MAP.killDepth || 700) && !finished) fell(); else if (running) stranded(dt);
+  if (!finished && (pos.y < path[curIdx].p[1] - (MAP.killDepth || 700) || MAP.lost && MAP.lost(pos, path[curIdx], curIdx, dt))) fell(); else if (running) stranded(dt);
 }
 function clampVel() { vel.x = Math.max(-MAXVEL, Math.min(MAXVEL, vel.x)); vel.y = Math.max(-MAXVEL, Math.min(MAXVEL, vel.y)); vel.z = Math.max(-MAXVEL, Math.min(MAXVEL, vel.z)); }
 

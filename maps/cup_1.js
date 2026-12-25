@@ -8,7 +8,7 @@
   /* o: plan [[places, turn in degrees (+ right), slope], ...], wave(i) = extra slope, W, ang, cps [places], boosts [[place, side -1|0|1, highest speed]], lay(wall), extra = the usual map fields.
      The places of the plan together are N. */
   function map(o) {
-    var turn = [], slope = [], N, FIN, W = o.W, A = o.ang * DEG, BOOSTS = [];
+    var turn = [], slope = [], N, FIN, W = o.W, A = o.ang * DEG, BOOSTS = [], EDGE = [], out = 0, far = 0, was = 0, high = 0;
     o.plan.forEach(function (p) { for (var j = 0; j < p[0]; j++) { turn.push(p[1] * DEG / p[0]); slope.push(p[2]); } });
     N = turn.length; FIN = N - 10; turn = smooth(smooth(turn, 8), 8); slope = smooth(slope, 8);
     function makePath() {
@@ -32,8 +32,9 @@
       /* a wall is a stack of strips, each [width, steepness], lying edge to edge: nothing overlaps, and there is no step to trip over */
       function wall(s, a, b, strips, len) {
         for (var i = a; i < b; i += len || 14) {
-          var x = 0, y = 0, e = Math.min(i + (len || 14), b);
-          strips.forEach(function (q, n) { var u = n ? { w: q[0], ang: q[1], g: 0, lat: s * x, y: y } : { w: q[0], ang: q[1], g: 0 }; if (q[1] > 90) pane(s, i, e, u); else api.addRamp(k + n, s, i, e, u); x += q[0] * Math.cos(q[1] * DEG); y += q[0] * Math.sin(q[1] * DEG); });
+          var x = 0, y = 0, X = 0, e = Math.min(i + (len || 14), b);
+          strips.forEach(function (q, n) { var u = n ? { w: q[0], ang: q[1], g: 0, lat: s * x, y: y } : { w: q[0], ang: q[1], g: 0 }; if (q[1] > 90) pane(s, i, e, u); else api.addRamp(k + n, s, i, e, u); x += q[0] * Math.cos(q[1] * DEG); y += q[0] * Math.sin(q[1] * DEG); X = Math.max(X, x); });
+          for (var n = i; n <= e; n++) { var E = EDGE[n] = EDGE[n] || {}, w = E[s]; E[s] = w ? [Math.max(w[0], X), Math.min(w[1], y)] : [X, y]; }
           k++;
         }
       }
@@ -64,7 +65,14 @@
       }
       Promise.resolve().then(function () { BOOSTS.length = 0; L.forEach(function (b) { BOOSTS.push(b); }); });
     }
-    return Object.assign({ N: N, W: W, G: 0, ang: o.ang, L: 14, hidden: true, makePath: makePath, build: build, boosts: BOOSTS, sideAt: function () { return 0; }, start: { i: 3, s: -1, o: { w: W, ang: o.ang, g: 0, t: .3, v: 900 } } }, o.extra);
+    /* over the edge and already lower than it: there is no way back in from outside, so nobody has to wait for the long fall */
+    function lost(p, q, i, dt) {
+      var l = (p.x - q.p[0]) * q.r[0] + (p.z - q.p[2]) * q.r[2], e = (EDGE[i] || {})[l < 0 ? -1 : 1];
+      var a = Math.abs(l), beyond = e && a > e[0] + 36; out = beyond && p.y < q.p[1] + e[1] - 30 ? out + dt : 0;
+      far = beyond && a > was - .01 && p.y < high ? far + dt : 0; was = a; high = p.y; /* or still higher than the edge, but sinking and not on the way back to the track */
+      if (out < .12 && far < .6) return false; out = far = 0; return true;
+    }
+    return Object.assign({ lost: lost, edge: EDGE, N: N, W: W, G: 0, ang: o.ang, L: 14, hidden: true, makePath: makePath, build: build, boosts: BOOSTS, sideAt: function () { return 0; }, start: { i: 3, s: -1, o: { w: W, ang: o.ang, g: 0, t: .3, v: 900 } } }, o.extra);
   }
   function every(a, b, n) { var L = []; for (; a < b; a += n) L.push(a); return L; }
   /* Many worlds put scenery 1900 and more beside the track. In the race nothing may stand closer than 2600: take such pieces away, whole islands, not halves of them. */
@@ -108,7 +116,7 @@
     cps: every(30, 694, 26),
     boosts: every(44, 690, 32).map(function (i) { return [i, 0, 1700]; }).concat([[60, 1, 2700], [170, -1, 2700], [215, 1, 2700], [270, -1, 2700], [412, 1, 2700], [450, -1, 2700], [500, 1, 2700], [560, -1, 2700], [610, 1, 2700]]),
     extra: {
-      id: 'cup_1', name: 'CUP 1', diff: 'Beginner', seed: 1201, hemi: 1.05, sun: 2.3, killDepth: 300,
+      id: 'cup_1', name: 'CUP 1', diff: 'Beginner', seed: 1201, hemi: 1.05, sun: 2.3, killDepth: 140,
       pal: [0x36c9ff, 0xffc93c, 0xff5fa2, 0x2ee6a6, 0x8f6bff], sky: { top: [.1, .34, .85], mid: [1, .8, .66], bot: [.45, .34, .75] },
       rings: every(20, 40, 8).concat(every(316, 386, 11), every(650, 704, 11))
     }
