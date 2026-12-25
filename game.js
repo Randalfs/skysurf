@@ -499,7 +499,7 @@ let best = parseFloat(localStorage.getItem('skysurf_best_' + MAP.id) || '0') || 
 if (localStorage.getItem('skysurf_sens_v') !== '2') { localStorage.setItem('skysurf_sens', '6.1'); localStorage.setItem('skysurf_sens_v', '2'); }
 let sens = parseFloat(localStorage.getItem('skysurf_sens') || '6.1');
 const K = {};
-function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.opacity = 0, 1400); }
+function toast(t) { if (window.__race) return; /* the family race has its own words on screen */ const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.opacity = 0, 1400); }
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(3).padStart(6, '0'); };
 
 function spawnAt(i, s, o, v) { // on the ramp surface, already moving down-course (like a surf map's start); o = custom ramp shape (surf prisms)
@@ -718,6 +718,7 @@ function tick(dt) {
   }
   if (running && (gateHit || (curIdx >= FINISH0 + 1 && grounded))) {
     running = false; finished = true; if (window.__gateFx) __gateFx.t0 = performance.now();
+    if (window.__race) { if (window.SkySfx) SkySfx.play('finish', .8); dispatchEvent(new CustomEvent('skysurf:finish', { detail: { t: runTime } })); return; } /* a race: no personal best, no leaderboard */
     const isBest = !best || runTime < best; if (isBest) { best = runTime; localStorage.setItem('skysurf_best_' + MAP.id, best); paintMaps(); }
     $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
@@ -769,6 +770,7 @@ addEventListener('keydown', e => {
   K[e.code] = true;
   if (e.code === 'Space' && !/^(BUTTON|SELECT)$/.test(e.target && e.target.tagName)) e.preventDefault();
   if (!playing) return;
+  if (window.__race) { if (e.code === 'Escape' && !e.repeat && __race.esc) __race.esc(); return; } /* no restart, no pause, no other world in the middle of a race */
   if (e.code === 'Escape') { if (!e.repeat && !document.documentElement.classList.contains('cin-on')) pauseRide(); return; } /* during the intro flight Esc only skips it */
   const again = e.code === 'Space' || e.code === 'KeyT'; /* from the start, clock at zero */
   if (window.__noRestart && (again || e.code === 'KeyR')) { if (!e.repeat) window.__noRestart(e.code); }
@@ -784,7 +786,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => K[e.code] = false);
 let freeMode = false; /* fallback when pointer lock is blocked (embedded/sandboxed pages): cursor hidden, raw mouse deltas */
 addEventListener('mousemove', e => {
-  if (!playing || (document.pointerLockElement !== canvas && !freeMode)) return;
+  if (!playing || (document.pointerLockElement !== canvas && !freeMode && !window.__race)) return;
   const k = sens * 0.022 * Math.PI / 180; // m_yaw 0.022 deg/count * sensitivity
   yaw -= e.movementX * k; pitch -= e.movementY * k; yawAcc -= e.movementX * k;
   pitch = Math.max(-1.55, Math.min(1.55, pitch));
@@ -792,7 +794,7 @@ addEventListener('mousemove', e => {
 const mp = $('maps');
 const mapCards = MAPS.map(m => { const b = document.createElement('div'), id = m.id; b.dataset.map = id; b.addEventListener('click', e => { e.stopPropagation(); if (id !== MAP.id) changeMap(id); }); mp.appendChild(b); return b; });
 function paintMaps() { /* names, difficulty, best times and which one is chosen */
-  mapCards.forEach((b, i) => { const m = MAPS[i], bt = parseFloat(localStorage.getItem('skysurf_best_' + m.id) || '0'), h = m.name + '<small>' + m.diff + (bt ? ' · ' + fmt(bt) : '') + '</small>'; b.classList.add('map'); b.classList.toggle('sel', m === MAP); if (b._h !== h) b.innerHTML = b._h = h; });
+  mapCards.forEach((b, i) => { const m = MAPS[i]; if (m.hidden) { b.style.display = 'none'; return; } const bt = parseFloat(localStorage.getItem('skysurf_best_' + m.id) || '0'), h = m.name + '<small>' + m.diff + (bt ? ' · ' + fmt(bt) : '') + '</small>'; b.classList.add('map'); b.classList.toggle('sel', m === MAP); if (b._h !== h) b.innerHTML = b._h = h; });
 }
 paintMaps();
 $('sensr').value = sens; $('sensv').textContent = sens.toFixed(1);
@@ -827,6 +829,7 @@ $('go').addEventListener('click', () => {
   setTimeout(() => { if (document.pointerLockElement !== canvas && !playing) { freeMode = true; playing = true; $('overlay').style.display = 'none'; canvas.style.cursor = 'none'; document.body.style.cursor = 'none'; if (!matchMedia('(pointer: coarse)').matches) toast('POINTER LOCK BLOCKED: free-mouse mode (ESC to pause)'); } }, 450);
 });
 function pauseRide() { /* the game itself lets go of the mouse, so it can have it back at once */
+  if (window.__race) { if (__race.esc) __race.esc(); return; }
   freeMode = false; playing = false; ours = true; $('overlay').style.display = 'flex'; document.body.style.cursor = canvas.style.cursor = ''; for (const k in K) K[k] = false;
   try { document.exitPointerLock(); } catch (e) {}
 }
@@ -840,6 +843,7 @@ addEventListener('blur', () => { for (const k in K) K[k] = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) for (const k in K) K[k] = false; });
 document.addEventListener('pointerlockchange', () => {
   if (freeMode && document.pointerLockElement !== canvas) return;
+  if (window.__race) { letGo = false; return; } /* a race goes on without the mouse */
   playing = document.pointerLockElement === canvas; if (playing) freeMode = false; else { ours = letGo; if (!letGo) letGoAt = performance.now(); }
   letGo = false;
   $('overlay').style.display = playing ? 'none' : 'flex';
@@ -1516,5 +1520,5 @@ requestAnimationFrame(frame);
   };
   requestAnimationFrame(loop);
 }
-window.__vm = vm; window.__g = { sync: () => { ppos.copy(pos); }, get W() { return W; }, get ANG() { return ANG; }, get G() { return G; }, get L() { return L; }, sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), pos, vel, K, tick, path, checkpoints, backTo, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, lookRad: (a, b) => { if (!playing) return; yaw -= a; pitch -= b; yawAcc -= a; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: pauseRide, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R };
+window.__vm = vm; window.__g = { sync: () => { ppos.copy(pos); }, get W() { return W; }, get ANG() { return ANG; }, get G() { return G; }, get L() { return L; }, sideAt: i => MAP.sideAt ? MAP.sideAt(i) : MAP.mode === 'pipe' ? 0 : (Math.floor(i / L) % 2 === 0 ? -1 : 1), pos, vel, K, tick, path, checkpoints, backTo, tris, restartRun, spawnAt, state: () => ({ yaw, grounded, surfing, curIdx, running, runTime, cpIdx, finished: finished && !window.__race, sync, FINISH0, N }), setYaw: v => { yawAcc += v - yaw; yaw = v; }, setMouseMode: b => mouseMode = b, look: (dx, dy) => { if (!playing) return; const k = sens * 0.022 * Math.PI / 180; yaw -= dx * k; pitch -= dy * k; yawAcc -= dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, lookRad: (a, b) => { if (!playing) return; yaw -= a; pitch -= b; yawAcc -= a; pitch = Math.max(-1.55, Math.min(1.55, pitch)); }, pause: pauseRide, playing: () => playing, start: () => { playing = true; $('overlay').style.display = 'none'; }, R };
 })();
