@@ -179,7 +179,7 @@
         for (k = who ? n : 0; show && k < n; k++) if (l - m < put[k * 4 + 2] && l + w + m > put[k * 4] && t - m < put[k * 4 + 3] && t + h + m > put[k * 4 + 1]) show = false;
         e.sx = l; e.sy = t; e.lab.style.transform = 'translate3d(' + l.toFixed(1) + 'px,' + t.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ')'; e.lab.style.transformOrigin = '0 0'; if (show) { k = n * 4; put[k] = l; put[k + 1] = t; put[k + 2] = l + w; put[k + 3] = t + h; n++; }
       } }
-      if (show !== e.lon) { e.lon = show; e.lab.style.opacity = show ? 1 : 0; }
+      if (show !== e.lon) { e.lon = show; e.lab.style.transitionDuration = show ? '.16s' : '.04s'; /* gone at once when another name needs the place: two names never lie on top of each other */ e.lab.style.opacity = show ? 1 : 0; }
     }
   }
 
