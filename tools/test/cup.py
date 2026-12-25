@@ -84,15 +84,16 @@ def main():
                     if cup == 0: until(A, 'Race.state().startAt-Race.now()<1900', 12); pic(A, f'08_countdown{r + 1}')
                     until(A, "Race.state().phase!=='count'", 15); A.page.wait_for_timeout(1500 if r else 2500); fps = A.js("new Promise(d=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t>4000?d(Math.round(n/4)):requestAnimationFrame(f)};requestAnimationFrame(f)})")
                     if cup == 0: pic(A, f'09_race_round{r + 1}'); A.page.wait_for_timeout(9000); pic(A, f'10_race_round{r + 1}_later'); pic(B, f'10_round{r + 1}_computer')
-                    if cup == 0 and state(B.page)['role'] == 'out' and not any('cheer' in x for x in pics):
+                    if cup == 0 and (state(B.page) or {}).get('role') == 'out' and not any('cheer' in x for x in pics):
                         B.page.locator('[data-k=fire]').first.click(timeout=5000); A.page.wait_for_timeout(700); pic(A, '11_cheer_arrives'); pic(B, '11_watching_and_cheer')
                     if MODE == 'trouble' and cup == 0:
                         if r == 0: bots[3].context.set_offline(True) if False else bots[3].close(); bots.pop(3); bots.append(newbot(17, 'Tarde')); note('one closes the game, one arrives late')
-                        if r == 1: B.js('Race.leave()'); host_gone = True; note('the host leaves')
+                        if r == 1: B.js('Race.leave()'); host_gone = True; note('the host leaves'); A.page.wait_for_timeout(1500); ok('the flag is free again', not state(A.page)['host'])
                         if r == 1: bots[1].evaluate("Race.leave()"); note('one more leaves')
                     until(A, "r=>{const s=Race.state();return s.phase==='podium'||s.phase==='result'||s.round>r}", 135, f'round {r + 1} ends', r); A.page.wait_for_timeout(1800); s = state(A.page)
+                    if MODE == 'trouble' and r == 0: ok('who arrives late watches', state(bots[-1])['role'] == 'late', state(bots[-1])['role'])
                     if cup == 0: pic(A, f'12_result{r + 1}'); pic(B, f'12_result{r + 1}_computer')
-                    if cup == 0 and s['phase'] == 'result': chip(f'result {r + 1}')
+                    if cup == 0 and s['phase'] == 'result' and not host_gone: chip(f'result {r + 1}')
                     left = len(s['alive']) if s['phase'] != 'podium' else 1; note(f'  round {r + 1}: {before} -> {left}, first {s["names"][s["alive"][0]][0]}, phone at {fps} pictures a second')
                     if MODE != 'trouble': ok(f'round {r + 1}: exactly {want[r]} go through', left == want[r], left)
                     if s['phase'] == 'podium' or left == 1: break

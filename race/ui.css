@@ -195,3 +195,4 @@
 /* "connecting": in the waiting room and beside the results it sits in the top line, where nothing else is */
 #rcUi:has(.rc-lob) .rc-net{right:auto;left:calc(var(--pl) + clamp(52px,8vw,76px));top:var(--pt);width:44px;height:44px;box-sizing:border-box;padding:0;justify-content:center;font-size:0;gap:0}
 #rcUi:has(.rc-res) .rc-net{right:calc(var(--pr) + 176px);top:calc(var(--pt) + 4px);padding:8px 13px}
+#rcUi:has(.rc-res [data-a=pause]) .rc-net{right:calc(var(--pr) + 214px)}
