@@ -73,7 +73,11 @@
   function billed(n, pos) { S.sentN++; S.load.push([Date.now(), n, pos]); }
   function heads() { return Math.max(1, Object.keys(S.people).length); }
   /** who listens, and so what one message to the room costs. While people arrive there are always more than the list says */
-  function ears() { var s = S, n = heads(), t = Date.now(); for (var k in s.want) if (!s.people[k]) n++; return t - s.lastSign < 8000 || t - s.joinedSince < 8000 && t > s.calm ? Math.min(MAX, n + 14) : n; }
+  function ears(known) {
+    var s = S, n = heads(), t = Date.now(), w = 0; for (var k in s.want) if (!s.people[k]) w++; n += w;
+    if (known && t - s.lastKnock > 5000 && t - s.joinedSince > 8000) return Math.min(MAX, n + (w ? 2 : 0));       // nobody new has asked for a while: the referee knows them all
+    return w || t - s.lastSign < 8000 || t - s.joinedSince < 8000 && t > s.calm ? Math.min(MAX, n + 14) : n;
+  }
   /** what this phone knows of the traffic of the last second; everything in the room topic reaches everybody, so all see nearly the same */
   function load(onlyWords) { var l = S.load, t = Date.now(), n = 0; while (l.length && l[0][0] < t - 4000) l.shift(); for (var i = 0; i < l.length; i++) if (l[i][0] > t - 1000 && !(onlyWords && l[i][2])) n += l[i][1]; return api.PAID ? n / 25 : n; }   // the paid plan allows 25 times as much
   function words() { for (var l = S.load, n = 0, i = 0; i < l.length; i++) if (!l[i][2]) n += l[i][1]; return n / 4; }   // per second, without positions
@@ -117,7 +121,7 @@
     var s = S;
     if (t.main) {
       s.joined = true; s.joinedSince = Date.now(); s.bunAt = Date.now() + (s.everJoined ? rnd(0, 1500) : 0); s.opening = 0; setTimeout(function () { if (S === s && s.joined && Date.now() - s.joinedSince > 4500) s.tries = 0; }, 5000);
-      s.led.forEach(function (x) { if (x.k === 'f' && !x.seen) x.seen = Date.now(); }); if (s.tracked && Date.now() < s.calm) s.knockAt = Date.now() + rnd(20000, 35000); if (s.tracked) s.trackDue = Date.now() + (Date.now() < s.calm ? 1 : rnd(0, 900));   // after a cut everybody comes back at once, and each arrival is told to all
+      s.led.forEach(function (x) { if (x.k === 'f' && !x.seen) x.seen = Date.now(); }); if (s.tracked && Date.now() < s.calm) s.knockAt = Date.now() + (s.signedOnce ? rnd(20000, 35000) : rnd(500, 4000)); if (s.tracked) s.trackDue = Date.now() + (Date.now() < s.calm ? 1 : rnd(0, 900));   // after a cut everybody comes back at once, and each arrival is told to all
       if (s.everJoined) { for (var r in s.unacked) if (Date.now() - s.unacked[r].at < KEEP_MS) { var x = s.unacked[r]; if (x.many) x.many.forEach(function (d) { if (!SHORT[d.y]) s.out.push({ d: d, at: Date.now(), up: 0 }); }); else if (!SHORT[x.d.y] && !(LAST[x.d.y] && s.out.some(function (y) { return y.d.y === x.d.y; }))) s.out.unshift(x); } s.out.forEach(function (x) { x.up = 0; }); s.askAt = Date.now() + (Date.now() < s.calm ? rnd(2000, 9000) : rnd(200, 900)); s.askMore = 1; }
       s.unacked = map(); s.everJoined = true; setStatus('joined'); return;
     }
@@ -260,7 +264,7 @@
       if (!boss && t < s.waitTill || !api.PAID && t - s.anyAt < 7500 && old < 20000) continue;                                        // somebody speaks for all: he will call me up
       // Everybody may have the same reason to speak at the same moment. So each has his own turn, 120 ms long, for one message; whoever has a direct line got it already
       if (t < s.hold || !api.PAID && (calm ? !myTurn(230) : one > 5 && (!myTurn(120) || t < s.mute))) return;
-      if ((old < 12000 || load() + one > 74) && load() > 0 && (load(true) + one > (calm ? 26 : 42) || load() + one > 50)) { if (boss) s.hold = t + rnd(60, 300); return; }
+      if ((old < 12000 || load() + one > 74) && load() > 0 && (load(true) + one > (calm ? 26 : 42) || load() + one > (api.PAID ? 90 : 50))) { if (boss) s.hold = t + rnd(60, 300); return; }
       var ref = push(s.room, 'm', x.d); if (!ref) return; s.out.splice(i--, 1);
       s.unacked[ref] = x; billed(one); if (!boss && one > 5) s.hold = t + 150;
     }
@@ -358,7 +362,7 @@
   }
   function signal(f, d) {
     var s = S; if (!obj(d)) return;
-    if (d.n === 0 || d.n === 1) { if (d.n && (s.want[f] || Object.keys(s.want).length < MAX)) s.want[f] = Date.now(); s.needs[f] = Date.now(); return; }
+    if (d.n === 0 || d.n === 1) { if (d.n && !s.want[f] && !s.people[f]) s.lastKnock = Date.now(); if (d.n && (s.want[f] || Object.keys(s.want).length < MAX)) s.want[f] = Date.now(); s.needs[f] = Date.now(); return; }
     if (!s.people[f]) { if (d.o && Object.keys(s.early).length < 12) s.early[f] = d; if (!d.t) return; }   // his call is faster than the news that he is here
     var p, pc, sdp;
     if (d.o) { // the smaller id offers, always; the other one answers
@@ -397,9 +401,9 @@
     var s = S, t = Date.now(), x, ref = refId(); if (!s.post.length || speaker()) return;                  // the speaker puts them into his frame
     if (managed()) { if (isOpen(ref)) { while ((x = s.post.shift())) ctl(s.peers[ref], { k: 'f', to: x.to, d: x.d }); } return; }   // or they go with what I hand in
     if (t < s.postAt || t < s.mute || !s.joined || !s.signedOnce || load() >= (t - s.anyAt < 7500 ? 45 : 30) || t < s.calm && t - s.joinedSince < 8000) return;
-    if (ears() > 6 && !myTurn(120)) return;
+    if (!api.PAID && ears() > 6 && !myTurn(120)) return;
     x = s.post.shift(); s.postAt = t + (rank() < 2 || ref === s.id ? 350 : heads() * 90) * rnd(.7, 1.3) * (t < s.calm ? 2 : 1); if (t - x.at > 12000) return;
-    if (x.d.q) x.d.z = now(); post(x.to, 's', { f: x.from || s.id, to: x.to, d: x.d });
+    if (x.d.q) x.d.z = now(); if (x.d.t) x.d.t = Date.now(); post(x.to, 's', { f: x.from || s.id, to: x.to, d: x.d });
   }
   function ctl(p, m) { try { if (p.ctl.bufferedAmount > 400000) return false; p.ctl.send(JSON.stringify(m)); return true; } catch (e) { return false; } }
   /** to everybody with a line; returns how many have none */
@@ -424,8 +428,8 @@
     var s = S, t = Date.now(), busy = 0, l = order(), hubs = map(), n = 0, p; if (!s.rtc || api.PAID) return;
     l.forEach(function (k) { if (s.people[k].rtc && n < 2) { n++; hubs[k] = 1; } }); hubs[refId()] = 1;
     for (var k in s.peers) if (s.peers[k].pc && !s.peers[k].open) {
-      p = s.peers[k]; if (t - p.at > TRY_MS) failed(p);
-      else if (t - p.at > 5500 && (p.pc.signalingState === 'have-local-offer' || p.pc.connectionState === 'new') && s.id < k && p.mute < 3) { p.mute++; drop(p); p.next = t + rnd(0, 600); }   // no answer at all: the call got lost, ring again
+      p = s.peers[k]; if (t - p.at > TRY_MS * (t - s.anyAt < 7500 ? 1.6 : 1)) failed(p);
+      else if (t - p.at > (t - s.anyAt < 7500 ? 11000 : 5500) && (p.pc.signalingState === 'have-local-offer' || p.pc.connectionState === 'new') && s.id < k && p.mute < 3) { p.mute++; drop(p); p.next = t + rnd(0, 600); }   // no answer at all: the call got lost, ring again
       else busy++;
     }
     l.sort(function (a, b) { return (hubs[b] || 0) - (hubs[a] || 0) || hash(a + s.id) - hash(b + s.id); });
@@ -545,6 +549,7 @@
     }
     if (Array.isArray(d.r)) d.r.slice(0, MAX).forEach(function (x) { if (Array.isArray(x) && typeof x[0] === 'string' && ID.test(x[0]) && x[0] !== s.id && !isOpen(x[0]) && !s.via[x[0]] && !s.blocked[x[0]]) { if (x[0] !== f && x[2] && x[2].length) heard(x[0]); arrive(x[0], thick(x[2], x[1]), 3); } });
   }
+  function linkedAny() { for (var k in S.boxes) if (S.boxes[k].keep && S.boxes[k].joined) return true; return false; }   // nobody can hand in anything: then speak seldom
   function reach(id) { return isOpen(id) || !!S.via[id]; }
   function service() {
     var s = S, t = Date.now(), T = now(), ref = refId(), riding = t - s.posAt < 600, k; if (!s.joined || heads() < 2) return;
@@ -569,18 +574,18 @@
     if (yield_ || !off.length && !line.length) { s.per = 0; return; }
     // two may speak for a moment when the referee changes: each then takes little more than half
     // the book decides when: what may still land in the same second, this frame and what it allows must stay within the budget
-    var N = ears(), news = s.words.length || s.soft.length || off.length && (s.post.length || Object.keys(s.want).length), free = MAX * 9, gap = off.length ? news ? 600 : any ? 700 : 900 : 450, slow = t < s.calm; for (k in s.want) if (t - s.want[k] > 40000) delete s.want[k];
+    var N = ears(true), news = s.words.length || s.soft.length || off.length && (s.post.length || Object.keys(s.want).length), free = MAX * 9, gap = off.length ? !linkedAny() && !Object.keys(s.want).length && !s.post.length ? 3000 : news ? 600 : any ? 700 : 900 : 450, slow = t < s.calm; for (k in s.want) if (t - s.want[k] > 40000) delete s.want[k];
     if (t - s.bunAt < gap) return;
     if (off.length && t - s.lastFrame > 6000) { if (!s.listen || t - s.listen > 4000) s.listen = t + (t - s.refSince < 4000 ? rnd(100, 700) : rnd(300, 1800)); if (t < s.listen) return; }   // the first word: listen whether somebody else speaks already
     var g = [], sign = [], cost = 0, each = 2, linked = off.filter(function (k) { return s.boxes[k] && s.boxes[k].joined; });
     if (off.length) {
-      free = (t - s.otherAt < 4000 || t - s.refSince < 3000 && t - s.joinedSince > 8000 || t - s.listen < 3500 ? 46 : N > heads() || Object.keys(s.want).length ? 60 : BUDGET) - owe() - N; if (open_('f')) return;
+      free = (t - s.otherAt < 4000 || t - s.refSince < 3000 && t - s.joinedSince > 8000 || t - s.listen < 3500 ? 46 : BUDGET) - owe() - N; if (open_('f')) return;
       var call = linked.filter(function (k) { return !open_('u', k); }).sort(function (a, b) { return (s.called[a] || 0) - (s.called[b] || 0); }); each = t - s.refSince < 70000 && s.refWas ? 3 : 2; var least = each * Math.min(call.length, 8);   // the referee before me may hang on and still listen to every inbox
       if (!news && free < least && !Object.keys(s.want).length) return;
       var who = Object.keys(s.want).filter(function (k) { return !s.pres[k] || s.people[k]; }).concat(slow ? Object.keys(s.people).filter(function (k) { return k !== s.id && !s.pres[k] && !s.want[k]; }) : []).filter(function (k) { return !open_('t', k) && t - (s.signed[k] || 0) > 4000; }).sort(function (a, b) { return (s.signed[a] || 0) - (s.signed[b] || 0); });
       if (who.length) { least = Math.min(least, 4); if (free < N + 2 + least && t - s.bunAt < 2600) return; }
       if (free < 0) return;
-      while (who.length && sign.length < 1 && free - N - 2 >= least) { k = who.shift(); s.signed[k] = t; sign.push(k); free -= N + 2; cost += N + 2; }
+      while (who.length && sign.length < 2 && free - N - 2 >= least) { k = who.shift(); s.signed[k] = t; sign.push(k); free -= N + 2; cost += N + 2; }
       while (call.length && free >= each) { k = call.shift(); s.called[k] = t; g.push(k); free -= each; cost += each; }
     }
     if (s.lastFrame && t - s.lastFrame < 5000) s.per = Math.round(s.per ? s.per * .7 + (t - s.lastFrame) * .3 : t - s.lastFrame); s.lastFrame = s.bunAt = t;
@@ -654,7 +659,7 @@
       pres: map(), people: map(), pubSig: '', tracked: false, tracks: [], trackDue: 0, t: t, blocked: map(), rates: map(), referee: null, full: false,
       seq: 0, hold: 0, out: [], unacked: map(), log: [], seen: map(), miss: map(), told: map(), told_: map(), bossTill: 0, refSince: 0, waitTill: 0, asked: 0, askDue: 0, askWho: null, other: null, otherAt: 0, askAt: 0, askMore: 0, rest: [], restOnly: 0, post: [], postRate: bucket(3, 3), slow: bucket(.25, 1), softRate: bucket(.5, 2),
       off: lastOff, goal: 0, synced: false, ticks: [], ticksOf: null, clockAt: 0, clocks: map(), peers: map(), via: map(), riders: map(), hist: [], posAt: 0, needs: map(), ups: map(), links: map(), bunT: map(), bunAt: 0, planAt: 0, frameAt: 0, linked: false, frames: false, words: [], soft: [], handAt: 0, per: 0, perWas: 0, upNext: 0, upAt: 0, upT: 0, period: 1500, periodAt: 0, relAt: 0, relays: 0, relayN: 0, early: map(),
-      load: [], sentN: 0, recvN: 0, meter: [], tickAt: t, slowAt: 0, sweep: t, wakeAt: 0, led: [], acks: 0, unsure: 0, want: map(), signed: map(), called: map(), echo: [], softOut: [], anyAt: 0, quietAt: 0, linkAt: 0, knockAt: 0, lone: 0, lastSign: 0, signedOnce: false, listen: 0, mute: 0, waited: false, refWas: null, heardSign: [], postAt: 0, lastFrame: 0, cutAt: 0, beatAt: t, beatWait: 0
+      load: [], sentN: 0, recvN: 0, meter: [], tickAt: t, slowAt: 0, sweep: t, wakeAt: 0, led: [], acks: 0, unsure: 0, want: map(), signed: map(), called: map(), echo: [], softOut: [], anyAt: 0, quietAt: 0, linkAt: 0, knockAt: 0, lone: 0, lastSign: 0, signedOnce: false, listen: 0, mute: 0, waited: false, lastKnock: 0, refWas: null, heardSign: [], postAt: 0, lastFrame: 0, cutAt: 0, beatAt: t, beatWait: 0
     };
     s.softRate(); listen(true); s.timer = setInterval(tick, 50); s.wsT = setTimeout(connect, rnd(0, 250)); setStatus('connecting');
   };
