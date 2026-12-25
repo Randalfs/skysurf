@@ -19,6 +19,7 @@ BOT = r"""(o) => { const D = o.rides, real = {}; window.requestAnimationFrame = 
  window.KidsTutorial = { done: () => true }; window.T = k => k; if (o.nortc) window.RTCPeerConnection = undefined; }"""
 PILOT = r"""(o) => { if (window.pilot) clearInterval(window.pilot); const cl = (x,a,b)=>Math.max(a,Math.min(b,x)); const ramp = j => { let b = null; for (const r of __test.ramps) { const lat = r.o && r.o.lat || 0; if (j >= r.i0 && j <= r.i1 && Math.abs(lat) < 700 && (!b || r.i0 > b.i0)) b = r; } return b; }; let hist = [];
  window.pilot = setInterval(() => { const g = __g; if (!g.playing() || window.__freeze || !window.__race || window.__race.kids) return; const s = g.state(), p = g.pos, v = g.vel, h = Math.hypot(v.x, v.z) || 1, j = Math.min(__test.N - 2, s.curIdx + cl(Math.round(h * .5 / 170), 4, 12)), r = ramp(j), q = r ? __test.rampPt(j, r.s, o.height, r.o) : g.path[j].p;
+   if (o.keys) { hist.push([q[0], q[2]]); const a = hist[Math.max(0, hist.length - 1 - o.lag)], dx = a[0] - p.x, dz = a[1] - p.z, turn = (v.x * dz - v.z * dx) / (h * (Math.hypot(dx, dz) || 1)); g.K.KeyA = g.K.KeyD = false; g.setYaw(Math.atan2(-v.x, -v.z)); if (Math.abs(turn) > .012) g.K[turn > 0 ? 'KeyD' : 'KeyA'] = true; return; }
    hist.push(Math.atan2(-(q[0] - p.x), -(q[2] - p.z))); if (hist.length > 20) hist.shift(); const a = hist[Math.max(0, hist.length - 1 - o.lag)]; let d = a - s.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); g.lookRad(-cl(d * .35, -.09, .09), 0); }, 16); }"""
 
 
@@ -67,7 +68,7 @@ def main():
             for k in range(MANY - 2 - (1 if MODE == 'trouble' else 0)): bots.append(newbot(k))
             until(A, f"Race.people().length==={MANY - (1 if MODE == 'trouble' else 0)}", 40, 'everybody is in the waiting room'); A.page.wait_for_timeout(6000); pic(A, '05_waiting'); pic(B, '05_waiting_en')
             ok('nobody but the host can start', not B.js('Race.start()')); tap(B, '[data-a=uk]'); B.page.wait_for_timeout(1500); chip('waiting room'); ok('one tap on the flag makes the computer the host', B.js('Race.me().host')); tap(A, '[data-a=uk]'); A.page.wait_for_timeout(1200); ok('the second tap on it does nothing', not A.js('Race.me().host') and B.js('Race.me().host')); pic(B, '06_host')
-            A.js(PILOT, {'height': .42, 'lag': 0}); B.js(PILOT, {'height': .3, 'lag': 12}); C = lambda: [x for x in [A.page, B.page] + bots]; winners = []
+            A.js(PILOT, {'height': .4, 'lag': 0, 'keys': True}); B.js(PILOT, {'height': .3, 'lag': 12}); C = lambda: [x for x in [A.page, B.page] + bots]; winners = []
             def state(pg): return pg.evaluate("(()=>{const s=Race.state(),m=Race.me();return s?{phase:s.phase,round:s.round,alive:s.alive,out:s.out,ranks:s.ranks,names:s.names,places:s.places,role:m&&m.role,cup:s.cup,rounds:s.rounds,host:s.host,fin:s.fin}:null})()")
             for cup in range(CUPS):
                 since = time.time()
