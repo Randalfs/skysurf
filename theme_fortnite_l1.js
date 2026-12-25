@@ -105,12 +105,15 @@
     return [e[0], e[1] - 60000, e[2]];
   }
   function landmark(ctx, W, mesh, best, drop, size) {
-    var a = W.at(W.n - 1, 0, 0), G = new T.Group(), out = 0, want = FAR, n = 0; best[1] = a[1] - drop; mesh.frustumCulled = false; G.add(mesh); G.userData.noBatch = true; G.name = 'landmark'; ctx.add(G);
+    var a = W.at(W.n - 1, 0, 0), G = new T.Group(), out = FAR, want = FAR, side = 0, wantSide = 0, n = 0, px = 1e9, pz = 1e9; best[1] = a[1] - drop; mesh.frustumCulled = false; G.add(mesh); G.userData.noBatch = true; G.name = 'landmark'; ctx.add(G);
+    var look = function (c, x, z, d) { /* another loop of the track runs there: further out, or a bit to the side */
+      var e = Math.atan2(z, x); for (var i = 0; i < 9; i++) for (var r = FAR; r < 50000; r += 4500) { var s = (i % 2 ? -1 : 1) * Math.ceil(i / 2) * .16; if (W.dist(c.x + Math.cos(e + s) * r, c.z + Math.sin(e + s) * r) - size * r / FAR > 3000) { want = r; wantSide = s; return; } }
+    };
     return function (c) {
-      var x = best[0] - c.x, y = best[1] - c.y, z = best[2] - c.z, d = Math.sqrt(x * x + z * z) || 1, k, q, D;
-      if (n++ % 10 === 0 && d > FAR) for (want = FAR; want < 50000; want += 3500) if (W.dist(c.x + x / d * want, c.z + z / d * want) - size * want / FAR > 3000) break; /* another loop of the track runs there: a bit further out */
-      out = out ? out + (want - out) * .15 : want; D = Math.min(d, out); k = D / d; q = Math.max(1, D / FAR); G.scale.setScalar(q);
-      G.position.set(c.x + x * k, c.y + (d > FAR ? Math.max(-drop - 1500, Math.min(-drop * .55, y * k)) * q : Math.max(-drop - 1500 - (FAR - d) * .4, Math.min(-drop * .55 + (FAR - d) * .4, y))), c.z + z * k);
+      var x = best[0] - c.x, y = best[1] - c.y, z = best[2] - c.z, d = Math.sqrt(x * x + z * z) || 1, jump = Math.abs(c.x - px) + Math.abs(c.z - pz) > 1500, D, k, q, e; px = c.x; pz = c.z;
+      if (d <= FAR) { want = FAR; wantSide = 0; } else if (jump || n++ % 20 === 0) look(c, x, z, d);
+      out += (want - out) * (jump ? 1 : .06); side += (wantSide - side) * (jump ? 1 : .06); if (Math.abs(side) < 1e-4) side = 0; D = Math.min(d, out); k = D / d; q = Math.max(1, D / FAR); e = Math.atan2(z, x) + side; G.scale.setScalar(q);
+      G.position.set(c.x + Math.cos(e) * D, c.y + (d > FAR ? Math.max(-drop - 1500, Math.min(-drop * .55, y * k)) * q : Math.max(-drop - 1500 - (FAR - d) * .4, Math.min(-drop * .55 + (FAR - d) * .4, y))), c.z + Math.sin(e) * D);
     };
   }
 
