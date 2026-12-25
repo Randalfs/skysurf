@@ -62,7 +62,7 @@ def main():
             # ---- 16 others
             br = p.chromium.launch(channel='chromium', args=FLAGS + ['--disable-features=WebRtcHideLocalIpsWithMdns', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']); base = A.url.split('/index.html')[0]; bots = []; berr = []
             def newbot(k, name=None):
-                pg = br.new_context().new_page(); pg.on('pageerror', lambda e: berr.append(str(e)[:200])); pg.goto(base + '/version.json'); pg.evaluate(BOT, {'rides': rides, 'k': k, 'nortc': nort, 'pace': 1 - .025 * (k % 14)})
+                pg = br.new_context().new_page(); pg.on('pageerror', lambda e: berr.append(str(e)[:200])); pg.goto(base + '/version.json'); pg.evaluate(BOT, {'rides': rides, 'k': k, 'nortc': nort, 'pace': .8 - .02 * (k % 14)})
                 for f in ('rules', 'net', 'race'): pg.add_script_tag(url=f'/race/{f}.js')
                 pg.evaluate("([n,c])=>Race.join({name:n,color:c}).then(()=>{Race.setTut()})", [name or NAMES[k], k % 12]); return pg
             for k in range(MANY - 2 - (1 if MODE == 'trouble' else 0)): bots.append(newbot(k))
