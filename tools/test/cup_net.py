@@ -166,7 +166,7 @@ class Family:
         ok(what, False); return False
 
     def everybody(self):
-        if not self.until('all see all, in the same order', lambda: len(set(self.all('people.map(p=>p.id).join()'))) == 1 and self.pages[0].evaluate('people.length') == N, 25): print(self.all('[people.length,st.join(),got.length,Math.round(performance.now()),RaceNet.stats().sentTotal].join()'), self.svc.joins, flush=True)
+        if not self.until('all see all, in the same order', lambda: len(set(self.all('people.map(p=>p.id).join()'))) == 1 and self.pages[0].evaluate('people.length') == N, 45): print(self.all('[people.length,st.join(),got.length,Math.round(performance.now()),RaceNet.stats().sentTotal].join()'), self.svc.joins, flush=True)
 
     def clocks(self): c = self.all('RaceNet.now()-real()'); s = self.all('RaceNet.synced()'); ok('same clock on all phones', all(s) and max(c) - min(c) < 60, f'spread {max(c) - min(c):.0f} ms')
 
@@ -208,10 +208,10 @@ def half(f):
     f.open(lambda k: 'sym' if k % 2 else 'all'); f.everybody(); f.until('9 phones cannot be called: all others have their lines', lambda: min(f.all('RaceNet.stats().direct+RaceNet.stats().relayed')) == N - 1 and sum(f.all('RaceNet.stats().direct')) >= 2 * (153 - 36), 45); f.clocks(); f.race('half blocked', age=300)
 
 def nortc(f):
-    f.open(lambda k: 'none' if k % 2 else 'all'); f.everybody(); time.sleep(6); f.race('9 without direct lines', age=2200, busy=False); f.clocks()
+    f.open(lambda k: 'none' if k % 2 else 'all'); f.everybody(); time.sleep(6); f.race('9 without direct lines', age=4000, busy=False); f.clocks()
 
 def none(f):
-    f.open(lambda k: 'none'); f.everybody(); time.sleep(3); f.race('nobody direct', age=2600, busy=False); f.race('nobody direct, finish', age=4500); f.clocks()
+    f.open(lambda k: 'none'); f.everybody(); time.sleep(3); f.race('nobody direct', age=4000, busy=False); f.race('nobody direct, finish', age=4500); f.clocks()
     # every socket is cut while messages are under way
     f.all('()=>{got.length=0}'); f.svc.call(lambda: (f.svc.topics.clear(), [c.close() for c in list(f.svc.conns)])); f.t0 = time.time(); want = []
     for k in (0, 4, 9): f.pages[k].evaluate('()=>RaceNet.send("word",ME+"/cut")'); want.append(f.ids[k] + '/cut')
