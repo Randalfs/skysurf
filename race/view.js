@@ -11,7 +11,7 @@
   'use strict';
   var T = window.THREE, html = document.documentElement; if (!T) return;
   var COLORS = [0xff3b4e, 0x2f8cff, 0xffd21f, 0x27c75a, 0xff8a1c, 0xa45bff, 0xff6fc4, 0x18d3d8, 0xf4f4f4, 0x8a5a34, 0xb6ec2c, 0x2b3a8f]; /* only until RaceRules is there */
-  var MAX = 24, NAMES = 5, SIZE = 1.4, FEET = 16, CHEST = 30, HEAD = 58, touch = html.classList.contains('touch'), WHOLE = touch ? 7 : 9, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MAX = 24, NAMES = 5, SIZE = 1.4, FEET = 16, CHEST = 30, HEAD = 34, touch = html.classList.contains('touch'), WHOLE = touch ? 7 : 9, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var DIST = 262, UP = 104, LOW = .47, ROOM = 48; /* the camera: how far behind, how high above, how far below the middle of the picture he rides (0..1), how much air it keeps above a ramp */
   function cl(x, a, b) { return x < a ? a : x > b ? b : x; }
   function soft(x) { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }
@@ -140,16 +140,16 @@
     var g0 = new T.InstancedBufferGeometry(), a = new Float32Array(NL * 4), i; g0.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g0.setIndex([0, 1, 2, 0, 2, 3]);
     for (i = 0; i < NL; i++) { a[i * 4] = (i + Math.random() * .8) / NL * Math.PI * 2; a[i * 4 + 1] = 250 + Math.random() * 330; a[i * 4 + 2] = Math.random(); a[i * 4 + 3] = .55 + Math.random() * .6; } g0.setAttribute('l', new T.InstancedBufferAttribute(a, 4)); g0.instanceCount = NL;
     var m = new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide, fog: false, blending: T.AdditiveBlending, uniforms: { uGo: { value: 0 }, uLen: { value: 100 }, uA: { value: 0 }, uDir: { value: new T.Vector3(0, 0, 1) }, uPx: { value: new T.Vector2(.002, .004) } },
-      vertexShader: 'attribute vec4 l; uniform float uGo, uLen; uniform vec3 uDir; uniform vec2 uPx; varying float vA; varying float vX;\n' +
+      vertexShader: 'attribute vec4 l; uniform float uGo, uLen; uniform vec3 uDir; uniform vec2 uPx; varying float vA; varying vec2 vX;\n' +
         'void main() { vec3 o = vec3(cos(l.x) * l.y * 1.35, sin(l.x) * l.y, 0.); float z = mod(l.z * 1500. + uGo * l.w, 1500.) - 1500.; vec3 a = o + uDir * z, b = o + uDir * (z - uLen); a.z = min(a.z, -8.); b.z = min(b.z, -8.);\n' +
         ' vec4 A = projectionMatrix * vec4(a, 1.), B = projectionMatrix * vec4(b, 1.); vec2 s = A.xy / A.w, t = B.xy / B.w, d = normalize((s - t) / uPx + 1e-5), n = vec2(-d.y, d.x) * uPx; vec2 p = mix(t, s, position.y) + n * position.x * mix(.35, 1.15, position.y);\n' +
-        ' vX = position.x; float r = length(s); vA = smoothstep(.6, 1.1, r) * smoothstep(1500., 900., -z) * position.y * (.4 + .6 * l.w); gl_Position = vec4(p, 0., 1.); }',
-      fragmentShader: 'uniform float uA; varying float vA, vX; void main() { gl_FragColor = vec4(vec3(1.), uA * vA * (1. - vX * vX) * (1. - vX * vX)); }' });
+        ' vX = position.xy; float r = length(s); vA = smoothstep(.6, 1.1, r) * smoothstep(1500., 900., -z) * (.4 + .6 * l.w); gl_Position = vec4(p, 0., 1.); }',
+      fragmentShader: 'uniform float uA; varying float vA; varying vec2 vX; void main() { float x = 1. - vX.x * vX.x; gl_FragColor = vec4(vec3(1.), uA * vA * x * x * vX.y * smoothstep(1., .55, vX.y)); }' });
     rush = flag(new T.Mesh(g0, m)); rush.renderOrder = 900; rush.visible = false; group.add(rush);
   }
   function hurry(cam, dt) {
     var u = rush.material.uniforms, a = calm ? 0 : .5 * soft((subj.speed - 900) / 1800); u.uA.value += (a - u.uA.value) * (cut ? 1 : ease(4, dt)); rush.visible = u.uA.value > .01; if (!rush.visible) return;
-    u.uGo.value = (u.uGo.value + subj.speed * dt * .9) % 1.5e6; u.uLen.value = cl(subj.speed * .11, 90, 380); v1.copy(subj.v); if (v1.lengthSq() < 100) v1.set(-Math.sin(subj.yaw), 0, -Math.cos(subj.yaw)); v1.normalize().transformDirection(cam.matrixWorldInverse).negate(); v1.x = cl(v1.x, -.35, .35); v1.y = cl(v1.y, -.3, .3); v1.z = 1; u.uDir.value.lerp(v1.normalize(), cut ? 1 : ease(8, dt)); var w = innerWidth, h = innerHeight; u.uPx.value.set(7 / w, 7 / h);
+    u.uGo.value = (u.uGo.value + subj.speed * dt * .9) % 1.5e6; u.uLen.value = cl(subj.speed * .11, 90, 380); v1.copy(subj.v); if (v1.lengthSq() < 100) v1.set(-Math.sin(subj.yaw), 0, -Math.cos(subj.yaw)); v1.normalize().transformDirection(cam.matrixWorldInverse).negate(); v1.x = cl(v1.x, -.35, .35); v1.y = cl(v1.y, -.3, .3); v1.z = 1; u.uDir.value.lerp(v1.normalize(), cut ? 1 : ease(8, dt)); var w = innerWidth, h = innerHeight; u.uPx.value.set(5.5 / w, 5.5 / h);
   }
 
   /* ---------- names ---------- */
@@ -174,7 +174,7 @@
     if (len) { turn = (turn + 1) % len; e = order[turn]; if (e.lon || e.d < 1700) { v3.copy(e.p); v3.y += 40; e.hid = behind(v3); } }
     for (i = -1; i < len; i++) { /* the watched one first, then from near to far */
       e = i < 0 ? (watch !== null ? riders.get(watch) : null) : order[i]; if (!e || !e.lab || (i >= 0 && e.id === watch)) continue; var who = i < 0, show = who || (n <= NAMES && e.show && !e.hid && e.d < (e.lon ? 1750 : 1550) && e.d > 120 && e.fade > .25);
-      if (show) { v1.copy(e.p).addScaledVector(e.up, 20); v1.y += HEAD + (who ? 10 : 0) + e.d * .012; v1.project(cam); show = v1.z < 1; if (show) {
+      if (show) { v1.copy(e.p).addScaledVector(e.up, 46); v1.y += HEAD + (who ? 10 : 0) + e.d * .012; v1.project(cam); show = v1.z < 1; if (show) {
         var x = (v1.x * .5 + .5) * W, y = (.5 - v1.y * .5) * H - (who ? 6 : 4), w = e.lw, h = e.lh, s = who ? 1 : 1 - .14 * soft((e.d - 500) / 1000); w *= s; h *= s; var l = x - w / 2, t = y - h, m = e.lon ? 3 : 12; if (who) { l = cl(l, 6, W - w - 6); t = cl(t, 6, H - h - 6); } else if (t < 6 && t > -46) t = 6; show = l > 4 && l + w < W - 4 && t > 4 && t + h < H - 4;
         for (k = who ? n : 0; show && k < n; k++) if (l - m < put[k * 4 + 2] && l + w + m > put[k * 4] && t - m < put[k * 4 + 3] && t + h + m > put[k * 4 + 1]) show = false;
         e.sx = l; e.sy = t; e.lab.style.transform = 'translate3d(' + l.toFixed(1) + 'px,' + t.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ')'; e.lab.style.transformOrigin = '0 0'; if (show) { k = n * 4; put[k] = l; put[k + 1] = t; put[k + 2] = l + w; put[k + 3] = t + h; n++; }
