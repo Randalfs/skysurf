@@ -230,14 +230,13 @@
       else { ui(); html.classList.add('tut'); card('<h2>READY?</h2><p>Lesson 1: staying on the wall.</p>', [['Start', run, 1]], quit); }
     });
   }
-  function isNew() { if (ls('skysurf_tut')) return false; try { for (var i = 0; i < localStorage.length; i++) if (/^skysurf_(best_|ghost_|splits_)/.test(localStorage.key(i))) return false; } catch (e) {} return true; }
+  function isNew() { if (ls('skysurf_tut') || ls('skysurf_kidtut')) return false; try { for (var i = 0; i < localStorage.length; i++) if (/^skysurf_(best_|ghost_|splits_)/.test(localStorage.key(i))) return false; } catch (e) {} return true; }
 
   function wire() {
     if (ls('skysurf_tut_ghost')) { ls('skysurf_tut_ghost', null); try { Ghost.setEnabled(true); } catch (e) {} }
     var go = $('go'); if (!go) return;
-    go.addEventListener('click', function (e) { if (allow || state !== 'off' || !isNew()) return; var m = window.ModeFlow && ModeFlow.mode(); if (m === 'multi' || m === 'hot') return; try { if (Multiplayer.state().room) return; } catch (x) {} e.stopImmediatePropagation(); e.preventDefault(); intro(true); }, true);
-    var add = function () { var r = document.querySelector('#modeScr .mf-mini'); if (!r || $('tutBtn')) return !!r; var b = document.createElement('button'); b.type = 'button'; b.id = 'tutBtn'; b.textContent = 'Learn to surf'; b.style.cssText = 'background:#ffe45e;color:#1a1030;border-color:transparent'; b.addEventListener('click', function (e) { e.stopPropagation(); intro(false); }); r.insertBefore(b, r.firstChild); var h = r.querySelector('[data-cl="howBtn"]'); if (h) h.textContent = 'Controls'; return true; };
-    if (!add()) { var n = 0, iv = setInterval(function () { if (add() || ++n > 40) clearInterval(iv); }, 150); }
+    go.addEventListener('click', function (e) { if (allow || state !== 'off' || !isNew()) return; var m = window.ModeFlow && ModeFlow.mode(); if (m === 'multi' || m === 'hot') return; try { if (Multiplayer.state().room) return; } catch (x) {} if (window.KidsTutorial && KidsTutorial.active()) return; e.stopImmediatePropagation(); e.preventDefault(); if (window.KidsTutorial) KidsTutorial.offer(); else intro(true); }, true);
+    /* its button is "Trucos / Tricks" in the start menu (modeflow.js). The first lesson for everybody is tutorial_kids.js */
   }
   window.Tutorial = { start: start, offer: intro, active: function () { return state !== 'off'; }, isNew: isNew, _record: record, _sim: sim, _state: function () { return { state: state, lesson: cur, tries: tries, wins: wins, S: S }; }, _go: function (k, m) { m === 'try' ? play(k) : demo(k); } };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', wire); else wire();
