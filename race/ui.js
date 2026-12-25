@@ -182,7 +182,7 @@
   W.ui_wait1 = ['Hacen falta 2 o más.', 'It takes 2 or more.']; if (window.Lang && Lang.add) Lang.add({ ui_wait1: W.ui_wait1 });
   function flag(b) { /* taken: a tiny wobble that says nothing */
     if (me().host) { ask({ kind: 'drop', title: S('ui_dropq'), yes: ['', S('ui_no')], no: ['', S('ui_yes'), function () { R('dropHost'); go(); }] }); return; }
-    var no = function () { again(b, 'wob'); }; Promise.resolve(R('claimHost')).then(function (ok) { if (ok || me().host) go(); else no(); }, no);
+    var no = function () { again(b, 'wob'); }; Promise.resolve(R('claimHost')).then(function (ok) { if (!ok && !me().host) return no(); go(); if (!me().host) { b.classList.add('try'); later(9000, function () { b.classList.remove('try'); }); } }, no); /* on its way: with a bad line it takes some seconds */
   }
 
   /* ---------- 3 loading, 3 2 1 ---------- */

@@ -67,13 +67,13 @@ def main():
                 pg.evaluate("([n,c])=>Race.join({name:n,color:c}).then(()=>{Race.setTut()})", [name or NAMES[k], k % 12]); return pg
             for k in range(MANY - 2 - (1 if MODE == 'trouble' else 0)): bots.append(newbot(k))
             until(A, f"Race.people().length==={MANY - (1 if MODE == 'trouble' else 0)}", 40, 'everybody is in the waiting room'); A.page.wait_for_timeout(6000); pic(A, '05_waiting'); pic(B, '05_waiting_en')
-            ok('nobody but the host can start', not B.js('Race.start()')); tap(B, '[data-a=uk]'); B.page.wait_for_timeout(1500); chip('waiting room'); ok('one tap on the flag makes the computer the host', B.js('Race.me().host')); tap(A, '[data-a=uk]'); A.page.wait_for_timeout(1200); ok('the second tap on it does nothing', not A.js('Race.me().host') and B.js('Race.me().host')); pic(B, '06_host')
+            ok('nobody but the host can start', not B.js('Race.start()')); tap(B, '[data-a=uk]'); t1 = time.time(); until(B, 'Race.me().host', 10 if MODE == 'blocked' else 3, 'the flag'); note(f'the flag took {time.time() - t1:.1f} s'); chip('waiting room'); ok('one tap on the flag makes the computer the host', B.js('Race.me().host')); tap(A, '[data-a=uk]'); A.page.wait_for_timeout(1200); ok('the second tap on it does nothing', not A.js('Race.me().host') and B.js('Race.me().host')); pic(B, '06_host')
             A.js(PILOT, {'height': .4, 'lag': 0, 'keys': True}); B.js(PILOT, {'height': .3, 'lag': 12}); C = lambda: [x for x in [A.page, B.page] + bots]; winners = []
             def state(pg): return pg.evaluate("(()=>{const s=Race.state(),m=Race.me();return s?{phase:s.phase,round:s.round,alive:s.alive,out:s.out,ranks:s.ranks,names:s.names,places:s.places,role:m&&m.role,cup:s.cup,rounds:s.rounds,host:s.host,fin:s.fin}:null})()")
             for cup in range(CUPS):
                 since = time.time()
                 if cup == 0: tap(B, '.rc-foot [data-a=start]'); B.page.wait_for_timeout(500); pic(B, '07_start_question'); B.page.click('#rcUi >> text=/^Start/ >> nth=-1', timeout=8000)
-                else: B.js('Race.claimHost()'); B.page.wait_for_timeout(1500); ok('another cup', B.js('Race.start()'))
+                else: B.js('Race.claimHost()'); until(B, 'Race.me().host', 10, 'the flag again'); ok('another cup', B.js('Race.start()'))
                 if not until(A, "Race.state()&&Race.state().phase!=='lobby'&&Race.state().phase!=='podium'", 20, 'the cup begins'): break
                 s = state(A.page); want = A.js(f'RaceRules.places({len(s["alive"])})'); note(f'cup {cup + 1}: {len(s["alive"])} people, places {want}')
                 r = 0; host_gone = False

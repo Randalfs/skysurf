@@ -9,7 +9,7 @@
   var COLORS = [0xff3b30, 0x1e88ff, 0x2ecc40, 0xffd60a, 0xff8c1a, 0xa347ff, 0x19d3e0, 0xff6ec7, 0x8b5a2b, 0xffffff, 0x2b2d42, 0xb4f000];
   var MAX = 24;
   /* all in milliseconds */
-  var T = { load: 12000, loadMin: 1500, count: 4000, limit: 120000, result: 15000, grace: 700, gone: 20000, pause: 300000, min: 12000, late: 30000,
+  var T = { load: 12000, loadMin: 1500, count: 4000, limit: 120000, result: 15000, grace: 1500, gone: 20000, pause: 300000, min: 12000, late: 30000,
     beat: 3000, silent: 4000, dead: 7000, turn: 1500, stall: 3000, again: 2500, gap: 1200, ask: 10000 };
   var ID = /^[a-z0-9]{8}$/, PHASES = ['lobby', 'load', 'count', 'race', 'result', 'podium'];
 

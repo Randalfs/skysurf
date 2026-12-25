@@ -66,7 +66,7 @@
     var used = false;
     for (var i = 0; i < e.changedTouches.length; i++) {
       var t = e.changedTouches[i], l = looks[t.identifier]; if (!l) continue;
-      var k = 0.0075 * TS; if (__g.lookRad) __g.lookRad((t.clientX - l.x) * k, (t.clientY - l.y) * k * 0.6); else __g.look((t.clientX - l.x) * 2.2, (t.clientY - l.y) * 2.2); l.x = t.clientX; l.y = t.clientY; used = true;
+      var k = 0.0075 * TS / (window.__race ? Math.max(1, Object.keys(looks).length) : 1); /* family race: a second finger or a palm does not steer twice as hard */ if (__g.lookRad) __g.lookRad((t.clientX - l.x) * k, (t.clientY - l.y) * k * 0.6); else __g.look((t.clientX - l.x) * 2.2, (t.clientY - l.y) * 2.2); l.x = t.clientX; l.y = t.clientY; used = true;
     }
     if (used) e.preventDefault();
   }, { passive: false });

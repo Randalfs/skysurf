@@ -109,7 +109,7 @@
   function rides() { return !!ride && (ride.state === 'hold' || ride.state === 'go' || ride.state === 'done' && performance.now() - ride.done < COAST); }
   function progress(id) {
     var q, s = state(); if (id === me.id) { if (!ride || !s || ride.key !== keyOf(s) || !G()) return null; var c = G().state().curIdx; return { p: ride.state === 'done' || ride.state === 'over' ? 1 : Math.min(1, c / fin0), age: 0, start: ride.state === 'hold' }; }
-    q = RaceNet.sample(id); return q && isFinite(q.i) ? { p: Math.max(0, Math.min(1, q.i / fin0)), age: q.age, start: q.i < 20 } : null;
+    q = RaceNet.sample(id); if (!q || !isFinite(q.i)) return null; var z = RaceNet.latest(id), i = z && isFinite(z.i) ? z.i : q.i; return { p: Math.max(0, Math.min(1, i / fin0)), age: q.age, start: i < 20 }; /* the picture runs a little behind; the places take the newest that is known */
   }
 
   /* ---------- watching ---------- */
