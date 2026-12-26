@@ -317,5 +317,5 @@
     }).catch(function () {});
     return S;
   }
-  window.Skater = { make: make, load: load, warm: warm, ready: function () { return !!D; }, _ground: ground, _knife: knife };
+  window.Skater = { make: make, load: load, warm: warm, ready: function () { return !!D; }, _ground: ground, _knife: knife, _bare: function () { return D && D.bare; } };
 })();
