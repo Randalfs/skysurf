@@ -54,7 +54,7 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 | Phone | `touch.js`, `mobile_*`, `safearea.*`, `install.js`, `appmode.js`; the styles sit under `html.touch` |
 | Other players | `ghost.js` (replays), `multiplayer.js` (online rooms), `hotseat.js` (taking turns on one device). `skater/` is the body they all ride in, also in the tutorial: `skater.js` loads him, dresses him in the player's colour and moves him |
 | Family race | `race/`: `rules.js` (the cup, no screen), `net.js` (phones talk directly; what cannot goes through the online service, under a fixed limit), `race.js` (joins both to the game), `ui.*` (screens), `view.js` (the race on screen), `show.*` (watching, cheers, podium). Tracks: `maps/cup_1.js` to `cup_4.js`, not in the normal map list |
-| Languages and first lessons | `lang.js` (Spanish or English, asked once; event `skysurf:lang`), `tutorial_kids.*` (the short tutorial before the first family race) |
+| Languages and first lessons | `lang.js` (Spanish or English, asked once; event `skysurf:lang`), `tutorial_kids.*` (the tutorial, two minutes: steering, speed, bends, changing ramps, a race; before the first family race and in the menu). It rides on a track of its own, `maps/school.js`, hidden in the map list; the numbers behind its advice are at the top of the file |
 | Online service | Supabase: leaderboard, ghosts and rooms. Tables in `supabase_*.sql`. The `sb_publishable_` key in the code is meant to be public |
 | Updates | `version.json` and `<meta name="build">` in `index.html` make `updater.js` show "New version available" |
 

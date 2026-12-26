@@ -101,7 +101,7 @@
     });
     return gone;
   }
-  function soon(id) { if (/^cup_/.test(id)) { clear(); [150, 1000, 3000].forEach(function (t) { setTimeout(function () { if (/^cup_/.test(localStorage.getItem('skysurf_map'))) clear(); }, t); }); } } /* again a little later: some worlds build in steps */
+  function soon(id) { if (/^(cup_|school)/.test(id)) { clear(); [150, 1000, 3000].forEach(function (t) { setTimeout(function () { if (/^(cup_|school)/.test(localStorage.getItem('skysurf_map'))) clear(); }, t); }); } } /* again a little later: some worlds build in steps */
   if (window.addEventListener) { addEventListener('skysurf:map', function (e) { soon(e.detail && e.detail.id); }); addEventListener('load', function () { soon(localStorage.getItem('skysurf_map')); }); }
   window.CupKit = { clear: clear, map: map, within: within, every: every };
 
