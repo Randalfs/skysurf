@@ -1,7 +1,7 @@
 /* The skater: a real person with a beanie, goggles, a bandana over his face, headphones, a jersey and baggy jeans, on his board, with a knife in his right hand. Ghosts, online players and the tutorial ride as him.
    var s = Skater.make({ color: 0x33e6ff, key: 'any text', ghost: true });   color = his jersey, key picks his jeans and shoes (none: blue jeans, red shoes)
    Add knife: 'karambit', finish: 2 to give him that knife of the game (knives_a.js, knives_b.js) instead of his own plain one.
-   s.root goes into the scene (it is empty until the model has loaded, about 1.6 MB, once). Then every frame one of these:
+   s.root goes into the scene (it is empty until the model has loaded, about 2 MB, once). Then every frame one of these:
      s.ride(x, y, z, yaw, seconds, camera)          a player's position as the game records it; he finds the ramp under him by himself.
                                                     He is drawn 1.4 times life size, so that he can be made out from behind
      s.stand(point, forward, up, air 0..1, seconds)  placed by hand, as in the tutorial
