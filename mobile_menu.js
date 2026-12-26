@@ -1,4 +1,4 @@
-/* Phone main menu: difficulty chips filter the map grid; icon bar opens leaderboard/help/multiplayer/loadout sheet. */
+/* Phone main menu: the row of worlds under the maps (the maps themselves: mapgrid.js); icon bar opens leaderboard/help/multiplayer/loadout sheet. */
 (function () {
   var html = document.documentElement;
   function ready(f) { if (document.readyState === 'loading') addEventListener('DOMContentLoaded', f); else f(); }
@@ -6,10 +6,6 @@
     if (!html.classList.contains('touch')) return;
     var left = document.querySelector('.mn-left'), maps = document.getElementById('maps'), go = document.getElementById('go'), right = document.querySelector('.mn-right');
     if (!left || !maps || !go || left._pm) return; left._pm = true;
-    var ORDER = ['Beginner', 'Medium', 'Hard', 'Expert', 'Random'], LABEL = { Beginner: 'Easy' };
-
-    var diff = document.createElement('div'); diff.className = 'pm-diff';
-    maps.parentNode.insertBefore(diff, maps);
     var bar = document.createElement('div'); bar.className = 'pm-bar';
     go.parentNode.insertBefore(bar, go); bar.appendChild(go);
 
@@ -39,30 +35,12 @@
       x.addEventListener('click', function (e) { e.stopPropagation(); html.classList.remove('pm-sheet'); }); right.appendChild(x);
     }
 
-    var cur = null;
-    function diffOf(m) { var s = m.querySelector('small'); var t = s ? s.textContent : ''; for (var k = 0; k < ORDER.length; k++) if (t.indexOf(ORDER[k]) === 0) return ORDER[k]; return 'Medium'; }
-    function build() {
-      var list = [].slice.call(maps.querySelectorAll('.map')); if (!list.length) return false;
-      var have = {}; list.forEach(function (m) { have[diffOf(m)] = 1; });
-      var sel = maps.querySelector('.map.sel');
-      if (!cur) { try { cur = localStorage.getItem('skysurf_pm_diff'); } catch (e) {} if (sel) cur = diffOf(sel); if (!have[cur]) cur = ORDER.filter(function (d) { return have[d]; })[0]; }
-      diff.innerHTML = '';
-      ORDER.forEach(function (d) {
-        if (!have[d]) return;
-        var b = document.createElement('button'); b.type = 'button'; b.textContent = LABEL[d] || d; if (d === cur) b.className = 'on';
-        b.addEventListener('click', function (e) { e.stopPropagation(); cur = d; try { localStorage.setItem('skysurf_pm_diff', d); } catch (x) {} build(); });
-        diff.appendChild(b);
-      });
-      var n = 0; list.forEach(function (m) { var on = diffOf(m) === cur; m.classList.toggle('pm-hide', !on); if (on) n++; });
-      var land = innerWidth > innerHeight;
-      maps.style.setProperty('--pm-cols', land ? Math.max(1, Math.min(4, n)) : (n > 2 ? 2 : Math.max(1, n)));
-      return true;
-    }
-    /* compact theme strip above the difficulty chips: mirrors #themeSel and selects via the desktop world cards (menu.js pick) */
+    /* compact theme strip under the maps: mirrors #themeSel and selects via the desktop world cards (menu.js pick) */
     (function () {
       var sel = document.getElementById('themeSel'); if (!sel) return;
       var row = document.createElement('div'); row.className = 'pm-theme'; row.setAttribute('role', 'listbox'); row.setAttribute('aria-label', 'Theme');
-      diff.parentNode.insertBefore(row, diff);
+      var box = document.createElement('div'), name = document.createElement('b'), say = function () { name.textContent = T('mg_world'); }; box.className = 'mg-world'; box.appendChild(name); box.appendChild(row); say(); addEventListener('skysurf:lang', say);
+      maps.parentNode.insertBefore(box, maps.nextSibling);
       var chips = [];
       function choose(i) {
         var card = document.querySelectorAll('#mwStrip .mw-card')[i];
@@ -93,9 +71,6 @@
       fill();
     })();
 
-    if (!build()) { var t = setInterval(function () { if (build()) clearInterval(t); }, 200); }
-    addEventListener('resize', build);
-    addEventListener('skysurf:map', function () { cur = null; build(); }); /* picked somewhere else (online, tutorial, random track): show that map */
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') html.classList.remove('pm-sheet'); });
   });
 })();
