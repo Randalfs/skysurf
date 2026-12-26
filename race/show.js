@@ -256,7 +256,7 @@
         dress(w); var s = w.s, mine = clock - (n - 1 - w.k) * B; if (!s.ready) return; var air = 0; vt.copy(w.at);
         if (w.k === 0) { s.root.visible = T > .02; var f = cl(T / LAND, 0, 1); air = f < 1 ? 1 : 0; vt.y += (1 - f * f) * 190; if (T > 5.200 && !calm) { var j = (T - 5.200) % 3.800; if (j < .5) { vt.y += Math.sin(j / .5 * Math.PI) * 13; air = 1; } } }
         s.stand(vt, w.f, UP, air, clock); if (w.k && T > 0) s.gaze(tops[0].clone().setY(tops[0].y + 62), dt); else s.gaze(cam.position, dt); pose(w, mine, T);
-        if (w.k === 0) { cup.visible = T > .02; s.root.updateMatrixWorld(true); cup.position.copy(s.bones.handR.localToWorld(vd.set(1.150, 2.400, 2.900))); /* the middle of his closed fist */ cup.rotation.set(0, Math.atan2(cam.position.x - cup.position.x, cam.position.z - cup.position.z) + Math.sin(T * .9) * .2, /* star and date always towards us */ -.05 + Math.sin(T * 3.200) * .04); }
+        if (w.k === 0) { cup.visible = T > .02; s.root.updateMatrixWorld(true); cup.position.copy(s.bones.handR.localToWorld(vd.set(1.774, -2.544, 2.692))); /* the middle of his closed fist */ cup.rotation.set(0, Math.atan2(cam.position.x - cup.position.x, cam.position.z - cup.position.z) + Math.sin(T * .9) * .2, /* star and date always towards us */ -.05 + Math.sin(T * 3.200) * .04); }
       });
     };
     this.start = function () { live = true; }; this.skip = function () { if (clock < tW) clock = tW; }; this.ready = function () { return who.every(function (w) { dress(w); return w.done; }); };

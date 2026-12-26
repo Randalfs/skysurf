@@ -1,6 +1,6 @@
 /* Your own skater, seen from outside. In the ride you look through his eyes, so he only shows when the camera leaves his head:
    - the pause screen: time stops, the camera pulls out and circles him, then your last seconds play again, filmed from outside. RESUME flies back in
-   - the intro flight and the finish (cinematic.js) call Hero.at(camera, now), which puts him where the player is, for that one picture
+   - the intro flight and the finish (cinematic.js) call Hero.at(camera, now, cheer), which puts him where the player is, for that one picture; with cheer he celebrates
    He wears the colour the others see (online, taking turns) or his own clothes, and holds the knife you picked.
    Needs from game.js: window.__onStep (after every step of the physics), window.__camHook, window.__freeze, and window.__film (no speed lines, no blur). */
 (function () {
@@ -27,7 +27,7 @@
   function hide() { if (me && me.root.parent) me.root.parent.remove(me.root); if (me) me.lt = -1; }
   function veil(cam) { v1.copy(me.root.position).addScaledVector(me.up, HEAD); me.veil(soft((v1.distanceTo(cam.position) - 46) / 50)); } /* never in front of your eyes when the camera leaves or enters his head */
   function clear(v) { var h = Skater.ready() && Skater._ground(v, 34); if (h) v.addScaledVector(h.n, 34 - h.d); return v; } /* a camera never inside a ramp */
-  function at(cam, now) { if (!Skater.ready()) { Skater.load(); return; } var G = g(), p = G.pos; if (!body()) return; seen = performance.now(); me.gaze(null); me.ride(p.x, p.y, p.z, G.state().yaw, now / 1000, null); veil(cam); }
+  function at(cam, now, cheer) { if (!Skater.ready()) { Skater.load(); return; } var G = g(), p = G.pos; if (!body()) return; seen = performance.now(); me.gaze(null); me.ride(p.x, p.y, p.z, G.state().yaw, now / 1000, null); if (cheer) me.cheer(.4); veil(cam); }
 
   /* ---------- the last seconds, written down while you ride ---------- */
   var RATE = 64, KEEP = 6, LEN = RATE * KEEP, buf = new Float64Array(LEN * 4), head = 0, count = 0, odd = 0, stepAt = -1e9, asked = 0;

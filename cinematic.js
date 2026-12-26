@@ -130,7 +130,7 @@
       var t = (performance.now() - t0) / D; if (t >= 1) { window.__camHook = null; return; }
       var p = G.pos, a = base + Math.PI - .25 - t * 2, r = 170 + 90 * E(Math.min(1, t * 1.4)), h = 50 + 50 * E(Math.min(1, t * 1.2)); /* from the front round to his chest */
       tgt.set(p.x, p.y + 30, p.z);
-      cam.position.set(p.x + Math.sin(a) * r, p.y + h, p.z + Math.cos(a) * r); if (window.Hero) Hero.clear(cam.position); cam.up.set(0, 1, 0); cam.lookAt(tgt); cam.fov = 54; if (window.Hero) Hero.at(cam, performance.now());
+      cam.position.set(p.x + Math.sin(a) * r, p.y + h, p.z + Math.cos(a) * r); if (window.Hero) Hero.clear(cam.position); cam.up.set(0, 1, 0); cam.lookAt(tgt); cam.fov = 54; if (window.Hero) Hero.at(cam, performance.now(), 1); /* he celebrates */
     };
     confetti();
     setTimeout(function () {
