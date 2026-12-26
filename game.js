@@ -928,6 +928,7 @@ function renderFrame(now) {
   stepUpdate(dt, hs);
   camera.position.y += stp.bob; camera.rotation.set(pitch + stp.pit, yaw + stp.yaw, stp.roll);
   camera.fov = 74 + Math.min(6, hs * 0.002);
+  if (window.View3D) { const V = window.View3D; if (!window.__camHook || V.running()) V.check(); } /* the 3D view (view3d.js) */
   if (window.__camHook) { try { window.__camHook(camera, now, dt); } catch (e) { window.__camHook = null; } }
   if (!window.__camHook && window.Hero) Hero.off(); /* looking through his eyes again: he must not stand in the picture */
   camera.updateProjectionMatrix();
@@ -948,7 +949,8 @@ function renderFrame(now) {
   renderer.autoClear = false;
   renderer.setRenderTarget(post.rt); renderer.clear(); if (window.StaticBatch) StaticBatch.draw(camera);
   renderer.render(scene, camera);
-  if (curModel && !window.__camHook) { renderer.clearDepth(); renderer.render(weaponScene, weaponCam); }
+  if (window.View3D && View3D.running() && playing) View3D.note(camera);
+  if (curModel && !window.__camHook && !(window.View3D && View3D.running())) { renderer.clearDepth(); renderer.render(weaponScene, weaponCam); }
   renderer.setRenderTarget(null);
   post.run(now / 1000, window.__film ? 0 : Math.max(0, Math.min(1, (hs - 1200) / 2500)));
 }

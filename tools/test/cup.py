@@ -50,12 +50,12 @@ def main():
             pic(A, '01_language'); tap(A, '#lgScr [data-l=es]'); tap(B, '#lgScr [data-l=en]'); A.page.wait_for_timeout(900); pic(A, '02_menu_es'); pic(B, '02_menu_en')
             tap(A, '#famBtn'); A.page.wait_for_timeout(1200); A.page.fill('#rcName', 'Íñigo'); A.page.wait_for_timeout(500); pic(A, '03_name'); tap(A, '#rcUi [data-a=enter]')
             t = time.time(); until(A, 'KidsTutorial.active()', 25, 'the tutorial begins by itself'); c = A.c.new_cdp_session(A.page); k = 0; shot = 0
-            while A.js('KidsTutorial.active()') and time.time() - t < 150:       # a finger that wanders left and right, like a child's
+            while A.js('KidsTutorial.active()') and time.time() - t < 260:       # a finger that wanders left and right, like a child's
                 if k % 2 == 0: c.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 420, 'y': 260}]})
                 for j in range(12): c.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': 420 + (1 if (k // 2) % 2 else -1) * j * (3 if k % 2 == 0 else 1), 'y': 260}]}); A.page.wait_for_timeout(30)
                 if k % 2: c.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
                 k += 1
-                if time.time() - t > shot * 4.5: pic(A, f'04_tutorial_{shot:02d}'); shot += 1
+                if time.time() - t > shot * 6: pic(A, f'04_tutorial_{shot:02d}'); shot += 1
             ok(f'the whole tutorial on the phone, {time.time() - t:.0f} s', A.js('KidsTutorial.done()')); tut = A.js('KidsTutorial._state()'); note('tutorial', json.dumps(tut)[:300])
             until(A, "!!document.querySelector('.rc-lob')", 20, 'then the waiting room')
             B.js("localStorage.skysurf_kidtut='1'"); tap(B, '#famBtn'); B.page.wait_for_timeout(700); B.page.fill('#rcName', 'Grandpa Joe'); pic(B, '03_name_en'); tap(B, '#rcUi [data-a=enter]'); until(B, "!!document.querySelector('.rc-lob')", 25, 'the computer is in the waiting room too')

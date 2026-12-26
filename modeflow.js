@@ -27,6 +27,7 @@
     '#modeScr .mf-card b,#modeScr .mf-card small{position:relative;z-index:2;text-shadow:0 2px 8px rgba(0,0,0,.6)}',
     '#modeScr .mf-card b{font:900 clamp(16px,2.4vw,26px) Impact,"Arial Black",sans-serif;letter-spacing:.05em}',
     '#modeScr .mf-card small{font:500 clamp(10px,1.3vw,13px) system-ui,sans-serif;color:#cfe9ff;opacity:.85;line-height:1.3;min-height:2.6em}',
+    '#modeScr .mf-card .mf-n{position:absolute;top:8px;left:8px;z-index:2;font:800 clamp(12px,1.5vw,15px)/1 system-ui,sans-serif;font-style:normal;color:#1a1030;background:#ffe45e;border-radius:999px;padding:6px 11px}',
     '#modeScr .mf-mini{display:flex;gap:10px}#modeScr .mf-mini button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#dff;border-radius:999px;padding:7px 16px;font:600 12px system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}',
     '.mf-back{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:999px;padding:5px 14px 5px 10px;font:700 12px system-ui,sans-serif;letter-spacing:.12em;cursor:pointer;margin-bottom:6px}',
     '.mf-back i{font-style:normal;font-size:16px;line-height:1}.mf-back em{font-style:normal;color:#5ee7ff}',
@@ -85,10 +86,10 @@
     function fill() { /* again when the language changes; the clicks are caught further out, so they stay */
       scr.innerHTML = '<h1>SKYSURF</h1><div class="mf-tag">' + T('mf_how') + '</div>' +
         '<button type="button" class="mf-fam" id="famBtn"><img src="' + ART.family + '" alt="" draggable="false"><span><b>' + T('mf_fam') + '</b><small>' + T('mf_fam_s') + '</small></span><i>' + T('mf_fam_go') + '</i></button><div class="mf-row">' +
-        Object.keys(MODES).map(function (k) { var M = MODES[k]; return '<button type="button" class="mf-card" data-mode="' + k + '"><img class="mf-art" src="' + ART[k] + '" alt="" draggable="false"><b>' + M.t + '</b><small>' + M.s + '</small></button>'; }).join('') +
+        Object.keys(MODES).map(function (k) { var M = MODES[k]; return '<button type="button" class="mf-card" data-mode="' + k + '"><img class="mf-art" src="' + ART[k] + '" alt="" draggable="false">' + (k === 'single' && window.MapCount ? '<em class="mf-n">' + T('mg_n', { n: MapCount }) + '</em>' : '') + '<b>' + M.t + '</b><small>' + M.s + '</small></button>'; }).join('') +
         '</div><div class="mf-mini"><button type="button" id="tutBtn">' + T('mf_learn') + '</button><button type="button" data-cl="lbBtn">' + T('mf_lb') + '</button><button type="button" id="ctlBtn">' + T('mf_ctl') + '</button></div>';
     }
-    fill(); addEventListener('skysurf:lang', function () { fill(); label(); });
+    fill(); addEventListener('skysurf:mapcount', fill); addEventListener('skysurf:lang', function () { fill(); label(); });
     ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach(function (t) { scr.addEventListener(t, function (e) { e.stopPropagation(); }); });
     scr.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
