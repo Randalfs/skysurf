@@ -1,12 +1,15 @@
-/* THE FIRST LESSON, for somebody who has never held a game and may not read yet. A film of 6 seconds, then three things to do:
-   1 slide your finger and catch 3 stars · 2 don't fall off · 3 a short race against 3 slow computer riders. Under a minute, and nobody can fail.
+/* THE FIRST LESSON, for somebody who has never held a game; small children only need the pictures, everybody else reads the second line. About two minutes, and nobody gets stuck.
+   A film of 6 seconds, then: 1 you go where you look (3 stars) · 2 SPEED: two riders show it, then he does it · 3 stay on the ramp in a bend · 4 CHANGE RAMPS: one rider shows it, then he does it 3 times · 5 a race with all of it.
+   What it teaches was measured with the real physics (6 seconds from 800 units a second): look along the track with a calm hand 1770; swing to and fro 650-1000; from wall to wall 100-700. Any height from the bottom to the middle is equally fast,
+   the top is slower; going down gives speed, going up costs it. A ramp is best left just before it ends (2-5 places): later than that half of the riders fall. A hand that does nothing at all leaves the track in the first bend.
    KidsTutorial.run({ exit: true }) -> Promise(true when done, false when left; exit: shows a way out) · done() · offer() asks a new player first · active()
-   Everything rides on the real physics, at the start and the end of the Halfpipe, seen from behind through race/view.js (RaceView). Without RaceView, or if it fails, the small camera in here takes over.
-   What helps a child here, and only here: the direction never turns further than LIM from the track, he never gets slower than a walk, and a finger that does nothing for a while is replaced
-   by the hand on the screen, which then really steers. */
+   Everything rides on the real physics, on a track of its own (maps/school.js), seen from behind through race/view.js (RaceView). Without RaceView, or if it fails, the small camera in here takes over.
+   The riders in the demonstrations are real rides too: record() works them out just before.
+   Help: in the first step it is hidden and strong (help = 1). After that he really rides alone (help = 0), or he would pass without learning anything; it comes back when he falls again and again or takes very long.
+   The hand on the screen takes over from a finger that does nothing, and then really steers. */
 (function () {
   'use strict';
-  var X = window.THREE, html = document.documentElement, MAP_ID = 'pipe', WORLD = 'skysurf', LIM = .8, g, ctx, path, W, ANG, WX, HY, FIN;
+  var X = window.THREE, html = document.documentElement, MAP_ID = 'school', WORLD = 'skysurf', LIM = .9, g, ctx, path, W, ANG, WX, HY, FIN;
   function $(id) { return document.getElementById(id); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function cl(x, a, b) { return x < a ? a : x > b ? b : x; }
@@ -18,6 +21,13 @@
   Lang.add({
     kt_load: ['APRENDE A JUGAR', 'LEARN TO PLAY'], kt_1: ['Desliza el dedo', 'Slide your finger'], kt_1m: ['Mueve el ratón', 'Move the mouse'], kt_2: ['No te caigas', 'Don’t fall off'], kt_3: ['¡A la meta!', 'To the finish!'],
     kt_g1: ['¡Bien!', 'Nice!'], kt_g2: ['¡Genial!', 'Great!'], kt_g3: ['¡Muy bien!', 'Well done!'], kt_ups: ['¡Casi! Otra vez', 'Oops! Again'], kt_go: ['¡YA!', 'GO!'], kt_win: ['¡GANAS!', 'YOU WIN!'], kt_two: ['¡Qué bien!', 'So good!'], kt_end: ['¡Ya sabes jugar!', 'You can play!'],
+    kt_s1: ['Vas hacia donde miras', 'You go where you look'], kt_s1b: ['Cada estrella está a un lado', 'Every star is on another side'],
+    kt_2d: ['¿Cómo se corre más?', 'How do you go faster?'], kt_2s: ['Dedo tranquilo: rápido. Mover mucho: lento', 'Calm finger: fast. Wiggling: slow'], kt_2sm: ['Ratón tranquilo: rápido. Moverlo mucho: lento', 'Calm mouse: fast. Wiggling: slow'],
+    kt_2e: ['Subir frena, bajar acelera', 'Up is slow, down is fast'], kt_2f: ['No hay acelerador: te empuja la bajada', 'There is no gas: the slope pushes you'],
+    kt_2t: ['¡Coge velocidad!', 'Get fast!'], kt_2u: ['Mira al fondo de la pista y mueve poco', 'Look far down the track, move little'], kt_wig: ['¡Más tranquilo! Mueve muy poco', 'Calmer! Move very little'], kt_wall: ['Estás mirando a la pared: mira al fondo', 'You look into the wall: look ahead'], kt_down: ['Has girado demasiado: mira al fondo', 'You turned too far: look ahead'], kt_yes2: ['¡Así! Sigue igual', 'That’s it! Keep going'],
+    kt_2x: ['Gira con la curva, poco a poco', 'Turn with the bend, little by little'], kt_high: ['¡Muy alto! Gira hacia el centro', 'Too high! Turn to the middle'], kt_back: ['Si te caes, sigues desde aquí', 'If you fall, you go on from here'],
+    kt_4d: ['Cambia de rampa', 'Change ramps'], kt_4s: ['Antes de que acabe, gira hacia la otra', 'Before it ends, turn to the other one'], kt_4t: ['¡Ahora tú!', 'Now you!'], kt_now: ['¡AHORA!', 'NOW!'], kt_early: ['Demasiado pronto: espera a las flechas', 'Too early: wait for the arrows'], kt_late: ['Demasiado tarde: gira en las flechas', 'Too late: turn on the arrows'], kt_soft: ['Ya estás: mira otra vez al fondo', 'You’re on it: look ahead again'],
+    kt_5s: ['Dedo tranquilo y cambia a tiempo', 'Calm finger, change in time'], kt_r1: ['Mira al fondo', 'Look ahead'], kt_r2: ['Mueve poco', 'Move little'], kt_r3: ['Cambia a tiempo', 'Change in time'],
     kt_exit: ['Salir', 'Leave'], kt_new: ['¿Primera vez?', 'First time?'], kt_yes: ['Enséñame', 'Show me'], kt_no: ['Ya sé jugar', 'I can play']
   });
 
@@ -58,7 +68,7 @@
   }
   /* the names over the others never lie under the title, the bar, the place or the way out: a name that would touch one of them is hidden for that moment */
   function tags() {
-    var L = document.querySelectorAll('#rvNames > div'), B, i; if (!L.length) return; B = [el.t, el.w, el.place, el.exit].map(function (e) { return e.getBoundingClientRect(); });
+    var L = document.querySelectorAll('#rvNames > div'), B, i; if (!L.length) return; B = [el.t, el.s, el.w, el.place, el.exit].map(function (e) { return e.getBoundingClientRect(); });
     for (i = 0; i < L.length; i++) { var q = L[i].getBoundingClientRect(), hit = B.some(function (b) { return b.width && q.left < b.right + 14 && q.right > b.left - 14 && q.top < b.bottom + 12 && q.bottom > b.top - 12; }); L[i].style.visibility = hit ? 'hidden' : ''; }
   }
   function unview() { document.querySelectorAll('#rvNames > div').forEach(function (e) { e.style.visibility = ''; }); if (V) try { V.off(); } catch (e) {} V = null; }
@@ -79,7 +89,7 @@
     for (i = 0; i < 6; i++) { var k = i * Math.PI / 3, c = new X.Mesh(new X.ConeGeometry(6.2, 15, 4), gold), d = new X.Mesh(new X.SphereGeometry(2.7, 12, 10), red); c.position.set(Math.cos(k) * 14.6, 10, Math.sin(k) * 14.6); c.rotation.y = -k; d.position.set(Math.cos(k) * 14.6, 18.5, Math.sin(k) * 14.6); crown.add(c, d); } crown.visible = false; grp.add(crown); own(grp);
   }
   function band(i0, i1, f0, f1, col, alpha, stripes) { /* a painted strip along the wall */
-    var pos = [], uv = [], ix = [], i, n = 0; for (i = i0; i <= i1; i++, n += 2) { var a = on(i, f0, 5), b = on(i, f1, 5); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); uv.push((i - i0) * .8, 0, (i - i0) * .8, 1); if (n) ix.push(n - 2, n - 1, n, n - 1, n + 1, n); }
+    var pos = [], uv = [], ix = [], i, n = 0; for (i = i0; i <= i1; i++, n += 2) { var a = on(i, typeof f0 === 'function' ? f0(i) : f0, 5), b = on(i, typeof f1 === 'function' ? f1(i) : f1, 5); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); uv.push((i - i0) * .8, 0, (i - i0) * .8, 1); if (n) ix.push(n - 2, n - 1, n, n - 1, n + 1, n); }
     var c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 128; c.height = 64; x.fillStyle = '#fff'; if (stripes) { x.fillRect(0, 0, 128, 64); x.fillStyle = 'rgba(255,60,80,1)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(64, 0); x.lineTo(128, 64); x.lineTo(64, 64); x.fill(); } else { x.globalAlpha = .34; x.fillRect(0, 0, 128, 64); x.globalAlpha = 1; x.lineWidth = 13; x.lineJoin = x.lineCap = 'round'; x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(46, 14); x.lineTo(78, 32); x.lineTo(46, 50); x.stroke(); }
     var t = new X.CanvasTexture(c); t.wrapS = X.RepeatWrapping; t.anisotropy = 4; t.colorSpace = X.SRGBColorSpace; var ge = new X.BufferGeometry(); ge.setAttribute('position', new X.Float32BufferAttribute(pos, 3)); ge.setAttribute('uv', new X.Float32BufferAttribute(uv, 2)); ge.setIndex(ix);
     var m = new X.Mesh(ge, new X.MeshBasicMaterial({ map: t, color: col, transparent: true, opacity: alpha, depthWrite: false, side: X.DoubleSide, fog: false })); m.renderOrder = 4; m.userData.run = !stripes; own(m); grp.add(m); bands.push(m); return m;
@@ -112,11 +122,13 @@
   var FLAG = '<svg viewBox="0 0 40 40"><path d="M8 4v34" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M10 5h26v18H10z" fill="#fff"/><path d="M10 5h6.500v6H10zM23 5h6.500v6H23zM16.500 11H23v6h-6.500zM29.500 11H36v6h-6.500zM10 17h6.500v6H10zM23 17h6.500v6H23z" fill="#2a1050"/></svg>';
   function ui() {
     if (root) return; root = document.createElement('div'); root.id = 'kt'; document.body.appendChild(root);
-    root.innerHTML = '<div class="k-bars"></div><div class="k-red l"></div><div class="k-red r"></div><canvas class="k-fx"></canvas><div class="k-top"><div class="k-t"></div><div class="k-w"></div></div><div class="k-place"></div><div class="k-pop"></div><div class="k-mark"></div><div class="k-hand"><div class="k-line"><i class="l"></i><i class="r"></i></div><div class="k-h"></div></div><div class="k-ring"><i class="l"></i><i class="r"></i></div><div class="k-cover"></div><button type="button" class="k-exit race-ui"></button>';
-    ['top', 't', 'w', 'place', 'pop', 'mark', 'hand', 'h', 'ring', 'cover', 'fx', 'exit'].forEach(function (k) { el[k] = root.querySelector('.k-' + k); }); el.red = root.querySelectorAll('.k-red'); el.arr = root.querySelectorAll('.k-hand i'); el.ra = root.querySelectorAll('.k-ring i');
+    root.innerHTML = '<div class="k-bars"></div><div class="k-red l"></div><div class="k-red r"></div><canvas class="k-fx"></canvas><div class="k-top"><div class="k-t"></div><div class="k-s"></div><div class="k-w"></div></div><div class="k-num"></div><div class="k-num"></div><div class="k-place"></div><div class="k-pop"></div><div class="k-mark"></div><div class="k-hand"><div class="k-line"><i class="l"></i><i class="r"></i></div><div class="k-h"></div></div><div class="k-ring"><i class="l"></i><i class="r"></i></div><div class="k-cover"></div><button type="button" class="k-exit race-ui"></button>';
+    ['top', 't', 's', 'w', 'place', 'pop', 'mark', 'hand', 'h', 'ring', 'cover', 'fx', 'exit'].forEach(function (k) { el[k] = root.querySelector('.k-' + k); }); el.num = root.querySelectorAll('.k-num'); el.red = root.querySelectorAll('.k-red'); el.arr = root.querySelectorAll('.k-hand i'); el.ra = root.querySelectorAll('.k-ring i');
     ['pointerdown', 'mousedown', 'touchstart'].forEach(function (n) { el.exit.addEventListener(n, function (e) { e.stopPropagation(); }, { passive: true }); }); el.exit.addEventListener('click', function (e) { e.stopPropagation(); quit = true; });
   }
-  function title(t) { el.t.textContent = t; el.t.classList.remove('in'); void el.t.offsetWidth; el.t.classList.add('in'); el.top.classList.add('on'); }
+  function tell(k, c) { var s = k ? T(k) : ''; if (el.s.textContent === s) return; el.s.textContent = s; el.s.className = 'k-s' + (s ? ' on' : '') + (c ? ' ' + c : ''); el.s._t = performance.now(); }
+  function told() { return (performance.now() - (el.s._t || 0)) / 1000; }
+  function title(t, k) { tell(k); el.t.textContent = t; el.t.classList.remove('in'); void el.t.offsetWidth; el.t.classList.add('in'); el.top.classList.add('on'); }
   function pop(t, bad) { el.pop.innerHTML = '<span class="' + (bad ? 'bad' : '') + '"></span>'; el.pop.firstChild.textContent = t; }
   function mark(h, c) { el.mark.innerHTML = h ? '<span class="' + c + '">' + h + '</span>' : ''; }
   function scr(v) { var p = v.clone().project(ctx.camera); return { x: (p.x * .5 + .5) * innerWidth, y: (-p.y * .5 + .5) * innerHeight, front: p.z < 1 }; }
@@ -140,13 +152,13 @@
   /* A small child often rubs the glass to and fro. Taken literally that stops the skater dead, so quick rubbing turns him only a little and the hand steers along. force = the hand has it alone */
   var ty = null, tq = 0, rub = 0, force = false;
   function tame() {
-    if (!live || ty === null || window.__freeze) return; var q = performance.now(), dt = Math.min(q - tq, 34) / 1000, y = g.state().yaw, d = wrap(y - ty), m = (force ? 0 : rub > 2.2 ? .9 : 8) * dt; rub = Math.min(rub * Math.exp(-dt / .7) + Math.abs(d), 5); tq = q;
+    if (!live || ty === null || window.__freeze) return; if (help < .5 && !force) { ty = g.state().yaw; rub = 0; return; } var q = performance.now(), dt = Math.min(q - tq, 34) / 1000, y = g.state().yaw, d = wrap(y - ty), m = (force ? 0 : rub > 2.2 ? .9 : 8) * dt; rub = Math.min(rub * Math.exp(-dt / .7) + Math.abs(d), 5); tq = q;
     if (Math.abs(d) > m) g.lookRad(d - Math.sign(d) * m, 0); ty = g.state().yaw;
   }
   ['touchmove', 'mousemove'].forEach(function (n) { addEventListener(n, function () { if (ty !== null) tame(); }, { passive: true }); });
   function idle() { return (performance.now() - Math.max(F.at, stepAt)) / 1000; }
   function guide(L, dt, aim) { /* need: -1 slide left, 1 right, 0 either. After a while without a finger the hand takes over and rides on */
-    tame(); var t = performance.now() / 1000, away = idle(), auto = force || rub > 2.2 || away > (F.ever ? 2.2 : 2.8), go = auto ? (Math.abs(hd.x) > .22 ? Math.sign(hd.x) : 0) : need || Math.sign(Math.sin(t * 3.2)), good = need && F.run * need > 12 && away < .35; hd.drive = auto;
+    tame(); var t = performance.now() / 1000, away = idle(), auto = force || rub > 2.2 || away > (help < .5 ? 3.2 : F.ever ? 2.2 : 2.8) && (help > .5 || Math.abs(wrap(aim - g.state().yaw)) > .12 || hd.drive), go = auto ? (Math.abs(hd.x) > .22 ? Math.sign(hd.x) : 0) : need || Math.sign(Math.sin(t * 3.2)), good = need && F.run * need > 12 && away < .35; hd.drive = auto;
     if (auto) { var d = cl(wrap(aim - g.state().yaw) * 5, -1.9, 1.9) * dt; g.lookRad(-d, 0); hd.x += (cl(-L.rel * 3, -1, 1) - hd.x) * (1 - Math.exp(-9 * dt)); }
     else { var c = (t * .95) % 1, w = c < .16 ? 0 : soft((c - .16) / .5); hd.x += ((need ? (need > 0 ? w : -w) : Math.sin(t * 3.2) * .8) - hd.x) * (1 - Math.exp(-16 * dt)); }
     ty = g.state().yaw; var show = force || away > .9 || (!touch() && !good); hd.show += ((show ? 1 : 0) - hd.show) * (1 - Math.exp(-10 * dt)); if (good) right = .5; else right = Math.max(0, right - dt);
@@ -165,11 +177,16 @@
     if (L.vf < floor && L.gap < 60) { var a = Math.min(floor - L.vf, 1500 * dt); g.vel.x += q.f[0] * a; g.vel.z += q.f[2] * a; }
     if (wallUp && Math.abs(L.f) > .68) { var s = Math.sign(L.f), o = (g.vel.x * q.r[0] + g.vel.z * q.r[2]) * s; if (o > 0) { var k = o * (Math.abs(L.f) > .86 ? 1 : 1 - Math.exp(-14 * dt)) * s; g.vel.x -= q.r[0] * k; g.vel.z -= q.r[2] * k; if (g.vel.y > 0) g.vel.y *= Math.abs(L.f) > .86 ? 0 : Math.exp(-14 * dt); } }
   }
-  function fell(L, dt, v) { /* over the edge: he falls for a moment, then he is back on the ramp a little further on */
+  function fell(L, dt, v, back) { /* over the edge: he falls for a moment, then he is back on the ramp a little further on */
     if (Math.abs(L.f) < 1.03 && L.h > -200) { if (off && L.gap < 30) off = 0; if (!off) return false; }
     if (!off) { sfx('jump', .5, .7); buzz(60); pop(T('kt_ups'), true); falls++; } off += dt; if (off < .62) return true;
-    var s = L.f < 0 ? -1 : 1, i = Math.min(L.i + 1, FIN - 8); g.spawnAt(i, s, { t: .38 }, v); g.sync(); idx = i; off = 0; ty = null; puff(g.pos); sfx('land', .7); return true;
+    var B = back ? back(L) : land(L.i + 1), s = B.s, i = B.i; g.spawnAt(i, s, { t: .38 }, v); g.sync(); idx = i; off = 0; ty = null; puff(g.pos); sfx('land', .7); stepAt = Math.max(stepAt, performance.now() - 1200); return true;
   }
+  /* which ramps are there. lane(): the side to ride on: this one while it goes on, else the other */
+  var WALLS = [], help = 1;
+  function wall(s, i) { for (var k = 0; k < WALLS.length; k++) if (WALLS[k][0] === s && i >= WALLS[k][1] && i <= WALLS[k][2]) return WALLS[k]; return null; }
+  function lane(L, s) { s = s || (L.f < 0 ? -1 : 1); var j = L.u + 2 + L.v * .35 / 170; return wall(s, j) || !wall(-s, j) ? s : -s; }
+  function land(i) { for (; i < FIN; i++) { var a = wall(-1, i), b = wall(1, i), w = a && (!b || a[2] >= b[2]) ? a : b; if (w && w[2] - i > 8) return { i: i, s: w[0] }; } return { i: FIN - 8, s: -1 }; }
   function yawTo(p) { return Math.atan2(-(p.x - g.pos.x), -(p.z - g.pos.z)); }
   function aimWall(L, s, f) { return yawTo(on(Math.min(L.i + cl(Math.round(L.v * .6 / 170), 5, 12), path.length - 2), s * f)); }
 
@@ -219,7 +236,7 @@
 
   /* 1: three stars, one on this side, one on the other */
   function stars() {
-    var n = 0, side = 1, miss = 0, si = 0, up1 = new X.Vector3(), pulled = false; el.w.innerHTML = '<div class="k-stars">' + STAR + STAR + STAR + '</div>'; title(T(touch() ? 'kt_1' : 'kt_1m')); ride(14, -.12, 760); window.__timeScale = .85; window.__freeze = false; place();
+    var n = 0, side = 1, miss = 0, si = 0, up1 = new X.Vector3(), pulled = false; el.w.innerHTML = '<div class="k-stars">' + STAR + STAR + STAR + '</div>'; help = 1; title(T(touch() ? 'kt_1' : 'kt_1m'), 'kt_s1'); ride(14, -.12, 760); window.__timeScale = .85; window.__freeze = false; place();
     function place() { var L = here(idx); si = L.i + cl(Math.round(cl(L.v, 700, 1300) * 1.5 / 170), 7, 11); star.position.copy(on(si, side * .36, 105)); star.scale.setScalar(.01); star.visible = true; pulled = false; }
     return loop('stars', function (dt, t) {
       var L = here(idx), d, k; idx = L.i; care(L, dt, 700, true); if (fell(L, dt, 760)) { need = 0; }
@@ -236,45 +253,115 @@
   }
   var hold = 0, done1 = 0;
 
-  /* 2: stay on the ramp. The edges are red, the good way is green */
+  /* ---------- real rides for the demonstrations: worked out in a moment, then shown ---------- */
+  function record(o) { /* o: i, f, v, T seconds, aim(L, t), gain, rate */
+    var S = window.SkySfx, play = S && S.play, D = 1 / 128, out = [], n, yaw, k; if (S) S.play = function () {}; for (k in g.K) g.K[k] = false;
+    try {
+      g.restartRun(); g.spawnAt(o.i, o.f < 0 ? -1 : 1, { t: Math.abs(o.f) }, o.v); g.sync(); idx = o.i; yaw = g.state().yaw;
+      for (n = 0; n <= o.T * 128; n++) { var L = here(idx); idx = L.i; if (n % 4 === 0) out.push([g.pos.x, g.pos.y, g.pos.z, yaw, L.v, L.u, L.f]); yaw += cl(wrap(o.aim(L, n * D) - yaw) * (o.gain || 9) * D, -(o.rate || 2.4) * D, (o.rate || 2.4) * D); g.setYaw(yaw); g.tick(D); }
+    } finally { if (S) S.play = play; } return out;
+  }
+  function pick(R, t) { var x = cl(t * 32, 0, R.length - 1.001), a = Math.floor(x), k = x - a, p = R[a], q = R[a + 1]; return p.map(function (v, j) { return j === 3 ? v + wrap(q[3] - v) * k : v + (q[j] - v) * k; }); }
+  /* cast of [{ ride, col, cls }]; the camera stays behind the slowest, and who is far ahead is drawn nearer than he is, or nobody would see him (his number is the real one). o: T, sub(t) -> text key, slow(t) -> speed of the film, up, back, hand(t) -> -1..1 or null */
+  function showRides(n, L, o) {
+    var P = new X.Vector3(), l = new X.Vector3(), w = new X.Vector3(), first = true, at = 0; window.__freeze = true; window.__film = true; noGuide(); root.classList.add('demo'); el.red[0].style.opacity = el.red[1].style.opacity = 0;
+    if (V) try { V.off(); } catch (e) {} V = null; blink(); L.forEach(function (c, k) { c.s = Skater.make({ color: hex(c.col), key: c.col === ME ? 'kid' : 'b', solid: true }); ctx.scene.add(c.s.root); cast.push(c.s); });
+    var hook = window.__camHook = function (c) { if (first) return; c.position.copy(P); c.up.set(0, 1, 0); c.lookAt(l); c.fov = o.fov || 62; };
+    return loop(n, function (dt, t) {
+      at += dt * (o.slow ? o.slow(at) : 1); var u = 1e9, f = 0, y = 0, q; L.forEach(function (c) { c.now = pick(c.ride, at); if (c.now[5] < u) { u = c.now[5]; y = c.now[1]; } f += c.now[6] / L.length; });
+      q = spot(Math.max(0, u - (o.back || 2.7))); f *= .75 * WX; w.set(q.p[0] + q.r[0] * f, y + (o.up || 150), q.p[2] + q.r[2] * f); q = spot(u + 4); l.set(q.p[0] + q.r[0] * f, y + (o.look || 0), q.p[2] + q.r[2] * f); if (first) P.copy(w); else P.lerp(w, 1 - Math.exp(-14 * dt)); first = false;
+      L.forEach(function (c, k) {
+        var m = c.now; var gap = m[5] - u, z; if (gap > .5) { z = on(u + .5 + 5 * (1 - Math.exp(-(gap - .5) / 5)), m[6], 17); m[0] = z.x; m[1] = z.y; m[2] = z.z; } c.s.ride(m[0], m[1], m[2], m[3], t, null); var s = scr(hv.set(m[0], m[1] + 130, m[2])), e = el.num[k], v = m[4]; c.d = (c.d || 0) + ((v - (c.pv === undefined ? v : c.pv)) / Math.max(dt, .001) - (c.d || 0)) * Math.min(1, dt * 5); c.pv = v;
+        e.className = 'k-num on ' + (c.cls || (c.d > 25 ? 'good' : c.d < -25 ? 'bad' : '')); e.textContent = Math.round(v / 10) * 10; e.style.transform = 'translate(' + cl(s.x, 70, innerWidth - 70).toFixed(1) + 'px,' + cl(s.y, innerHeight * .4, innerHeight * .86).toFixed(1) + 'px) translate(-50%,-100%)';
+      });
+      if (o.sub) tell(o.sub(at)); if (o.each) o.each(at); return at >= o.T;
+    }).finally(function () { if (window.__camHook === hook) window.__camHook = null; window.__film = false; root.classList.remove('demo'); el.num[0].className = el.num[1].className = 'k-num'; el.hand.style.opacity = 0; noCast(); });
+  }
+  function demoHand(x) { el.hand.style.opacity = 1; el.hand.classList.remove('ok'); hd.x += (x - hd.x) * .3; var hw = el.hand.offsetWidth * .30; el.h.style.transform = 'translate(' + (hd.x * hw).toFixed(1) + 'px,0) rotate(' + (hd.x * 9).toFixed(1) + 'deg)'; [0, 1].forEach(function (k) { el.arr[k].className = (k ? 'r' : 'l') + ((k ? x > .3 : x < -.3) ? ' on' : ''); }); }
+
+  /* 2: speed. The same start for two riders, one with a calm hand, one who wiggles; then one who climbs and drops */
+  function showSpeed() {
+    var calm = record({ i: 6, f: -.42, v: 800, T: 5.6, aim: function (L) { return aimWall(L, -1, .42); } }), wig = record({ i: 6, f: .42, v: 800, T: 5.6, gain: 30, rate: 9, aim: function (L, t) { return aimWall(L, 1, .42) + .6 * Math.sin(t * 6); } }),
+      hill = record({ i: 30, f: -.12, v: 1250, T: 3.8, aim: function (L, t) { return aimWall(L, -1, t < 1.5 ? .95 : .15); } });
+    el.w.innerHTML = ''; title(T('kt_2d'), touch() ? 'kt_2s' : 'kt_2sm');
+    return showRides('demo1', [{ ride: calm, col: ME, cls: 'good' }, { ride: wig, col: RIV[0], cls: 'bad' }], { T: 5.4 }).then(function () { title(T('kt_2d'), 'kt_2e'); return showRides('demo2', [{ ride: hill, col: ME }], { T: 3.7, back: 2 }); });
+  }
+  function speed() {
+    var GOAL = 1500, wob = 0, y0 = null, best = 0, end = 0, show = 800, arrow = 0, pv = 800; help = 0; el.w.innerHTML = '<div class="k-spd"><b>800</b><div class="k-bar"><i></i><b>' + CHECK + '</b></div></div>'; var bar = el.w.querySelector('i'), num = el.w.querySelector('.k-spd>b'), box = el.w.querySelector('.k-bar');
+    noBands(); band(8, 88, -.34, -.50, 0x6dff9a, .8); band(8, 88, .34, .50, 0x6dff9a, .8); title(T('kt_2t'), 'kt_2u'); ride(6, -.42, 800); view(); window.__timeScale = 1; window.__freeze = false; blink();
+    return loop('speed', function (dt, t) {
+      var L = here(idx), s = L.f < 0 ? -1 : 1, y = g.state().yaw, into; idx = L.i; force = !end && t > 15; care(L, dt, t > 15 ? 1520 : 420, false); fell(L, dt, 800); if (y0 !== null && !force) wob = wob * Math.exp(-dt / .7) + Math.abs(wrap(y - y0)); y0 = y; into = -s * L.rel;
+      arrow += ((L.v - pv) / Math.max(dt, .001) - arrow) * Math.min(1, dt * 4); pv = L.v; show += (L.v - show) * Math.min(1, dt * 10); num.textContent = Math.round(show / 10) * 10; num.className = arrow > 25 ? 'good' : arrow < -25 ? 'bad' : ''; best = Math.max(best, L.v); bar.style.width = cl((L.v - 500) / (GOAL - 500), 0, 1) * 100 + '%';
+      if (!end && t > 1.5 && told() > 1.4) { if (!force && wob > .62) tell('kt_wig', 'bad'); else if (into > .2) tell('kt_wall', 'bad'); else if (into < -.32) tell('kt_down', 'bad'); else if (arrow > 60) tell(t > 6 ? 'kt_2f' : 'kt_yes2', 'good'); else tell('kt_2u'); }
+      if (!end && (L.v >= GOAL || t > 21)) { end = t; bar.style.width = '100%'; box.classList.add('on'); pop(T('kt_g2')); burst(innerWidth / 2, innerHeight * .34, 40, true); sfx('record', .5); tell('kt_2f', 'good'); }
+      if (end) { noGuide(); return t > end + 1.5; } need = 0; guide(L, dt, aimWall(L, s, .42)); if (L.i > 170) ride(6, -.42, L.v); return false;
+    });
+  }
+
+  /* 3: stay on the ramp in the bends. The edges are red, the good way is green */
   function stay() {
-    var NEED = 4.2, held = 0, i0 = 96, side = -1, end = 0, seen = falls; band(i0 - 6, i0 + 120, -.88, -1, 0xffffff, .95, true); band(i0 - 6, i0 + 120, .88, 1, 0xffffff, .95, true); band(i0 - 6, i0 + 120, -.30, -.52, 0x6dff9a, .75); band(i0 - 6, i0 + 120, .30, .52, 0x6dff9a, .75);
-    el.w.innerHTML = '<div class="k-bar"><i></i><b>' + CHECK + '</b></div>'; var bar = el.w.querySelector('i'), box = el.w.firstChild; title(T('kt_2')); ride(i0, -.42, 780); window.__timeScale = .9; window.__freeze = false; blink();
+    var i0 = 94, LEN3 = 62, end = 0, seen = falls, late; noBands(); [-1, 1].forEach(function (s) { band(i0 - 6, 194, .88 * s, s, 0xffffff, .95, true); band(i0 - 6, 194, .30 * s, .52 * s, 0x6dff9a, .75); });
+    help = 0; el.w.innerHTML = '<div class="k-bar"><i></i><b>' + CHECK + '</b></div>'; var bar = el.w.querySelector('i'), box = el.w.firstChild; title(T('kt_2'), 'kt_2x'); ride(i0, -.42, 900); window.__timeScale = 1; window.__freeze = false; blink();
     return loop('stay', function (dt, t) {
-      var L = here(idx), a = Math.abs(L.f), s = L.f < 0 ? -1 : 1, d = cl((a - .6) / .3, 0, 1); idx = L.i; care(L, dt, 700, falls - seen > 1); var out = fell(L, dt, 800); if (!out && !end) held += dt; if (a > .5 || side !== s && a > .2) side = s;
-      need = end ? 0 : a > .6 ? -s : 0; el.red[0].style.opacity = s < 0 && !end ? d : 0; el.red[1].style.opacity = s > 0 && !end ? d : 0; bar.style.width = Math.min(100, held / NEED * 100) + '%';
-      if (!end && (held >= NEED || t > 9.5)) { end = t; bar.style.width = '100%'; box.classList.add('on'); pop(T('kt_g3')); burst(innerWidth / 2, innerHeight * .3, 40, true); sfx('record', .5); noGuide(); }
-      if (end) { noGuide(); return t > end + .95; } guide(L, dt, aimWall(L, side, .42));
+      var L = here(idx), a = Math.abs(L.f), s = L.f < 0 ? -1 : 1, d = cl((a - .6) / .3, 0, 1), was = off; idx = L.i; late = t > 17 || falls - seen > 2; help = late ? 1 : 0; care(L, dt, late ? 1100 : 600, late); fell(L, dt, 900); if (off && !was) tell('kt_back');
+      need = end ? 0 : a > .6 ? -s : 0; el.red[0].style.opacity = s < 0 && !end ? d : 0; el.red[1].style.opacity = s > 0 && !end ? d : 0; bar.style.width = cl((L.u - i0) / LEN3, 0, 1) * 100 + '%';
+      if (!end && !off && told() > 1.6) { if (a > .64) tell('kt_high', 'bad'); else tell('kt_2x'); }
+      if (!end && (L.u - i0 >= LEN3 || t > 26)) { end = t; bar.style.width = '100%'; box.classList.add('on'); pop(T('kt_g3')); burst(innerWidth / 2, innerHeight * .34, 40, true); sfx('record', .5); }
+      if (end) { noGuide(); return t > end + 1; } guide(L, dt, aimWall(L, s, .42)); return false;
     });
   }
   var CHECK = '<svg viewBox="0 0 40 40"><path d="M9 21l8 8 15-17" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  /* 4: change ramps */
+  var TURNS = [[226, 1], [248, -1], [270, 1], [292, -1]]; /* where a ramp ends, and on which side the next one is */
+  function arrows(e, s) { var f = function (o) { return function (i) { return -s * (.44 - .62 * soft((i - (e - 9)) / 10)) + o; }; }; band(e - 9, e + 1, f(-.13), f(.13), 0xffe04a, 1); }
+  function showChange() {
+    noBands(); TURNS.forEach(function (q) { arrows(q[0], q[1]); }); var side = -1, R = record({ i: 205, f: -.42, v: 1150, T: 5.6, aim: function (L) { side = lane(L, L.gap < 60 && Math.abs(L.f) > .06 ? 0 : side); return aimWall(L, side, .36); } }), said = 0;
+    function to(t) { var u = pick(R, t)[5], k; for (k = 0; k < 4; k++) if (u > TURNS[k][0] - 7 && u < TURNS[k][0] + 1) return TURNS[k][1]; return 0; }
+    el.w.innerHTML = ''; title(T('kt_4d'), 'kt_4s');
+    return showRides('demo3', [{ ride: R, col: ME, cls: 'good' }], { T: 5.4, back: 2.2, up: 170, slow: function (t) { return to(t) ? .5 : 1; }, each: function (t) { var d = to(t); demoHand(d); if (d && d !== said) { pop(T('kt_now')); sfx('countdown', .5, 1.3); } said = d; } });
+  }
+  function change() {
+    var GOAL = 3, n = 0, k = 0, bad = 0, end = 0, why = '', late = 0, t0 = 0, now = 0; help = 0; el.w.innerHTML = '<div class="k-stars">' + STAR + STAR + STAR + '</div>'; title(T('kt_4t'), 'kt_4s'); ride(204, -.42, 1050); view(); window.__timeScale = 1; window.__freeze = false; blink();
+    function again() { why = ''; bad++; t0 = 0; var q = TURNS[k], a = wall(-q[1], q[0] - 1); return { i: Math.max(a[1] + 3, q[0] - 17), s: -q[1] }; }
+    return loop('change', function (dt, t) {
+      var L = here(idx), q = TURNS[k], lead = 3 + L.v * .35 / 170, s, was = off, zone; idx = L.i; force = bad > 1 && !end || t > 45; care(L, dt, force ? 1000 : 800, false);
+      if (!end && fell(L, dt, 1050, again)) { if (!was) { t0 = 0; why = L.u < q[0] - 3 ? 'kt_early' : 'kt_late'; tell(why, 'bad'); } window.__timeScale = 1; need = 0; return false; }
+      zone = !end && L.u > q[0] - lead - 1.5 && L.f * q[1] < .08; if (zone && now !== q[0] + bad * 1000) { now = q[0] + bad * 1000; pop(T('kt_now')); sfx('countdown', .5, 1.3); buzz(20); }
+      window.__timeScale += ((zone && n < 2 ? .55 : 1) - window.__timeScale) * Math.min(1, dt * 9); need = zone ? q[1] : 0;
+      if (!end && L.f * q[1] > .1 && L.gap < 45 && L.u > q[0] - 6 && wall(q[1], L.u)) { t0 += dt; if (t0 > .12 && L.u > q[0] - 1) { t0 = 0; bad = 0; el.w.querySelectorAll('svg')[n].classList.add('on'); n++; k++; sfx('checkpoint', .8, 1 + n * .16); buzz(25); if (n < GOAL) pop(T('kt_g' + n)); tell('kt_soft', 'good'); burst(innerWidth / 2, innerHeight * .34, 26, true); } } else t0 = 0;
+      if (told() > 2.6 && !end) tell('kt_4s');
+      if (n >= GOAL && !end) { end = t; pop(T('kt_g3')); sfx('record', .5); } if (end) { noGuide(); return t > end + .9; }
+      s = zone ? q[1] : L.u > q[0] - lead - 1.5 ? q[1] : -q[1]; guide(L, dt, aimWall(L, s, .4)); return false;
+    }).finally(function () { window.__timeScale = 1; });
+  }
 
-  /* 3: the race. The three are always near him, and none of them is good */
-  var LEN = 64;
+  /* 5: the race, with two changes. The three are always near him, and none of them is good */
+  var LEN = 112;
   function race() {
-    var i0 = FIN - LEN, seen = falls, B = [{ f: .20, gap: 1.1 }, { f: -.60, gap: 2.1 }, { f: .02, gap: -.9 }], lead = [[1.4, -3.2], [3.6, -1.5], [-1.2, -5]], end = 0, pl = 4, cnt = 4, t1 = 0; noBands(); blink(); ride(i0, -.40, 780); window.__freeze = true; window.__timeScale = 1; title(T('kt_3'));
+    var i0 = FIN - LEN, seen = falls, B = [{ f: .20, gap: 1.1 }, { f: -.60, gap: 2.1 }, { f: .02, gap: -.9 }], lead = [[1.4, -3.2], [3.6, -1.5], [-1.2, -5]], end = 0, pl = 4, cnt = 4, t1 = 0; noBands(); arrows(318, 1); arrows(340, -1); help = 0; blink(); ride(i0, -.40, 780); window.__freeze = true; window.__timeScale = 1; title(T('kt_3'), 'kt_5s');
     bots = B.map(function (b, k) { b.i = i0 + b.gap; b.ph = k * 2.1; b.sp = 0; return { id: 'bot' + k, name: ['Coco', 'Luna', 'Rayo'][k], color: RIV[k], alive: true, x: 0, y: 0, z: 0, w: 0, v: 0 }; }); moveBots(0, 0, 0);
+    function lie(i, f) { var x = i < 308 ? null : i < 330 ? [318, 1] : [340, -1], a = .2 + Math.abs(f) * .5; if (!x) return f; var k = soft((i - (x[0] - 10)) / 9); return x[1] * a * (2 * k - 1) * 1; }
     el.w.innerHTML = '<div class="k-way"><u></u>' + [3, 2, 1, 0].map(function (c) { return '<i style="background:' + css(c ? RIV[c - 1] : ME) + '" data-c="' + c + '"></i>'; }).join('') + '<b>' + FLAG + '</b></div>'; var dots = {}; el.w.querySelectorAll('i').forEach(function (e) { dots[e.dataset.c] = e; });
-    function moveBots(dt, u, myU) { B.forEach(function (b, k) { var gap = lead[k][0] + (lead[k][1] - lead[k][0]) * soft(u * 1.15); if (k === 1 && falls - seen > 2 && u > .7) gap = 1.4; if (dt) { b.sp = cl((myU + gap - b.i) * 420 + 900, 330, 1250); b.i = Math.min(b.i + b.sp * dt / 170, FIN + 4); } var f = cl(b.f + .13 * Math.sin(b.i * .23 + b.ph), -.8, .8), p = on(b.i, f, 17), o = bots[k]; o.x = p.x; o.y = p.y; o.z = p.z; o.w = -spot(b.i).th - .13 * .23 * Math.cos(b.i * .23 + b.ph) * WX / 170; o.v = b.sp; }); }
+    function moveBots(dt, u, myU) { B.forEach(function (b, k) { var gap = lead[k][0] + (lead[k][1] - lead[k][0]) * soft(u * 1.15); if (k === 1 && falls - seen > 2 && u > .7) gap = 1.4; if (dt) { b.sp = cl((myU + gap - b.i) * 420 + 900, 330, 1250); b.i = Math.min(b.i + b.sp * dt / 170, FIN + 4); } var f = lie(b.i, cl(b.f + .13 * Math.sin(b.i * .23 + b.ph), -.8, .8)), p = on(b.i, f, 17), o = bots[k]; o.x = p.x; o.y = p.y; o.z = p.z; o.w = -spot(b.i).th - .13 * .23 * Math.cos(b.i * .23 + b.ph) * WX / 170; o.v = b.sp; }); }
     function at(c, u) { dots[c].style.left = (cl((u - i0) / LEN, 0, 1) * 100).toFixed(2) + '%'; }
     return loop('race', function (dt, t) {
       tags(); var L, n, k; if (t < 2.1) { L = here(idx); k = 3 - Math.floor(t / .7); if (k !== cnt) { cnt = k; el.pop.innerHTML = '<span class="cnt">' + k + '</span>'; sfx('countdown', .6); } need = 0; guide(L, 0, g.state().yaw); hd.x = 0; at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); }); return false; }
       if (!t1) { t1 = t; window.__freeze = false; stepAt = performance.now(); pop(T('kt_go')); sfx('countdown', .8, 1.6); }
-      L = here(idx); idx = L.i; var u = cl((L.u - i0) / LEN, 0, 1), s = L.f < 0 ? -1 : 1, late = t - t1; force = late > 13; if (!end) { care(L, dt, late > 12 ? 1500 : 780, falls - seen > 1); fell(L, dt, 950); } moveBots(dt, u, L.u); at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); });
+      L = here(idx); idx = L.i; var u = cl((L.u - i0) / LEN, 0, 1), s = L.f < 0 ? -1 : 1, late = t - t1; help = falls - seen > 1 || late > 20 ? 1 : 0; force = late > 24; if (!end) { care(L, dt, late > 22 ? 1500 : 720, help); fell(L, dt, 950); } moveBots(dt, u, L.u); at(0, L.u); B.forEach(function (b, j) { at(j + 1, b.i); });
       n = 1 + B.filter(function (b) { return b.i > L.u + .3; }).length; if (!end && n !== pl) { if (n < pl && late > .4) { sfx('checkpoint', .5, 1.2); el.place.classList.remove('hop'); void el.place.offsetWidth; el.place.classList.add('hop'); } pl = n; el.place.innerHTML = '<b>' + n + '</b>'; el.place.className = 'k-place on p' + n + (n < 4 && late > .4 ? ' hop' : ''); }
-      need = Math.abs(L.f) > .62 ? -s : 0; el.red[0].style.opacity = s < 0 ? cl((Math.abs(L.f) - .65) / .3, 0, 1) : 0; el.red[1].style.opacity = s > 0 ? cl((Math.abs(L.f) - .65) / .3, 0, 1) : 0;
-      if (!end && (L.u >= FIN - .4 || late > 24)) { end = t; race.place = pl; noGuide(); buzz([40, 40, 80]); rain(110); } if (end) { noGuide(); return t > end + .3; } guide(L, dt, aimWall(L, s, .4));
+      var to = lane(L, s); need = to !== s ? to : Math.abs(L.f) > .62 ? -s : 0; if (late > .4 && told() > 1.4) tell(to !== s ? 'kt_4s' : 'kt_5s'); el.red[0].style.opacity = s < 0 ? cl((Math.abs(L.f) - .65) / .3, 0, 1) : 0; el.red[1].style.opacity = s > 0 ? cl((Math.abs(L.f) - .65) / .3, 0, 1) : 0;
+      if (!end && (L.u >= FIN - .4 || late > 38)) { end = t; race.place = pl; noGuide(); buzz([40, 40, 80]); rain(110); } if (end) { noGuide(); return t > end + .3; } guide(L, dt, aimWall(L, to, .4));
     });
   }
 
   /* the end: his skater from the front, the crown, confetti */
   function party() {
     var S = actor(ME, 'kid'), won = race.place === 1, i = FIN + 3.2, f = 0, at = on(i, f), n = up(i, f), q = spot(i), fw = new X.Vector3(q.f[0], q.f[1], q.f[2]), side = new X.Vector3(q.r[0], 0, q.r[2]), two = false, shots = 0; unview(); bots = []; blink(); window.__freeze = true; window.__film = true; root.classList.add('party'); el.top.classList.remove('on'); el.place.className = 'k-place'; el.pop.innerHTML = ''; sfx(won ? 'record' : 'finish', .8);
-    title(T(won ? 'kt_win' : 'kt_two')); el.w.innerHTML = '';
+    tell(''); title(T(won ? 'kt_win' : 'kt_two')); el.w.innerHTML = '';
     var hook = window.__camHook = function (c, now, dt) { var k = party.t || 0, a = .55 - soft(k / 3.6) * .8, r = 250 - soft(k / 1.2) * 40; c.position.copy(at).addScaledVector(fw, Math.cos(a) * r).addScaledVector(side, Math.sin(a) * r + 20); c.position.y += 96; if (window.Hero && Hero.clear) Hero.clear(c.position); c.up.set(0, 1, 0); hv.copy(at).addScaledVector(n, 74); c.lookAt(hv); c.fov = 46; };
     return loop('party', function (dt, t) {
       party.t = t; S.stand(at, fw, n, Math.max(0, Math.sin(t * 5)) * .5, t); S.gaze(ctx.camera.position, dt); crownOn(S, t - .25, dt); if (t > .5 + shots * .9 && shots < 3) { shots++; rain(70); }
-      if (!two && t > 2) { two = true; title(T('kt_end')); sfx('checkpoint', .6, 1.25); } return t > 4.1;
+      if (!two && t > 2) { two = true; title(T('kt_end')); el.w.innerHTML = '<div class="k-sum">' + ['kt_r1', 'kt_r2', 'kt_r3'].map(function (k, n) { return '<span><b>' + (n + 1) + '</b>' + T(k) + '</span>'; }).join('') + '</div>'; sfx('checkpoint', .6, 1.25); } return t > 6.6;
     }).finally(function () { if (window.__camHook === hook) window.__camHook = null; window.__film = false; });
   }
 
@@ -283,14 +370,14 @@
   function run(o) {
     if (run1) return run1; o = o || {}; if (!bind()) return Promise.resolve(false);
     var map0 = window.__mapInfo ? __mapInfo().id : '', w0 = ls('skysurf_theme') || WORLD, race0 = window.__race, menu = $('overlay') && $('overlay').style.display !== 'none', ghost = false, ts0 = window.__timeScale, done = false, go = $('go'), mode = window.ModeFlow && ModeFlow.mode && ModeFlow.mode();
-    quit = false; times = []; falls = 0; taken = false; ME = o.color !== undefined ? o.color : ls('skysurf_cup_color') !== null ? cl(parseInt(ls('skysurf_cup_color')) || 0, 0, 11) : 3; RIV = [0, 1, 2, 3].filter(function (c) { return c !== ME; }).slice(0, 3); F.ever = F.down = false; F.id = undefined; F.at = -1e9; ui(); root.className = 'on'; html.classList.add('kt', 'tut'); el.exit.textContent = T('kt_exit'); el.exit.style.display = o.exit ? 'block' : 'none'; el.top.classList.remove('on'); el.pop.innerHTML = el.w.innerHTML = ''; noGuide(); el.h.innerHTML = touch() ? HAND : MOUSE; root.classList.toggle('pc', !touch());
+    quit = false; times = []; falls = 0; taken = false; help = 1; ME = o.color !== undefined ? o.color : ls('skysurf_cup_color') !== null ? cl(parseInt(ls('skysurf_cup_color')) || 0, 0, 11) : 3; RIV = [0, 1, 2, 3].filter(function (c) { return c !== ME; }).slice(0, 3); F.ever = F.down = false; F.id = undefined; F.at = -1e9; ui(); root.className = 'on'; html.classList.add('kt', 'tut'); el.exit.textContent = T('kt_exit'); el.exit.style.display = o.exit ? 'block' : 'none'; el.top.classList.remove('on'); el.pop.innerHTML = el.w.innerHTML = ''; noGuide(); el.h.innerHTML = touch() ? HAND : MOUSE; root.classList.toggle('pc', !touch());
     run1 = (async function () {
       try {
         window.__race = mine = { kids: true, esc: function () { if (o.exit) quit = true; } }; window.__freeze = true; try { if (window.Ghost && Ghost.enabled()) { ghost = true; Ghost.setEnabled(false); } } catch (e) {}
         if (go && mode !== 'multi' && mode !== 'hot' && (!navigator.userActivation || navigator.userActivation.isActive)) go.click(); /* sound, full screen and the mouse all need a tap: this one */
         var body = window.Skater.load(); if (map0 !== MAP_ID || w0 !== WORLD) { ls('skysurf_kid_prev', map0 + '|' + w0); await window.__changeMap(MAP_ID, { theme: WORLD, cover: true, title: T('kt_load') }); }
-        await Promise.race([Promise.resolve(body).catch(function () {}), wait(8000)]); if (quit) throw new Error('quit'); bind(); window.__freeze = true; build(); g.start(); live = true;
-        await film(); blink(); view(); await stars(); await stay(); await race(); await party(); done = true; ls('skysurf_kidtut', '1');
+        await Promise.race([Promise.resolve(body).catch(function () {}), wait(8000)]); if (quit) throw new Error('quit'); bind(); WALLS = (window.SkyMaps || []).filter(function (m) { return m.id === MAP_ID; })[0].walls; window.__freeze = true; build(); g.start(); live = true;
+        await film(); blink(); view(); await stars(); await showSpeed(); await speed(); await stay(); await showChange(); await change(); await race(); await party(); done = true; ls('skysurf_kidtut', '1');
       } catch (e) { if (!e || e.message !== 'quit') { console.error('KidsTutorial', e); done = true; ls('skysurf_kidtut', '1'); } } /* a fault of ours must never keep anybody out of the race */
       if (mine && window.__race !== mine) taken = true; live = false; cancelAnimationFrame(raf); if (!taken) try { g.restartRun(); } catch (e) {} /* before __race goes, or the ride through the finish would count as a normal one */ unview(); try { tidy(); } catch (e) { console.warn(e); } bits = []; window.__timeScale = ts0 || 1; if (ghost) try { Ghost.setEnabled(true); } catch (e) {}
       if (taken) { ls('skysurf_kid_prev', null); if (window.__race === mine) window.__race = race0; window.__freeze = false; root.className = ''; html.classList.remove('kt', 'tut'); run1 = null; return done; }
