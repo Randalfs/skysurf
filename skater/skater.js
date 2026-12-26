@@ -18,16 +18,49 @@
     var tl = new T.TextureLoader(), own = window.createImageBitmap && /Chrome|Firefox/.test(navigator.userAgent), plain = function (n) { return new Promise(function (ok, no) { tl.load(BASE + n + V, ok, undefined, no); }); };
     var beside = function (n) { /* the browser unpacks the picture beside the running game, otherwise that costs four frames at the worst moment */ return fetch(BASE + n + V).then(function (r) { if (!r.ok) throw new Error(n + ' ' + r.status); return r.blob(); }).then(function (b) { return createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }).then(function (i) { var t = new T.Texture(i); t.flipY = false; t.needsUpdate = true; return t; }).catch(function () { return plain(n); }); };
     var tex = function (n, srgb) { return (own ? beside(n) : plain(n)).then(function (t) { if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }); };
-    P = Promise.all([fetch(BASE + 'skater.bin' + V).then(function (r) { if (!r.ok) throw new Error('skater ' + r.status); return r.arrayBuffer(); }), tex('col.jpg', 1), tex('nor.jpg'), tex('mask.png')]).then(function (a) {
+    P = Promise.all([fetch(BASE + 'skater.bin' + V).then(function (r) { if (!r.ok) throw new Error('skater ' + r.status); return r.arrayBuffer(); }), tex('col.jpg', 1), tex('nor.jpg'), tex('mask.png'), fetch(BASE + 'wind.bin' + V).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; })]).then(function (a) {
       var b = a[0], n = new DataView(b).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n, v = m.v, g = new T.BufferGeometry(), q = new Uint16Array(b.slice(o, o += v * 6)), p = new Float32Array(v * 3), i;
       for (i = 0; i < v * 3; i++) p[i] = m.lo[i % 3] + (m.hi[i % 3] - m.lo[i % 3]) * q[i] / 65535;
       g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('uv', new T.BufferAttribute(new Uint16Array(b.slice(o, o += v * 4)), 2, true));
       g.setIndex(new T.BufferAttribute(new Uint16Array(b.slice(o, o += m.i * 2)), 1)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(b.slice(o, o += v * 3)), 3, true));
       g.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(b.slice(o, o += v * 4)), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(new Uint8Array(b.slice(o, o += v * 4)), 4, true));
-      g.boundingSphere = new T.Sphere(new T.Vector3(0, 32, 0), 60); D = { g: g, bare: bare(g), bones: m.bones, at: {}, col: a[1], nor: a[2], mask: a[3] };
+      g.boundingSphere = new T.Sphere(new T.Vector3(0, 32, 0), 60); loosen(g, a[4]); D = { g: g, bare: bare(g), bones: m.bones, at: {}, col: a[1], nor: a[2], mask: a[3] };
       m.bones.forEach(function (b) { D.at[b[0]] = new T.Vector3(b[2], b[3], b[4]); }); D.legs = [leg('L'), leg('R')]; warm(); return D;
     });
     P.catch(function (e) { P = null; console.warn('The skater did not load:', e && e.message); }); return P;
+  }
+  /* ---------- the wind in his clothes ----------
+     wind.bin says for every point of the jeans, the jersey and the cable how loose it is and which way leads away from the body (made by a script from the body file, for exactly these points).
+     Four springs per skater, one for each piece, are pushed by the air and by his own movements; the graphics card moves the points: with the spring, plus folds that run through the cloth. No extra drawing steps. */
+  var LOOSE = [[0, 375], [3125, 5404]]; /* first point and how many: the cable, then jeans and jersey */
+  function loosen(g, b) {
+    var n = g.attributes.position.count, A = new Int8Array(n * 4), C = new Uint8Array(n * 4), all = LOOSE[0][1] + LOOSE[1][1], o = 0;
+    if (b && b.byteLength === all * 8) LOOSE.forEach(function (r) { A.set(new Int8Array(b, o * 4, r[1] * 4), r[0] * 4); C.set(new Uint8Array(b, (all + o) * 4, r[1] * 4), r[0] * 4); o += r[1]; });
+    g.setAttribute('wAway', new T.BufferAttribute(A, 4, true)); g.setAttribute('wHow', new T.BufferAttribute(C, 4, true));
+  }
+  var BLOW = 'attribute vec4 wAway, wHow; uniform vec3 uPush[4]; uniform vec4 uWave; uniform vec3 uAir;\n' + /* uWave: where the two sets of folds are, how high they are, how fast he is. uAir: where the air goes */
+    'vec3 skBlow(vec3 p, inout vec3 n) { float L = wAway.w; if (L < .01) return p; vec3 a = wAway.xyz, d = uPush[int(wHow.x * 255. + .5)] * L; float o = dot(d, a), room = wHow.y * 6.;\n' +
+    ' d += a * (max(o, -room * .55) - o + .3 * length(d) * smoothstep(0., .9, dot(a, uAir))); float lee = .3 + .7 * smoothstep(-.35, .8, dot(a, uAir)), h = uWave.z * wHow.z * lee; vec3 k1 = vec3(.16, .30, .58), k2 = vec3(-.34, .52, .86); float f1 = dot(p, k1) - uWave.x, f2 = dot(p, k2) - uWave.y + sin(f1) * .6;\n' +
+    ' vec3 g = h * (k1 * cos(f1) + k2 * .55 * cos(f2)); n = normalize(n - (g - n * dot(g, n)) * sign(dot(n, a) + .001)); return p + d + a * h * (sin(f1) + .55 * sin(f2)); }\n';
+  function blown(s, w) { /* the same movement for his colours, his depth and a ghost's outline, or they would come apart */
+    s.uniforms.uPush = w.push; s.uniforms.uWave = w.wave; s.uniforms.uAir = w.air;
+    s.vertexShader = BLOW + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vec3 skP = skBlow(position, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = skP;');
+  }
+  var SPRING = [ /* jeans, jersey, sleeves, cable: how far the wind pushes them (units), how often they swing in a second, how soon they calm down, how much a jolt throws them */
+    { far: 3.7, f: 2.1, z: .30, jolt: .020 }, { far: 3.5, f: 2.6, z: .32, jolt: .014 }, { far: 2.6, f: 3.0, z: .34, jolt: .012 }, { far: 7.5, f: 1.35, z: .16, jolt: .055 }];
+  function calmAir() { var v = function () { return new T.Vector3(); }; return { push: { value: [v(), v(), v(), v()] }, sp: [v(), v(), v(), v()], wave: { value: new T.Vector4() }, air: { value: new T.Vector3(0, 0, 1) }, now: v(), old: v(), kick: v(), dv: 0, fresh: true }; }
+  var wa = new T.Vector3(), wj = new T.Vector3(), wq = new T.Quaternion();
+  function blow(S, dt) { /* S.vel is his speed in the world; the air comes from the other side */
+    var w = S.wind, i, k, h, n, s, gust; wa.copy(S.vel).divideScalar(-S.root.scale.x * 1450).applyQuaternion(wq.copy(S.root.quaternion).invert()); s = wa.length(); if (s > 1.25) wa.multiplyScalar(1.25 / s); s = Math.min(s, 1.25);
+    if (w.fresh) { w.now.copy(wa); w.old.copy(wa); } if (dt <= 0 && !w.fresh) return;
+    w.now.lerp(wa, ease(7, dt)); wj.copy(w.now).sub(w.old); w.old.copy(w.now); wj.y += (S.dv - w.dv) * .10; w.dv = S.dv; /* a jolt: speeding up, braking, landing. The cloth stays behind */
+    if (s > .02) w.air.value.copy(w.now).normalize(); gust = 1 + .16 * Math.sin(S.t * 2.7 + S.ph) + .10 * Math.sin(S.t * 6.1 + S.ph * 2);
+    for (i = 0; i < 4; i++) {
+      var q = SPRING[i], P = w.push.value[i], v = w.sp[i], om = q.f * 6.2832; wa.copy(w.now).multiplyScalar(q.far * gust); wa.x -= S.turn * q.far * .20; wa.y += Math.sin(S.t * 1.7 + i) * .05 * q.far; wa.clampLength(0, q.far * 1.5);
+      if (w.fresh) { P.copy(wa); v.set(0, 0, 0); continue; } v.addScaledVector(wj, q.jolt * om * om * 2);
+      n = Math.max(1, Math.ceil(dt / .012)); h = dt / n; while (n--) { v.x += ((wa.x - P.x) * om * om - v.x * 2 * q.z * om) * h; v.y += ((wa.y - P.y) * om * om - v.y * 2 * q.z * om) * h; v.z += ((wa.z - P.z) * om * om - v.z * 2 * q.z * om) * h; P.addScaledVector(v, h); } P.clampLength(0, q.far * 1.9);
+    }
+    k = w.wave.value; k.x = (k.x + dt * (3 + 17 * s)) % 6283.185; k.y = (k.y + dt * (4 + 25 * s)) % 6283.185; k.z = .05 + .9 * Math.min(1, s * 1.1) * gust; k.w = s; w.fresh = false;
   }
   function bare(g) { /* the same body without the plain knife: its triangles go to the end of the list, and this copy stops before them */
     var x = g.index.array, u = g.attributes.uv, a = [], k = [], i, b = new T.BufferGeometry(), n;
@@ -49,12 +82,12 @@
 
   /* ---------- how he looks ---------- */
   function hash(s) { var h = 7, i; s = String(s || ''); for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
-  function material(o) {
+  function material(o, wind) {
     var h = hash(o.key), any = o.key !== undefined && o.key !== null, k = [o.color === undefined ? null : o.color, any ? JEANS[h % 4] : null, any ? SHOES[(h >> 3) % 4] : null], m = new T.MeshStandardMaterial({ map: D.col, normalMap: D.nor, roughness: .82, metalness: 0, side: T.DoubleSide, envMapIntensity: .35, transparent: !o.solid, fog: o.fog !== false });
     var U = { tMask: { value: D.mask }, uOn: { value: new T.Vector3() }, uA: { value: new T.Color() }, uB: { value: new T.Color() }, uC: { value: new T.Color() }, uRim: { value: new T.Color(o.color === undefined ? 0xffffff : o.color).multiplyScalar(o.ghost ? .2 : .12) } };
     [U.uA, U.uB, U.uC].forEach(function (u, i) { if (k[i] !== null) { u.value.set(k[i]); U.uOn.value.setComponent(i, 1); } });
     m.onBeforeCompile = function (s) {
-      for (var n in U) s.uniforms[n] = U[n];
+      for (var n in U) s.uniforms[n] = U[n]; blown(s, wind);
       s.fragmentShader = 'uniform sampler2D tMask; uniform vec3 uOn, uA, uB, uC, uRim;\n' + s.fragmentShader
         .replace('#include <map_fragment>', '#include <map_fragment>\n vec3 skM = texture2D(tMask, vMapUv).rgb * uOn; float skL = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));\n' +
           ' diffuseColor.rgb = mix(diffuseColor.rgb, uA * clamp(skL / .17, 0., 1.5), skM.r); diffuseColor.rgb = mix(diffuseColor.rgb, uB * clamp(.34 + skL / .24, 0., 1.6), skM.g); diffuseColor.rgb = mix(diffuseColor.rgb, uC * clamp(skL / .14, 0., 1.5), skM.b);')
@@ -62,9 +95,9 @@
     };
     m.customProgramCacheKey = function () { return 'skater'; }; return m;
   }
-  function edge(o) { /* a ghost has a thin line in his colour around him: the same body, a little fatter, seen from the inside */
+  function edge(o, wind) { /* a ghost has a thin line in his colour around him: the same body, a little fatter, seen from the inside */
     var m = new T.MeshBasicMaterial({ color: o.color === undefined ? 0xffffff : o.color, side: T.BackSide, transparent: true, depthWrite: false, fog: false });
-    m.onBeforeCompile = function (s) { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz += normalize(normalMatrix * objectNormal) * max(-mvPosition.z, 0.) * .0036; gl_Position = projectionMatrix * mvPosition;'); };
+    m.onBeforeCompile = function (s) { blown(s, wind); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz += normalize(normalMatrix * objectNormal) * max(-mvPosition.z, 0.) * .0036; gl_Position = projectionMatrix * mvPosition;'); };
     m.customProgramCacheKey = function () { return 'skaterEdge'; }; return m;
   }
   /* ---------- a knife of the game in his hand, made light: one piece, with its colours painted on the corners ---------- */
@@ -172,15 +205,15 @@
     S.turn += (cl(turn, -4, 4) - S.turn) * ease(5, dt); S.lean += (cl(S.turn * .75, -1, 1) - S.lean) * ease(6, dt);
     if (S.air > .5 && wantAir < .5) S.dv += 3.4; S.air += (wantAir - S.air) * ease(9, dt); /* landing pushes him into his knees */
     var goal = .10 + .35 * Math.abs(S.lean), n = Math.max(1, Math.ceil(dt / .02)), h = dt / n; while (n--) { S.dv += ((goal - S.sink) * 110 - S.dv * 13) * h; S.sink = cl(S.sink + S.dv * h, -.3, 1.15); }
-    M1.makeBasis(rt, S.up, fw.negate()); S.root.quaternion.setFromRotationMatrix(M1); S.t += dt; body(S);
+    M1.makeBasis(rt, S.up, fw.negate()); S.root.quaternion.setFromRotationMatrix(M1); S.t += dt; blow(S, dt); body(S);
   }
   function show(S) { if (!S.ready) return; var m = S.mesh.material, on = S.fade > .02; if (m.transparent) m.opacity = S.fade; S.mesh.visible = on; if (S.back) S.back.visible = on; if (S.edge) { S.edge.visible = on; S.edge.material.opacity = S.fade; } if (S.knife) { S.knife.visible = on; S.knife.material.opacity = S.fade; } }
   function make(o) {
-    o = o || {}; var base = o.ghost ? .86 : 1, S = { root: flag(new T.Group()), ready: false, gone: false, bones: null, shadow: null, fade: base, t: 0, ph: (hash(o.key) % 97) * .7 + Math.random() * 3, last: new T.Vector3(), lt: -1, vel: new T.Vector3(), off: new T.Vector3(0, -FEET, 0), f: new T.Vector3(0, 0, -1), was: new T.Vector3(0, 0, -1), up: new T.Vector3(0, 1, 0), turn: 0, lean: 0, air: 0, sink: .1, dv: 0, gz: 0, gp: 0, sp: -1 };
+    o = o || {}; var base = o.ghost ? .86 : 1, S = { root: flag(new T.Group()), ready: false, gone: false, bones: null, shadow: null, fade: base, t: 0, ph: (hash(o.key) % 97) * .7 + Math.random() * 3, last: new T.Vector3(), lt: -1, vel: new T.Vector3(), off: new T.Vector3(0, -FEET, 0), f: new T.Vector3(0, 0, -1), was: new T.Vector3(0, 0, -1), up: new T.Vector3(0, 1, 0), turn: 0, lean: 0, air: 0, sink: .1, dv: 0, gz: 0, gp: 0, sp: -1, wind: calmAir() };
     S.ride = function (x, y, z, yaw, time, cam) {
       S.root.scale.setScalar(SIZE);
       pp.set(x, y, z); var dt = time - S.lt, far = pp.distanceTo(S.last), fresh = S.lt < 0 || dt > .5 || dt < 0 || far > 400 + 6000 * dt; S.lt = time; dt = cl(dt, 0, .1);
-      if (fresh) { dt = 0; S.vel.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(300); } else if (dt > 0) S.vel.lerp(vi.copy(pp).sub(S.last).divideScalar(dt), ease(9, dt)); S.last.copy(pp);
+      if (fresh) { dt = 0; S.wind.fresh = true; S.vel.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(300); } else if (dt > 0) S.vel.lerp(vi.copy(pp).sub(S.last).divideScalar(dt), ease(9, dt)); S.last.copy(pp);
       var g = ground(pp, FEET + 34), on = !!g && g.d < FEET + 12; up.copy(on ? g.n : Y); if (g && !on) up.lerp(g.n, .5).normalize(); /* getting ready to land */
       if (fresh) { S.up.copy(up); S.turn = S.lean = S.dv = 0; S.air = on ? 0 : 1; } else S.up.lerp(up, ease(on ? 13 : 3.5, dt)).normalize();
       if (S.vel.lengthSq() > 3600) S.f.copy(S.vel).normalize(); else S.f.set(-Math.sin(yaw), 0, -Math.cos(yaw)); if (fresh) S.was.copy(flat(S));
@@ -189,11 +222,11 @@
       settle(S, dt, on ? 0 : 1);
     };
     S.stand = function (p, f, u, air, time) {
-      var fresh = S.lt < 0 || p.distanceTo(S.root.position) > 500, dt = fresh ? 0 : cl(time - S.lt, 0, .1); S.lt = time; S.f.copy(f); S.up.copy(u); S.root.position.copy(p);
+      var fresh = S.lt < 0 || p.distanceTo(S.root.position) > 500, dt = fresh ? 0 : cl(time - S.lt, 0, .1); if (fresh) S.wind.fresh = true; else if (dt > 0) S.vel.lerp(vi.copy(p).sub(S.root.position).divideScalar(dt), ease(9, dt)); S.lt = time; S.f.copy(f); S.up.copy(u); S.root.position.copy(p);
       if (fresh) { S.was.copy(flat(S)); S.turn = S.lean = S.dv = 0; S.air = air; } settle(S, dt, air);
     };
     S.veil = function (v) { S.fade = base * v; show(S); };
-    S.pose = function (dt) { S.t += dt; body(S); };
+    S.pose = function (dt) { S.t += dt; blow(S, dt); body(S); }; /* the air of that moment keeps blowing */
     S.spin = function () { if (S.knife) S.sp = S.t; };
     S.gaze = function (p, dt) { /* not further round than a neck goes; behind him he gives up and looks ahead */
       var z = 0, x = 0; if (p) { vi.copy(S.up).multiplyScalar(74).add(S.root.position).sub(p).negate().applyQuaternion(qa.copy(S.root.quaternion).invert()); z = Math.atan2(-vi.x, -vi.z); x = Math.atan2(vi.y, Math.hypot(vi.x, vi.z)); if (Math.abs(z) > 2.1) z = x = 0; z = cl(z, -1.45, 1.45); x = cl(x, -.45, .45); }
@@ -201,12 +234,12 @@
     };
     S.dispose = function () { S.gone = true; if (!S.mesh) return; S.root.clear(); S.mesh.material.dispose(); if (S.back) S.back.material.dispose(); if (S.edge) S.edge.material.dispose(); if (S.knife) S.knife.material.dispose(); S.mesh.skeleton.dispose(); S.shadow.material.dispose(); S.ready = false; };
     load().then(function () {
-      if (S.gone) return; var B = {}, L = D.bones.map(function (b) { var x = new T.Bone(); x.name = b[0]; B[b[0]] = x; return x; }), own = null; try { own = o.knife ? knife(o.knife, o.finish) : null; } catch (e) { console.warn('knife', e); } var body0 = own ? D.bare : D.g, mesh = new T.SkinnedMesh(body0, material(o));
+      if (S.gone) return; var B = {}, L = D.bones.map(function (b) { var x = new T.Bone(); x.name = b[0]; B[b[0]] = x; return x; }), own = null; try { own = o.knife ? knife(o.knife, o.finish) : null; } catch (e) { console.warn('knife', e); } var body0 = own ? D.bare : D.g, mesh = new T.SkinnedMesh(body0, material(o, S.wind));
       D.bones.forEach(function (b, i) { var p = b[1] >= 0 ? D.bones[b[1]] : null; L[i].position.set(b[2] - (p ? p[2] : 0), b[3] - (p ? p[3] : 0), b[4] - (p ? p[4] : 0)); (p ? L[b[1]] : mesh).add(L[i]); });
       mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(L)); mesh.frustumCulled = false; mesh.traverse(flag);
       if (!o.solid) { /* see-through, but never his back through his chest: first only his depth, then his colours */
-        var back = new T.SkinnedMesh(body0, new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide })); back.bind(mesh.skeleton, mesh.bindMatrix); back.frustumCulled = false; back.renderOrder = 6; mesh.renderOrder = 7; S.root.add(flag(back)); S.back = back; mesh.material.depthWrite = false;
-        if (o.ghost) { var line = new T.SkinnedMesh(body0, edge(o)); line.bind(mesh.skeleton, mesh.bindMatrix); line.frustumCulled = false; line.renderOrder = 6.5; S.root.add(flag(line)); S.edge = line; }
+        var deep = new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide }), back = new T.SkinnedMesh(body0, deep); deep.onBeforeCompile = function (s) { blown(s, S.wind); }; deep.customProgramCacheKey = function () { return 'skaterDeep'; }; back.bind(mesh.skeleton, mesh.bindMatrix); back.frustumCulled = false; back.renderOrder = 6; mesh.renderOrder = 7; S.root.add(flag(back)); S.back = back; mesh.material.depthWrite = false;
+        if (o.ghost) { var line = new T.SkinnedMesh(body0, edge(o, S.wind)); line.bind(mesh.skeleton, mesh.bindMatrix); line.frustumCulled = false; line.renderOrder = 6.5; S.root.add(flag(line)); S.edge = line; }
       }
       if (own) { S.knife = held(own, o); B.handR.add(S.knife); }
       S.shadow = shadow(); S.root.add(S.shadow, mesh); S.mesh = mesh; S.bones = B; S.ready = true; show(S); body(S);
