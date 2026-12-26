@@ -49,6 +49,7 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 | Hands and knives | `hands*.js`, `hand2/` to `hand5/`, `weapons.js`, `knives_*.js` |
 | Sound | Music: `music.js`, `music_race.js`, `audio/`. Effects: `sfx.js`. Footsteps: `stepfx.js`, `steps/`. Background: `ambience_hub.js`, `ambience/`. Riding: `loco_hub.js`, `loco/` |
 | Your own skater on film | `hero.js`: the pause screen (circles him, then replays the last seconds). It also puts him in the intro flight and the finish of `cinematic.js` |
+| 3D view in the normal game | `view3d.js`: your skater from behind, off by default (C, the 3D button on a phone). It borrows the camera of `race/view.js`, so test a family race too after changing either |
 | Menu and screens | `menu.js`, `modeflow.js` (one player, online, hot seat), `buttons.*`, `results.*`, `leaderboard.js`, `tutorial.*` |
 | Phone | `touch.js`, `mobile_*`, `safearea.*`, `install.js`, `appmode.js`; the styles sit under `html.touch` |
 | Other players | `ghost.js` (replays), `multiplayer.js` (online rooms), `hotseat.js` (taking turns on one device). `skater/` is the body they all ride in, also in the tutorial: `skater.js` loads him, dresses him in the player's colour and moves him |

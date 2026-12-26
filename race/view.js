@@ -2,6 +2,7 @@
      RaceView.on({ riders: function () { return [{ id, name, color, x, y, z, w, v, alive }]; }, color, name, id })
         color = place in RaceRules.COLORS (or a hex number). Positions are like __g.pos, w = yaw, v = speed. id = your own: that rider is skipped.
         Called again while it runs, it only takes over the new values.
+     look = { color, key, knife, finish }: the normal game (view3d.js). Your own clothes and your knife, and nobody else is drawn
      RaceView.follow(id)   watch somebody else, from the same camera; follow(null) = back to yourself. RaceView.following() -> id or null
      RaceView.off()        everything as before. RaceView.running() -> true / false.  RaceView.stats() for tests
    How it works: window.__camHook places the camera in every picture, after the physics and before the drawing, so the skater, the camera and the others always belong to the same moment.
@@ -33,7 +34,7 @@
   }
   function skater(color, key) { var S = Skater.make({ color: colorOf(color), key: key }); S.root.visible = false; group.add(S.root); S.bared = false; S.solid = null; return S; }
   function dress(S) { /* true when he can be shown */
-    if (!S || !S.ready) return false; if (S.bared) return true; S.bared = true; bare(S);
+    if (!S || !S.ready) return false; if (S.bared) return true; S.bared = true; if (!S.keep) bare(S);
     S.mesh.material.blending = T.CustomBlending; /* mixes exactly like the normal kind, but lets him change between solid and see-through without new shaders */ return true;
   }
   function see(S, a) { /* a = 1 solid (cheaper, and right behind haze), less = see-through */
@@ -223,7 +224,7 @@
       var near = e === C.w || !far || !far.ready || (whole < WHOLE + (e.near ? 1 : 0) + (e.fade < .97 ? 4 : 0) && e.d < (e.near ? 1500 : 1300) && !back); if (near && !back) whole++; e.near = near;
       if (near) { S.root.visible = e.fade > .02; if (e.new) S.lt = -1; see(S, e.fade); S.turn += e.turn * .8 * ease(5, dt); S.ride(e.p.x, e.p.y, e.p.z, e.yaw, time, null); e.up.copy(S.up); } else { S.root.visible = false; ground(e, dt); if (!back && e.fade > .03) crowdAdd(e); }
     }
-    if (far) crowdEnd(); else if (own.bared && frameNo > 3) { var t = skaterForCrowd(); if (t) crowd(t); }
+    if (far) crowdEnd(); else if (own.bared && frameNo > 3 && !opt.look) { var t = skaterForCrowd(); if (t) crowd(t); }
     hurry(cam, dt); names(cam); cut = false; stats.whole = whole; stats.far = far ? far.n : 0;
   }
   var stats = { whole: 0, far: 0 }, model = null;
@@ -236,9 +237,9 @@
   function newTrack() { cut = true; C.idx = -1; riders.forEach(function (e) { e.fresh = true; e.idx = -1; if (e.gn) e.gn.copy(Y); }); if (far && window.__compile) window.__compile(far.b).catch(function () {}); }
   var RaceView = window.RaceView = {
     on: function (o) {
-      o = o || {}; if (on) { var c = opt.color; opt = Object.assign({}, opt, o); if (opt.color !== c) { own.root.removeFromParent(); own.dispose(); own = skater(opt.color, opt.id || opt.name || 'me'); } return; }
+      o = o || {}; if (on && opt.look && !o.look) RaceView.off(); /* the race takes over from the normal game */ if (on) { var c = opt.color; opt = Object.assign({}, opt, o); if (opt.color !== c) { own.root.removeFromParent(); own.dispose(); own = skater(opt.color, opt.id || opt.name || 'me'); } return; }
       if (!window.Skater || !window.__g || !window.__ctx) return; on = true; opt = Object.assign({}, o); watch = null; cut = true; oops = 0; frameNo = 0; C.w = null; filmWas = !!window.__film; group = flag(new T.Group()); group.name = 'family race'; window.__ctx.scene.add(group);
-      own = skater(opt.color, opt.id || opt.name || 'me'); own.yw = 0; screen0(); lines(); stepWas = window.__onStep || null; window.__onStep = onStep; step.copy(g().pos); addEventListener('skysurf:map', newTrack); window.__film = true; window.__camHook = hook; requestAnimationFrame(guard);
+      if (opt.look) { own = Skater.make(opt.look); own.keep = true; own.root.visible = false; group.add(own.root); own.bared = false; own.solid = null; } else own = skater(opt.color, opt.id || opt.name || 'me'); own.yw = 0; screen0(); lines(); stepWas = window.__onStep || null; window.__onStep = onStep; step.copy(g().pos); addEventListener('skysurf:map', newTrack); window.__film = true; window.__camHook = hook; requestAnimationFrame(guard);
     },
     off: function () {
       if (!on) return; on = false; removeEventListener('skysurf:map', newTrack); if (window.__camHook === hook) window.__camHook = null; window.__film = filmWas; if (window.__onStep === onStep) window.__onStep = stepWas; stepWas = null;
@@ -247,7 +248,7 @@
       if (group) group.removeFromParent(); group = null; if (box) box.remove(); if (css) css.remove(); box = css = null; watch = null; opt = null; C.w = null;
     },
     follow: function (id) { if (id === undefined) id = null; if (id !== watch) cut = true; watch = id; },
-    following: function () { return watch; }, running: function () { return on; },
+    following: function () { return watch; }, running: function () { return on; }, solo: function () { return on && !!opt.look; },
     stats: function () { return { whole: stats.whole, far: stats.far, riders: riders.size, room: C.room, lift: C.lift, slope: C.slope, eye: C.eye.toArray(), pitch: C.pitch, names: order.filter(function (e) { return e.lon; }).map(function (e) { return e.name; }) }; }
   };
 })();

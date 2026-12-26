@@ -73,7 +73,7 @@
   function replay() { stage = 'replay'; rt = 0; me.lt = -1; ride += 1; film(0); me.ride(P[0], P[1], P[2], P[3], ride, null); frameOf(null); start('side'); tag(true); }
 
   function hook(cam, now, dt) {
-    var G = g(), S = G.state(); fp.p.copy(cam.position); fp.q.copy(cam.quaternion); fp.fov = cam.fov; dt = cl(dt, 0, .05); clock += dt; seen = performance.now();
+    var G = g(), S = G.state(); fp.p.copy(cam.position); fp.q.copy(cam.quaternion); fp.fov = cam.fov; if (window.View3D) View3D.pose(fp); dt = cl(dt, 0, .05); clock += dt; seen = performance.now();
     if (!body() || (hot() && !html.classList.contains('hs-on')) || S.finished) { close(); return; }
     if (stage === 'in' || stage === 'hero') {
       if (stage === 'in' && !me.ready) return; if (stage === 'in') hero();
@@ -125,7 +125,7 @@
   var outAt = 0, ticket = 0;
   function hot() { return window.ModeFlow && ModeFlow.mode() === 'hot'; }
   function mine() { /* paused by the player in the middle of a ride, not by a results card, the tutorial or the end of a turn */
-    var G = g(), S = G && G.state(), l = ((head + LEN - 1) % LEN) * 4, C = html.classList; if (!S || S.finished || !Skater.ready() || performance.now() - stepAt > 6000 || window.__camHook || window.__freeze) return false;
+    var G = g(), S = G && G.state(), l = ((head + LEN - 1) % LEN) * 4, C = html.classList; if (!S || S.finished || !Skater.ready() || performance.now() - stepAt > 6000 || window.__camHook && !(window.View3D && View3D.running()) || window.__freeze) return false;
     if (!count || Math.abs(G.pos.x - buf[l]) + Math.abs(G.pos.y - buf[l + 1]) + Math.abs(G.pos.z - buf[l + 2]) > 400) { count = 0; odd = 1; window.__onStep(); } /* paused right after a fall or a restart: no replay yet, but he is there */
     return !(C.contains('tut') || C.contains('rs-on') || C.contains('cin-on') || C.contains('booting') || (hot() && !C.contains('hs-on')));
   }
@@ -158,5 +158,5 @@
   new MutationObserver(function () { var u = ov.style.display !== 'none'; if (u === up0) return; up0 = u; if (u && on && stage === 'out') { html.classList.remove('ps-out'); window.__freeze = false; outAt = 0; hero(); pull = 1; fill(); } else if (u) open(); else if (on && stage !== 'out') close(); else if (!on) html.classList.remove('ps-out'); }).observe(ov, { attributes: true, attributeFilter: ['style'] });
   (function tidy() { requestAnimationFrame(tidy); if (on && window.__camHook !== hook) { var f = window.__freeze; close(); window.__freeze = f; } if (me && me.root.parent && performance.now() - seen > 120) hide(); })();
 
-  window.Hero = { at: at, clear: clear, off: function () { if (me && me.root.parent) hide(); }, open: open, close: close, resume: resume, state: function () { return { on: on, stage: stage, shot: shot, seconds: len, me: me }; } };
+  window.Hero = { at: at, look: look, clear: clear, off: function () { if (me && me.root.parent) hide(); }, open: open, close: close, resume: resume, state: function () { return { on: on, stage: stage, shot: shot, seconds: len, me: me }; } };
 })();

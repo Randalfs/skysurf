@@ -199,7 +199,7 @@ html:not(.touch) #maps .map{flex:none}
   <div id="wname"></div>
   <div id="state">AIRBORNE</div>
   <div id="bar"><i id="prog"></i></div><div id="syncw" style="bottom:22px"><div id="sync"></div></div>
-  <div id="help">MOUSE aim &amp; steer · SPACE restart · R checkpoint<br>ESC pause · 1-9 knife · V finish · B gloves<br>F inspect · CLICK slash · M A/D keys · G theme</div>
+  <div id="help">MOUSE aim &amp; steer · SPACE restart · R checkpoint<br>ESC pause · 1-9 knife · V finish · B gloves<br>F inspect · CLICK slash · M A/D keys · G theme · C 3D view</div>
 </div>
 <div id="fin"><h2>FINISH!</h2><div id="ft"></div><p id="fb"></p><p>Press SPACE to run again</p></div>
 <div id="overlay">
@@ -229,6 +229,7 @@ html:not(.touch) #maps .map{flex:none}
       </div>
       <div class="mn-pane" data-pane="video">
         <div class="mn-field" id="qualBox"><span>Quality</span><select id="qualSel"><option value="auto">Auto (smooth)</option><option value="high">High</option><option value="med">Medium</option><option value="low">Low</option></select></div>
+        <label class="mn-field mn-check"><span>3D view (C)</span><input id="opt_3d" type="checkbox"><i></i></label>
         <label class="mn-field mn-check"><span>Head bob</span><input id="opt_bob" type="checkbox"><i></i></label>
         <label class="mn-field mn-check"><span>Fill whole screen (app)</span><input id="opt_fill" type="checkbox"><i></i></label>
         <p class="mn-note">Auto lowers resolution and effects when the frame rate drops.</p>
@@ -247,7 +248,7 @@ html:not(.touch) #maps .map{flex:none}
         <div class="mn-keys">
           <div><kbd>Mouse</kbd>aim &amp; steer</div><div><kbd>Space</kbd>restart run</div><div><kbd>M</kbd>A/D strafing mode</div><div><kbd>1-9</kbd><kbd>Wheel</kbd>switch knife</div>
           <div><kbd>F</kbd>inspect</div><div><kbd>V</kbd>next finish</div><div><kbd>B</kbd>next glove skin</div><div><kbd>Click</kbd>slash / stab</div><div><kbd>G</kbd>next theme</div>
-          <div><kbd>R</kbd>back to checkpoint</div><div><kbd>N</kbd>/<kbd>End</kbd> mute all</div><div><kbd>H</kbd>ghosts</div><div><kbd>J</kbd>minimap</div><div><kbd>Esc</kbd>pause</div><div><kbd>O</kbd>full screen</div>
+          <div><kbd>R</kbd>back to checkpoint</div><div><kbd>N</kbd>/<kbd>End</kbd> mute all</div><div><kbd>H</kbd>ghosts</div><div><kbd>J</kbd>minimap</div><div><kbd>C</kbd>3D view</div><div><kbd>Esc</kbd>pause</div><div><kbd>O</kbd>full screen</div>
         </div>
       </div>
       <div id="howTo" class="mn-pane" data-pane="how">
@@ -732,6 +733,7 @@ d.addEventListener('fullscreenchange',upd);d.addEventListener('webkitfullscreenc
 <script src="race/net.js?v=1"></script>
 <script src="race/race.js?v=1"></script>
 <script src="race/view.js?v=1"></script>
+<script src="view3d.js?v=1"></script>
 <script src="race/ui.js?v=1"></script>
 <script src="race/show.js?v=1"></script>
 <script src="tutorial_kids.js?v=1"></script>

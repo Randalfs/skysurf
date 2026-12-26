@@ -76,6 +76,7 @@
           cp.set(eye.x - fx * 250 - fz * 130, eye.y + 120, eye.z - fz * 250 + fx * 130); if (window.Hero) Hero.clear(cp);
           cam.position.copy(cp).lerp(tmp.set(eye.x, eye.y + 48, eye.z), k); cam.up.set(0, 1, 0);
           look.set(eye.x + fx * 900, eye.y - 200, eye.z + fz * 900).lerp(tmp.set(eye.x + fx * 40, eye.y + 25, eye.z + fz * 40), 1 - k); cam.lookAt(look); cam.fov = 56 + 18 * k;
+          if (window.View3D && View3D.on()) { cam.position.copy(cp).lerp(tmp.set(eye.x - fx * 262, eye.y + 110, eye.z - fz * 262), k); cam.lookAt(look.set(eye.x + fx * 900 * k, eye.y + 25 - 130 * k, eye.z + fz * 900 * k)); } /* 3D view: he stays in the picture */
           if (window.Hero) Hero.at(cam, performance.now());           /* your skater waits there; the camera dives into his head */
         }
         if (t >= 1 && !done) finishIntro();
