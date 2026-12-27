@@ -9,7 +9,7 @@
    to a point (null: back to the ride), s.spin() twirls his knife once, s.cheer(seconds) lets him celebrate. Skater.ready() says whether the model is there.
    s.dispose() when he is no longer needed. He is 58 units tall; forward is -z, up is +y, and his origin is on the ground under the board. */
 (function () {
-  var T = window.THREE, BASE = 'skater/', V = '?v=1', P = null, D = null, FEET = 16; /* a recorded position is 16 above the ground, see R in game.js */
+  var T = window.THREE, BASE = 'skater/', V = '?v=2', P = null, D = null, FEET = 16; /* a recorded position is 16 above the ground, see R in game.js */
   var JEANS = [null, 0x2b2f38, 0xb99c70, 0x59636f], SHOES = [null, 0xf0eee6, 0xe8b93c, 0x35c6c0]; /* null keeps the painted colour */
 
   /* ---------- loading ---------- */
