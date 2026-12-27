@@ -26,12 +26,7 @@
   var X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), q1 = new T.Quaternion(), M = new T.Matrix4(), M2 = new T.Matrix4(), pivot = new T.Vector3(), eye = new T.Vector3(), full = new T.Vector3();
 
   /* ---------- skaters without a knife ---------- */
-  var bareG = null;
-  function bare(S) { /* skater.js has already put the triangles of the knife at the end of the list: this copy of the shape stops before them */
-    if (!bareG) { var a = S.mesh.geometry, x = a.index.array, u = a.attributes.uv, i = 0, n; for (; i < x.length; i += 3) { var h = u.getX(x[i]) * 2048, v = (1 - u.getY(x[i])) * 2048; if (h < 230 && v > 402 && v < 462) break; }
-      bareG = new T.BufferGeometry(); for (n in a.attributes) bareG.setAttribute(n, a.attributes[n]); bareG.setIndex(a.index); bareG.setDrawRange(0, i); bareG.boundingSphere = a.boundingSphere; }
-    S.mesh.geometry = bareG; if (S.back) S.back.geometry = bareG;
-  }
+  function bare(S) { S.mesh.geometry = Skater._bare(); if (S.back) S.back.geometry = S.mesh.geometry; } /* skater.js keeps a copy of his shape that stops before the knife */
   function skater(color, key) { var S = Skater.make({ color: colorOf(color), key: key }); S.root.visible = false; group.add(S.root); S.bared = false; S.solid = null; return S; }
   function dress(S) { /* true when he can be shown */
     if (!S || !S.ready) return false; if (S.bared) return true; S.bared = true; if (!S.keep) bare(S);
@@ -47,7 +42,7 @@
     var m = S.mesh, a = m.geometry.attributes, n = a.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), i, k; S.root.updateMatrixWorld(true); m.skeleton.update();
     for (i = 0; i < n; i++) { v1.fromBufferAttribute(a.position, i); v2.fromBufferAttribute(a.normal, i).multiplyScalar(.2).add(v1); m.applyBoneTransform(i, v1); m.applyBoneTransform(i, v2); v2.sub(v1).normalize(); P[i * 3] = v1.x; P[i * 3 + 1] = v1.y; P[i * 3 + 2] = v1.z; N[i * 3] = v2.x; N[i * 3 + 1] = v2.y; N[i * 3 + 2] = v2.z; }
     var seen = new Map(), to = new Uint32Array(n), pp = [], nn = [], uu = [], idx = [], x = m.geometry.index.array, L = m.geometry.drawRange.count;
-    for (i = 0; i < n; i++) { var u = a.uv.getX(i), w = a.uv.getY(i); k = Math.round(P[i * 3] / 1.5) + ',' + Math.round(P[i * 3 + 1] / 1.5) + ',' + Math.round(P[i * 3 + 2] / 1.5) + ',' + Math.round(u * 14) + ',' + Math.round(w * 14); var j = seen.get(k); if (j === undefined) { seen.set(k, j = pp.length / 3); pp.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nn.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); uu.push(u, w); } to[i] = j; }
+    for (i = 0; i < n; i++) { var u = a.uv.getX(i), w = a.uv.getY(i); k = Math.round(P[i * 3] / 1.5) + ',' + Math.round(P[i * 3 + 1] / 1.5) + ',' + Math.round(P[i * 3 + 2] / 1.5) + ',' + Math.round(u * 28) + "," + Math.round(w * 28); var j = seen.get(k); if (j === undefined) { seen.set(k, j = pp.length / 3); pp.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nn.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); uu.push(u, w); } to[i] = j; }
     for (i = 0; i < L; i += 3) { var A = to[x[i]], B = to[x[i + 1]], C = to[x[i + 2]]; if (A !== B && B !== C && A !== C) idx.push(A, B, C); }
     var out = new T.BufferGeometry(); out.setAttribute('position', new T.Float32BufferAttribute(pp, 3)); out.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); out.setAttribute('uv', new T.Float32BufferAttribute(uu, 2)); out.setIndex(idx); return out;
   }

@@ -103,9 +103,8 @@
     puffs.forEach(function (s) { if (!s.visible) return; s.t += dt; var k = s.t / .7; if (k >= 1) { s.visible = false; return; } s.position.addScaledVector(s.v, dt); s.v.multiplyScalar(Math.exp(-3 * dt)); s.scale.setScalar(70 + 150 * k); s.material.opacity = (1 - k) * .9; });
   }
   /* nobody holds a knife here. Skater keeps its triangles at the end of the list (bare() in skater.js), so the drawing stops before them */
-  var plain = null;
   function disarm(s) {
-    if (!s.ready || s.free) return; s.free = true; var ge = s.mesh.geometry; if (!plain) { var x = ge.index.array, u = ge.attributes.uv, n = x.length, k; while (n) { k = x[n - 3]; var a = u.getX(k) * 2048, b = (1 - u.getY(k)) * 2048; if (!(a < 230 && b > 402 && b < 462)) break; n -= 3; } plain = new X.BufferGeometry(); for (k in ge.attributes) plain.setAttribute(k, ge.attributes[k]); plain.setIndex(ge.index); plain.setDrawRange(0, n); plain.boundingSphere = ge.boundingSphere; }
+    if (!s.ready || s.free) return; s.free = true; var plain = Skater._bare(); /* the copy of his shape that stops before the knife */
     [s.mesh, s.back, s.edge].forEach(function (m) { if (m) m.geometry = plain; });
   }
   function actor(col, key) { var s = Skater.make({ color: hex(col), key: key, solid: true }); s.root.scale.setScalar(1.4); ctx.scene.add(s.root); cast.push(s); return s; }

@@ -2,7 +2,7 @@
    Its words are in both languages (lang.js) and change at once when the other one is set. */
 (function () {
   var html = document.documentElement, MODE = null;
-  var ART = { family: 'img/mode_family.jpg', single: 'img/mode_single.jpg', multi: 'img/mode_online.jpg?v=2', hot: 'img/mode_local.jpg?v=2' };
+  var ART = { family: 'img/mode_family.jpg?v=2', single: 'img/mode_single.jpg', multi: 'img/mode_online.jpg?v=3', hot: 'img/mode_local.jpg?v=3' };
   Lang.add({
     mf_how: ['elige cómo jugar', 'choose how to play'], mf_fam: ['CARRERA FAMILIAR', 'FAMILY RACE'], mf_fam_s: ['Todos juntos, en directo', 'Everybody together, live'], mf_fam_go: ['¡JUGAR!', 'PLAY!'],
     mf_single: ['UN JUGADOR', 'SINGLE PLAYER'], mf_single_s: ['Mejora tu tiempo y gana a los fantasmas', 'Chase your best time and the world ghosts'], mf_single_go: ['JUGAR', 'PLAY'],
