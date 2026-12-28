@@ -30,12 +30,12 @@
   function lim(x, a, b) { return x < a ? a : x > b ? b : x; }
 
   /* ---------------------------------------------------------------- the recordings: fetched once, unpacked when a world starts */
+  function there(g) { return g === 'wood' ? !!(window.BayouSkate && BayouSkate.bank) : !!RAW[g]; }
   function file(g) {
-    if (g === 'wood') return Promise.resolve();
     return FILE[g] || (FILE[g] = new Promise(function (ok, no) {
       var n = 0; (function go() {
-        if (RAW[g]) return ok(); var s = document.createElement('script'); s.src = 'loco/skate_' + g + '.js?v=' + V;
-        s.onload = function () { if (RAW[g]) ok(); else no(new Error('empty')); }; s.onerror = function () { s.remove(); if (n < 3) setTimeout(go, [900, 2500, 6000][n++]); else no(new Error('not found')); }; document.head.appendChild(s);
+        if (there(g)) return ok(); var s = document.createElement('script'); s.src = g === 'wood' ? 'props/bayou_skate.js?v=1' /* the same number as in theme_bayou.js */ : 'loco/skate_' + g + '.js?v=' + V;
+        s.onload = function () { if (there(g)) ok(); else no(new Error('empty')); }; s.onerror = function () { s.remove(); if (n < 3) setTimeout(go, [900, 2500, 6000][n++]); else no(new Error('not found')); }; document.head.appendChild(s);
       })();
     }).catch(function (e) { FILE[g] = null; throw e; }));
   }
@@ -49,7 +49,7 @@
   function bank(ctx, g) {
     if (BANK[g]) return Promise.resolve(BANK[g]);
     return DECODED[g] || (DECODED[g] = file(g).then(function () {
-      if (g === 'wood') return window.BayouSkate && BayouSkate.bank ? BayouSkate.bank(ctx) : null;
+      if (g === 'wood') return BayouSkate.bank(ctx);
       var D = RAW[g]; return Promise.all(D.loops.map(function (l) { return decode(ctx, l[2]); }).concat([decode(ctx, D.hits[2])])).then(function (r) {
         var B = { hits: r.pop(), at: D.hits[1] }, x = B.hits.getChannelData(0), i = 0; r.forEach(function (b, k) { B[D.loops[k][0]] = endless(ctx, b, D.loops[k][1], D.lead); });
         while (i < x.length && Math.abs(x[i]) < .1) i++; B.off = i / B.hits.sampleRate - D.hits[0]; return B; /* some browsers put a little silence in front of an mp3, others do not */
