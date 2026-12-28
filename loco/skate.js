@@ -37,7 +37,7 @@
     galaxy: { ground: 'metal', rows: 4, light: 4, big: 8 },
     thunder: { ground: 'metal', rows: 4, light: 4, big: 8 },
     valorant: { ground: 'metal', rows: 4, light: 4, big: 8, tone: [top(2400, 1.5)], rate: 1.05 },
-    chrono: { ground: 'metal', rows: 4, light: 4, big: 8, tone: [top(2000, 2)], rate: 1.12 },
+    chrono: { ground: 'metal', rows: 4, light: 4, big: 8, tone: [top(2400, 1)], rate: 1.06, vol: .94 },
     /* no wheels. The deep notes get more air on top, or a phone, which has no bass, would hardly play them */
     winterpipe: { ground: 'snow' },
     woodland: { ground: 'grass', tufts: .36 },
