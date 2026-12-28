@@ -2,7 +2,7 @@
    a hoverboard over glowing glass. loco_hub.js starts it, tells it the speed and stops it.
    WORLDS below says what every world is made of and where the joints between its slabs are; MAPS does the same for the maps that have a look of their own. The sounds of one
    ground are one file, loco/skate_GROUND.js, fetched only when a world needs it. Riding: three stretches (slow, middle, fast) that blend into each other with the speed.
-   Knocks: the joints at the very moment the wheels pass them, and the landing. In the air only the wheels spin on, softly. The Moonlit Bayou has its own player, props/bayou_skate.js.
+   Knocks: the joints at the very moment the wheels pass them, and the landing. In the air only the wheels spin on, softly, and the hoverboard hums on. The Moonlit Bayou has its own player, props/bayou_skate.js.
    Wheels and snow are cut out of real recordings that are free for everybody (CC0, Freesound; the numbers stand in each sound file); the hoverboard is our own.
    Silence in one world: take its line out of WORLDS. */
 (function () {
@@ -21,7 +21,7 @@
     /* wheels on polished stone, tiles, asphalt, smooth plastic */
     skysurf: { ground: 'stone', rows: 4, light: 4, big: 8 },
     chess: { ground: 'stone', rows: 2, light: 2, big: 4, tone: [top(2200, 2)] },
-    glowcave: { ground: 'stone', rows: 4, light: 4, big: 8, tone: [top(2400, -2)], echo: [.21, .3] },
+    glowcave: { ground: 'stone', rows: 4, light: 4, big: 8, tone: [top(2400, -2)], echo: [.19, .16] },
     pantry: { ground: 'stone', rows: 2, light: 2, big: 4, tone: [top(1800, -2)], rate: .97 },
     hollow: { ground: 'stone', rows: 4, light: 4, big: 8, tone: [top(1700, -5), ['lowshelf', 260, 2]], rate: .9 },
     minecraft: { ground: 'stone', rows: 4, light: 4, big: 8, tone: [top(1700, -3)], rate: .92, vol: .95 },
@@ -31,24 +31,24 @@
     skatecity: { ground: 'concrete', pics: 20, on: { 4: 'wood', 10: 'stone', 11: 'metal', 12: 'metal', 13: 'metal', 14: 'stone' }, joints: { 4: [1 / 3, 2 / 3], 5: [.5], 11: [.5], 15: [.5] } },
     csgo: { ground: 'concrete', rows: 2, light: 2, big: 4 },
     skyhold: { ground: 'concrete', rows: 8, light: 8, big: 16, tone: [top(1800, -2)] },
-    andes: { ground: 'concrete', tone: [top(1700, -4)], rate: .96 },
     coast: { ground: 'concrete', tone: [top(1700, -4), ['lowshelf', 260, 2]], rate: .92 },
-    solar: { ground: 'concrete', tone: [top(1400, -5), ['lowshelf', 300, 3]], rate: .86 },
     /* wheels on metal */
     rust: { ground: 'metal', rows: 4, light: 4, big: 8 },
     galaxy: { ground: 'metal', rows: 4, light: 4, big: 8 },
     thunder: { ground: 'metal', rows: 4, light: 4, big: 8 },
     valorant: { ground: 'metal', rows: 4, light: 4, big: 8, tone: [top(2400, 1.5)], rate: 1.05 },
     chrono: { ground: 'metal', rows: 4, light: 4, big: 8, tone: [top(2000, 2)], rate: 1.12 },
-    /* no wheels */
+    /* no wheels. The deep notes get more air on top, or a phone, which has no bass, would hardly play them */
     winterpipe: { ground: 'snow' },
     woodland: { ground: 'grass', tufts: .36 },
     starrynight: { ground: 'grass', tufts: .5, tone: [top(1800, -3)], rate: 1.08 },
+    andes: { ground: 'grass', tufts: .3, tone: [top(1500, -2)], rate: .95 },
     synthwave: { ground: 'hover', rows: 8, big: 8, rate: 1.1224 },
-    rocketleague: { ground: 'hover', rows: 3, big: 3, rate: .9439 },
-    arcane: { ground: 'hover', rate: .8409 },
+    rocketleague: { ground: 'hover', rows: 3, big: 3, rate: .9439, tone: [top(700, 1)] },
+    arcane: { ground: 'hover', rate: .8409, tone: [top(650, 3)] },
     mushroommoon: { ground: 'hover', rate: 1.0595, tone: [top(900, 2)] },
-    overgrowth: { ground: 'hover', rate: .7937, tone: [top(900, -2)] }
+    overgrowth: { ground: 'hover', rate: .7937, tone: [top(600, 3)] },
+    solar: { ground: 'hover', rate: .7072, tone: [top(500, 4)] }
   };
   var MAPS = {
     surf_saltgarden: { ground: 'stone', rows: 1, light: 1, big: 2 },
@@ -56,15 +56,15 @@
     surf_nocturne: { ground: 'metal', rows: 1, light: 1, big: 2 }
   };
   /* how loud: riding, turning, wheels in the air, joints (light, strong), landing.  one: no front and back wheels, so one knock instead of two.
-     air: how much of the ride goes on while flying.  still: one steady note, whatever the speed */
+     fade: seconds it takes to come and go.  air: how much of the ride goes on while flying.  still: one steady note, whatever the speed */
   var KIT = {
     stone: { roll: .27, carve: .08, spin: .060, seam: .20, beam: .40, land: .24 },
     concrete: { roll: .28, carve: .10, spin: .060, seam: .22, beam: .42, land: .24 },
     metal: { roll: .28, carve: .09, spin: .060, seam: .22, beam: .44, land: .24 },
     wood: { roll: .29, carve: .10, spin: .060, seam: .24, beam: .50, land: .24 },
-    snow: { roll: .28, carve: .15, spin: 0, seam: .16, beam: 0, land: .26, one: true },
-    grass: { roll: .25, carve: .10, spin: 0, seam: .17, beam: 0, land: .24, one: true },
-    hover: { roll: .27, carve: .11, spin: 0, seam: .12, beam: .17, land: .28, one: true, air: .5, still: true }
+    snow: { roll: .28, carve: .15, spin: 0, seam: .16, beam: 0, land: .26, one: true, fade: .08 },
+    grass: { roll: .25, carve: .10, spin: 0, seam: .17, beam: 0, land: .24, one: true, fade: .08 },
+    hover: { roll: .27, carve: .11, spin: 0, seam: .12, beam: .17, land: .28, one: true, fade: .1, air: .5, still: true }
   };
   var RAW = window.SkateSounds = window.SkateSounds || {}, BANK = {}, FILE = {}, DECODED = {}, N = null, ac = null, last = {}, LEVEL = .55;
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -138,7 +138,7 @@
   function build(m) {
     var W = m.W, o = m.mix = ac.createGain(); o.gain.value = 0;
     (W.tone || []).forEach(function (t) { var f = ac.createBiquadFilter(); f.type = t[0]; f.frequency.value = t[1]; f.gain.value = t[2]; if (t[3]) f.Q.value = t[3]; o.connect(f); o = f; m.more.push(f); }); o.connect(m.out);
-    if (W.echo) { var d = ac.createDelay(1), g = ac.createGain(), q = ac.createBiquadFilter(); d.delayTime.value = W.echo[0]; g.gain.value = W.echo[1]; q.type = 'lowpass'; q.frequency.value = 1500; o.connect(d); d.connect(q); q.connect(g); g.connect(d); g.connect(m.out); m.more.push(d, q, g); }
+    if (W.echo) { var d = ac.createDelay(1), g = ac.createGain(), q = ac.createBiquadFilter(); d.delayTime.value = W.echo[0]; g.gain.value = W.echo[1]; q.type = 'lowpass'; q.frequency.value = 1200; o.connect(d); d.connect(q); q.connect(g); g.connect(d); g.connect(m.out); m.more.push(d, q, g); }
     ground(m, W.ground); m.spin = layer(m, m.cur.b, 'spin'); m.ready = true;
   }
   /* one knock: never the same recording twice in a row */
@@ -182,7 +182,7 @@
     }
     var x = lim((sp - .15) / .70, 0, 1) * 2, K = m.cur.k; x = Math.floor(x) + lim((x % 1 - .25) * 2, 0, 1); /* one stretch alone most of the time: two at once blur into a hiss */ m.press *= Math.exp(-dt * 5);
     if (K.air && m.up && gap >= 0) on = K.air; /* nothing touches the ground anyway */
-    var v = on * go * (.38 + .62 * sp) * (1 + .45 * m.press) * K.roll, k = K.air ? .1 : on < m.on ? .035 : .05, a = Math.max(0, Math.cos(Math.min(x, 1) * 1.5708)), c = x > 1 ? Math.sin((x - 1) * 1.5708) : 0, b = x < 1 ? Math.sin(x * 1.5708) : Math.cos((x - 1) * 1.5708), turn = K.carve * on * go * (.38 + .62 * sp) * Math.pow(lim(Math.abs(st.turn) * 1.7 - .08, 0, 1), 1.3), R = W.rate || 1; m.on = on;
+    var v = on * go * (.38 + .62 * sp) * (1 + .45 * m.press) * K.roll, k = K.fade || (on < m.on ? .035 : .05), a = Math.max(0, Math.cos(Math.min(x, 1) * 1.5708)), c = x > 1 ? Math.sin((x - 1) * 1.5708) : 0, b = x < 1 ? Math.sin(x * 1.5708) : Math.cos((x - 1) * 1.5708), turn = K.carve * on * go * (.38 + .62 * sp) * Math.pow(lim(Math.abs(st.turn) * 1.7 - .08, 0, 1), 1.3), R = W.rate || 1; m.on = on;
     for (g in m.set) { var S = m.set[g], y = S === m.cur ? 1 : 0; to(S.slow.g, y * v * a, t, k); to(S.mid.g, y * v * b, t, k); to(S.fast.g, y * v * c, t, k); to(S.carve.g, y * turn, t, .08); if (y) { to(S.slow.r, K.still ? R : R * (.86 + .85 * sp), t, .12); to(S.mid.r, K.still ? R : R * (.80 + .40 * sp), t, .12); to(S.fast.r, K.still ? R : R * (.84 + .18 * sp), t, .12); to(S.carve.r, .85 + .25 * sp, t, .15); } }
     /* wheels in the air: they slow down little by little */
     if (m.spin) to(m.spin.g, m.up && gap >= 0 ? K.spin * (.25 + .75 * sp) * Math.exp(-m.fly * .55) : 0, t, m.up ? .07 : .03), to(m.spin.r, lim(.75 + .45 * sp - m.fly * .07, .5, 1.2), t, .1);
