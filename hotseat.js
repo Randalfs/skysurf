@@ -1,6 +1,6 @@
 /* HOT SEAT: pass-and-play on one device, Trackmania Turbo rules (slowest player drives, time banks). */
 (function () {
-  var COLORS = ['#5ee7ff', '#ffd45e', '#ff7ad1', '#8dff7a', '#b48cff', '#ff9f5e', '#7aa8ff', '#ff6b6b'];
+  var COLORS = ['#fff', '#ffd45e', '#ff7ad1', '#8dff7a', '#b48cff', '#ff9f5e', '#7aa8ff', '#ff6b6b'];
   var S = null;             /* session */
   var root, card, hud, pollT = null;
 
@@ -17,33 +17,33 @@
   css.textContent = [
     '#hsRoot{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(4,6,14,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}',
     '#hsRoot.on{display:flex}',
-    '#hsRoot .hs-card{width:min(560px,100%);max-height:100%;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:18px 20px;border-radius:22px;background:linear-gradient(180deg,rgba(34,40,62,.97),rgba(14,17,30,.98));border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 70px rgba(0,0,0,.55);color:#eef3ff;font:14px/1.35 system-ui,-apple-system,sans-serif}',
+    '#hsRoot .hs-card{width:min(560px,100%);max-height:100%;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:18px 20px;border-radius:10px;background:rgba(18,18,21,.98);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 70px rgba(0,0,0,.55);color:#eef3ff;font:14px/1.35 system-ui,-apple-system,sans-serif}',
     '#hsRoot h2{margin:0;font:900 italic 26px/1 system-ui,-apple-system,sans-serif;letter-spacing:.02em}',
     '#hsRoot .hs-sub{color:rgba(238,243,255,.6);font-size:11px;letter-spacing:.16em;text-transform:uppercase}',
     '#hsRoot .hs-players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
-    '#hsRoot .hs-p{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}',
+    '#hsRoot .hs-p{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}',
     '#hsRoot .hs-dot{width:12px;height:12px;border-radius:50%;flex:none}',
     '#hsRoot input{flex:1;min-width:0;background:none;border:0;color:#fff;font:700 15px system-ui;outline:none;text-transform:uppercase}',
     '#hsRoot .hs-x{background:none;border:0;color:rgba(255,255,255,.5);font-size:18px;width:28px;height:28px}',
     '#hsRoot .hs-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}',
     '#hsRoot .hs-row>span{font-size:11px;letter-spacing:.14em;color:rgba(238,243,255,.6);text-transform:uppercase;width:84px}',
-    '#hsRoot .hs-seg{display:flex;flex:1;gap:4px;padding:3px;border-radius:12px;background:rgba(255,255,255,.05)}',
+    '#hsRoot .hs-seg{display:flex;flex:1;gap:4px;padding:3px;border-radius:6px;background:rgba(255,255,255,.05)}',
     '#hsRoot .hs-seg button{flex:1;min-height:36px;border:0;border-radius:9px;background:none;color:rgba(238,243,255,.7);font:800 12px system-ui}',
-    '#hsRoot .hs-seg button.on{background:linear-gradient(180deg,#7defff,#2fc6e8);color:#062430}',
+    '#hsRoot .hs-seg button.on{background:#fff;color:#0e0e10}',
     '#hsRoot .hs-btns{display:flex;gap:8px}',
-    '#hsRoot .hs-go{flex:1;min-height:50px;border:0;border-radius:14px;background:linear-gradient(180deg,#ffe27a,#f5c23a);color:#1b1400;font:900 italic 20px system-ui;letter-spacing:.04em;box-shadow:0 6px 20px rgba(245,194,58,.35)}',
-    '#hsRoot .hs-ghost{min-height:50px;padding:0 16px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#eef3ff;font:800 12px system-ui;letter-spacing:.08em;text-transform:uppercase}',
-    '#hsRoot .hs-add{min-height:40px;border-radius:12px;border:1px dashed rgba(255,255,255,.25);background:none;color:rgba(238,243,255,.75);font:700 12px system-ui;letter-spacing:.08em}',
+    '#hsRoot .hs-go{flex:1;min-height:50px;border:0;border-radius:6px;background:#fff;color:#0e0e10;font:700 17px system-ui}',
+    '#hsRoot .hs-ghost{min-height:50px;padding:0 16px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#eef3ff;font:800 12px system-ui;letter-spacing:.08em;text-transform:uppercase}',
+    '#hsRoot .hs-add{min-height:40px;border-radius:6px;border:1px dashed rgba(255,255,255,.25);background:none;color:rgba(238,243,255,.75);font:700 12px system-ui;letter-spacing:.08em}',
     '#hsRoot table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}',
     '#hsRoot td{padding:6px 6px;border-top:1px solid rgba(255,255,255,.07);white-space:nowrap}',
     '#hsRoot td.n{width:100%;font-weight:800;overflow:hidden;text-overflow:ellipsis;max-width:0}',
     '#hsRoot td.r{text-align:right;color:rgba(238,243,255,.8)} #hsRoot td.pts{text-align:right;font-weight:900;color:#ffd45e}',
-    '#hsRoot tr.me td{background:rgba(94,231,255,.1)}',
+    '#hsRoot tr.me td{background:rgba(255,255,255,.1)}',
     '#hsRoot .hs-big{font:900 italic clamp(28px,8vmin,44px)/1 system-ui;letter-spacing:.02em}',
-    '#hsHud{position:fixed;left:max(14px,var(--sal,0px));top:max(14px,var(--sat,0px));z-index:45;display:none;width:min(300px,42vw);padding:8px 12px 9px;border-radius:12px;background:rgba(8,12,24,.78);border:1px solid rgba(255,255,255,.14);border-left:5px solid var(--pc,#5ee7ff);color:#fff;font:800 12px system-ui;letter-spacing:.05em;pointer-events:none;box-sizing:border-box}',
+    '#hsHud{position:fixed;left:max(14px,var(--sal,0px));top:max(14px,var(--sat,0px));z-index:45;display:none;width:min(300px,42vw);padding:8px 12px 9px;border-radius:6px;background:rgba(8,12,24,.78);border:1px solid rgba(255,255,255,.14);border-left:5px solid var(--pc,#fff);color:#fff;font:800 12px system-ui;letter-spacing:.05em;pointer-events:none;box-sizing:border-box}',
     '#hsHud.on{display:block} #hsHud .r1{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap} #hsHud .nm{overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}',
     '#hsHud .t{color:#ffd45e;font:800 16px ui-monospace,monospace;font-variant-numeric:tabular-nums} #hsHud.low .t{color:#ff6b6b}',
-    '#hsHud .bar{margin:6px 0 5px;height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden} #hsHud .bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--pc,#5ee7ff),#ffd45e);transition:width .12s linear}',
+    '#hsHud .bar{margin:6px 0 5px;height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden} #hsHud .bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--pc,#fff),#ffd45e);transition:width .12s linear}',
     '#hsHud.low .bar i{background:linear-gradient(90deg,#ff6b6b,#ffb25e)} #hsHud .tg{opacity:.8;font-size:11px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '#hsHud.last{border-left-color:#ff6b6b;animation:hsPulse 1s ease-in-out infinite} @keyframes hsPulse{50%{box-shadow:0 0 0 3px rgba(255,107,107,.55)}}',
     'html.hs-last #tc .rest,html.hs-last #tc .resp{display:none!important}',
@@ -186,7 +186,7 @@
     show('<div><div class="hs-sub">' + (why === 'out' ? 'bank empty' : 'out of last place!') + '</div><div class="hs-big">' + head + '</div></div>' +
       standingsRows(S.players.indexOf(p)) +
       (done ? '<div class="hs-btns"><button class="hs-ghost" type="button" data-quit>Menu</button><button class="hs-go" type="button" data-again>REMATCH</button></div>'
-        : '<div class="hs-sub">Slowest player now · pass the device to</div><div class="hs-btns"><button class="hs-ghost" type="button" data-quit>End game</button><button class="hs-go" type="button" data-next style="color:#1b1400">' + esc(nxt.name) + ' →</button></div>'));
+        : '<div class="hs-sub">Slowest player now · pass the device to</div><div class="hs-btns"><button class="hs-ghost" type="button" data-quit>End game</button><button class="hs-go" type="button" data-next style="color:#0e0e10">' + esc(nxt.name) + ' →</button></div>'));
     if (done) { card.querySelector('[data-again]').onclick = begin; card.querySelector('[data-quit]').onclick = quit; podium(); }
     else { card.querySelector('[data-next]').onclick = turnCard; card.querySelector('[data-quit]').onclick = quit; }
   }

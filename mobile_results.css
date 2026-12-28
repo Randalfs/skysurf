@@ -11,11 +11,11 @@ html.touch #fin {
   transform: translateY(-50%); z-index: 70;
   flex-direction: column; justify-content: center; align-items: stretch; gap: 6px;
   padding: 14px 16px; box-sizing: border-box; overflow: hidden;
-  background: rgba(16, 14, 32, .92); border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, .5); font-style: italic;
+  background: rgba(18, 18, 21, .94); border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px;
+  font-style: normal;
   pointer-events: none; text-align: center;
 }
-html.touch #fin h2 { font-size: clamp(26px, 7vh, 40px); line-height: 1; margin: 0; color: #ffe45e; }
+html.touch #fin h2 { font-size: clamp(26px, 7vh, 40px); line-height: 1; margin: 0; color: #fff; }
 html.touch #fin #ft { font-size: clamp(26px, 8vh, 44px); line-height: 1.05; color: #fff; }
 html.touch #fin #fb { font-size: 15px; font-weight: 700; margin: 0; color: #7ff5a0; font-family: system-ui, sans-serif; font-style: normal; letter-spacing: .5px; }
 html.touch #fin > p:not(#fb) { display: none !important; }
@@ -27,19 +27,19 @@ html.touch #fin .mr-actions {
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 html.touch #fin .mr-btn {
-  min-height: 56px; padding: 0 10px; border-radius: 12px; cursor: pointer;
-  font: 400 22px/1 Impact, 'Arial Black', sans-serif; font-style: italic; letter-spacing: 2px;
+  min-height: 56px; padding: 0 10px; border-radius: 8px; cursor: pointer;
+  font: 700 17px/1 system-ui, sans-serif; letter-spacing: -.01em;
   color: #fff; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .25);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none;
   transition: transform .12s ease;
 }
 html.touch #fin .mr-btn:active { transform: scale(.96); }
-html.touch #fin .mr-restart { background: #ffe45e; color: #1a1030; border-color: #ffe45e; box-shadow: 0 8px 22px rgba(255, 228, 94, .3); }
+html.touch #fin .mr-restart { background: #fff; color: #0e0e10; border-color: #fff; }
 
 /* ---------- leaderboard / score entry (#lb) ---------- */
 /* full screen when opened from the menu (no finish card); left column when a run just finished */
 html.touch #lb {
-  inset: 0 !important; top: 0 !important; left: 0 !important; bottom: 0 !important; right: auto !important;
+  inset: 0 !important; top: 0 !important; left: 0 !important; bottom: 0 !important; right: 0 !important; align-items: center !important;
   width: auto !important; height: auto !important; padding: 8px !important;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif !important;
   -webkit-tap-highlight-color: transparent;
@@ -49,11 +49,11 @@ html.touch body:has(#fin[style*="flex"]) #lb { right: auto !important; width: 58
 html.touch #lb > div {
   width: min(100%, 720px) !important; max-width: 100% !important; min-width: 0 !important;
   max-height: calc(100% - 8px) !important; box-sizing: border-box; overflow: hidden;
-  padding: 12px 16px !important; border-width: 2px !important; border-radius: 12px !important;
+  padding: 12px 16px !important; border-width: 1px !important; border-radius: 8px !important;
   display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) !important;
   gap: 6px 16px !important; align-content: center !important; align-items: start;
 }
-html.touch #lbT { grid-column: 1 / -1; font-size: 18px !important; letter-spacing: 2px !important; margin: 0 !important; }
+html.touch #lbT { grid-column: 1 / -1; font-size: 18px !important; letter-spacing: -.02em !important; margin: 0 !important; }
 html.touch #lbS { grid-column: 1; font-size: 12px !important; line-height: 1.35 !important; margin: 0 !important; opacity: .8 !important; }
 html.touch #lbE { grid-column: 1; margin: 0 !important; }
 html.touch #lbE > div:first-child { font-size: 13px; margin-bottom: 4px !important; }
@@ -63,8 +63,8 @@ html.touch #lbN {
 }
 html.touch #lbOk {
   width: 84px !important; min-height: 48px; padding: 0 !important; font-size: 17px !important;
-  vertical-align: middle; border: 0; border-radius: 8px; background: #ffe45e; color: #1a1030;
-  font-family: Impact, 'Arial Black', sans-serif !important; letter-spacing: 1px; cursor: pointer;
+  vertical-align: middle; border: 0; border-radius: 8px; background: #fff; color: #0e0e10;
+  font-family: system-ui, sans-serif !important; font-weight: 700 !important; cursor: pointer;
 }
 html.touch #lbOk:disabled { opacity: .5; }
 html.touch #lbM { min-height: 0 !important; font-size: 12px !important; margin-top: 2px !important; }
@@ -77,10 +77,10 @@ html.touch #lbL > div > span:last-child { font-variant-numeric: tabular-nums; }
 html.touch #lb > div > div:last-child { grid-column: 1; margin: 0 !important; text-align: left !important; }
 html.touch #lbX {
   min-width: 120px; min-height: 48px; padding: 0 18px !important; font-size: 16px !important; cursor: pointer;
-  border-radius: 8px; border: 2px solid #ffe45e !important; background: transparent; color: #ffe45e;
-  font-family: Impact, 'Arial Black', sans-serif !important; letter-spacing: 2px;
+  border-radius: 8px; border: 0 !important; background: #fff; color: #0e0e10;
+  font-family: system-ui, sans-serif !important; font-weight: 700 !important;
 }
-html.touch #lbX:active { background: rgba(255, 228, 94, .15); }
+html.touch #lbX:active { opacity: .85; }
 
 /* ---------- ghost toast (ghost.js, fixed bottom centre) ---------- */
 html.touch div[style*="99998"] {

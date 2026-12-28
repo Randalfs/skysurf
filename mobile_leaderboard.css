@@ -8,7 +8,7 @@ html.touch #lb {
   align-items: flex-start !important;
   justify-content: center !important;
   padding: max(6px, var(--sat)) max(8px, var(--sar)) max(6px, env(safe-area-inset-bottom)) max(8px, var(--sal));
-  background: rgba(14, 6, 36, .9) !important;
+  background: rgba(8, 8, 10, .84) !important;
   overflow: hidden;
   touch-action: manipulation;
 }
@@ -18,8 +18,8 @@ html.touch #lb > div {
   max-height: 100%;  /* #lb is fixed inset:0, so this already excludes the safe-area padding */
   box-sizing: border-box;
   padding: 10px 14px 10px !important;
-  border-width: 2px !important;
-  border-radius: 12px !important;
+  border-width: 1px !important;
+  border-radius: 8px !important;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -28,7 +28,7 @@ html.touch #lb > div {
 /* ---- title + subtitle: one line each ---- */
 html.touch #lbT {
   font-size: 17px !important;
-  letter-spacing: 2px !important;
+  letter-spacing: -.02em !important;
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -75,9 +75,9 @@ html.touch #lbOk {
   font-size: 16px !important;
   padding: 0 16px !important;
   border-radius: 8px;
-  border: 2px solid #ffe45e;
-  background: #ffe45e;
-  color: #1b0f3a;
+  border: 2px solid #fff;
+  background: #fff;
+  color: #0e0e10;
   font-weight: 700 !important;
   touch-action: manipulation;
 }
@@ -105,8 +105,7 @@ html.touch .mlb-chips button {
   background: rgba(255, 255, 255, .06);
   color: rgba(255, 255, 255, .85);
   font: 700 11px/1.15 system-ui, -apple-system, sans-serif;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   cursor: pointer;
   overflow: hidden;
   white-space: normal;
@@ -115,10 +114,10 @@ html.touch .mlb-chips button {
   -webkit-tap-highlight-color: transparent;
 }
 html.touch .mlb-chips button.on {
-  background: rgba(45, 226, 230, .2);
-  border-color: #2de2e6;
+  background: rgba(255,255,255, .2);
+  border-color: #fff;
   color: #fff;
-  box-shadow: inset 0 -2px 0 #2de2e6;
+  box-shadow: inset 0 -2px 0 #fff;
 }
 
 /* ---- top 10 list: two columns of five in landscape ---- */
@@ -162,9 +161,9 @@ html.touch #lbX {
   font-size: 15px !important;
   padding: 0 20px !important;
   border-radius: 8px;
-  border: 2px solid rgba(255, 228, 94, .8);
-  background: rgba(255, 228, 94, .12);
-  color: #ffe45e;
+  border: 0;
+  background: #fff;
+  color: #0e0e10;
   font-weight: 700;
   touch-action: manipulation;
 }

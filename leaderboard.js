@@ -44,11 +44,11 @@
   var el = null;
   function panel() {
     if (el) return el; el = document.createElement('div'); el.id = 'lb';
-    el.style.cssText = 'position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(14,6,36,.78);font-family:"Courier New",monospace;color:#fff';
-    el.innerHTML = '<div style="min-width:min(92vw,460px);background:#1b0f3a;border:3px solid #ffe45e;border-radius:10px;padding:20px 26px;box-shadow:0 0 40px #ffe45e55">' +
-      '<div id="lbT" style="font-size:22px;color:#ffe45e;text-align:center;letter-spacing:3px"></div><div id="lbS" style="text-align:center;font-size:13px;opacity:.7;margin:4px 0 10px"></div>' +
-      '<div id="lbE" style="display:none;text-align:center;margin-bottom:10px"><div style="color:#7ff5a0;margin-bottom:6px">NEW HIGH SCORE! ENTER YOUR NAME</div><input id="lbN" maxlength="12" autocomplete="off" spellcheck="false" style="font:inherit;font-size:22px;text-transform:uppercase;text-align:center;width:11em;background:#000;color:#ffe45e;border:2px solid #ffe45e;padding:4px"> <button id="lbOk" style="font:inherit;font-size:16px;padding:7px 12px;cursor:pointer">OK</button><div id="lbM" style="color:#ff7a7a;font-size:13px;min-height:16px;margin-top:4px"></div></div>' +
-      '<div id="lbL" style="font-size:16px;line-height:1.55"></div><div style="text-align:center;margin-top:12px"><button id="lbX" style="font:inherit;padding:6px 16px;cursor:pointer">CLOSE</button></div></div>';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(8,8,10,.78);font-family:system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;color:#fff';
+    el.innerHTML = '<div style="min-width:min(92vw,460px);background:#141417;border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:22px 26px">' +
+      '<div id="lbT" style="font-size:22px;font-weight:800;color:#fff;letter-spacing:-.02em"></div><div id="lbS" style="font-size:13px;opacity:.6;margin:4px 0 12px"></div>' +
+      '<div id="lbE" style="display:none;text-align:center;margin-bottom:10px"><div style="color:#7ff5a0;margin-bottom:6px">New high score. Enter your name</div><input id="lbN" maxlength="12" autocomplete="off" spellcheck="false" style="font:inherit;font-size:22px;text-transform:uppercase;text-align:center;width:11em;background:#000;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:6px"> <button id="lbOk" style="font:inherit;font-size:16px;padding:7px 12px;cursor:pointer">OK</button><div id="lbM" style="color:#ff7a7a;font-size:13px;min-height:16px;margin-top:4px"></div></div>' +
+      '<div id="lbL" style="font-size:16px;line-height:1.55"></div><div style="text-align:center;margin-top:12px"><button id="lbX" style="font:700 15px system-ui;width:100%;min-height:44px;border:0;border-radius:6px;background:#fff;color:#0e0e10;cursor:pointer">Close</button></div></div>';
     document.body.appendChild(el);
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }); });
     el.querySelector('#lbX').onclick = close; return el;
@@ -61,7 +61,7 @@
   /* show the board; if ms is given and it makes the top 10, ask for a name first */
   function show(map, mapName, ms, theme) {
     var p = panel(); p.style.display = 'flex'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
-    p.querySelector('#lbT').textContent = 'TOP 10 · ' + mapName; p.querySelector('#lbS').textContent = online ? 'WORLDWIDE' : 'LOCAL (leaderboard server not configured)';
+    p.querySelector('#lbT').textContent = 'Top 10 · ' + mapName; p.querySelector('#lbS').textContent = online ? 'Worldwide' : 'LOCAL (leaderboard server not configured)';
     p.querySelector('#lbE').style.display = 'none'; p.querySelector('#lbL').innerHTML = 'loading…';
     getBoard(map).then(function (res) {
       var rows = res.rows;

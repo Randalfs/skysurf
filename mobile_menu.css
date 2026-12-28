@@ -20,11 +20,11 @@ html.touch #maps { flex: 1 1 auto; min-height: 0; width: 100% !important; max-wi
 /* bottom bar: PLAY + icon buttons */
 html.touch .pm-bar { display: flex; gap: 8px; align-items: stretch; width: 100%; flex: none; }
 html.touch #overlay #go { position: static !important; flex: 1 1 auto; min-width: 0; width: auto !important; margin: 0 !important; min-height: 52px; padding: 0 18px !important;
-  display: flex !important; align-items: center; justify-content: center; border-radius: 16px !important; box-shadow: 0 6px 20px rgba(0,0,0,.35) !important; }
-html.touch #overlay #go span { font-size: 26px !important; line-height: 1 !important; }
+  display: flex !important; align-items: center; justify-content: center; border-radius: 8px !important; box-shadow: none !important; }
+html.touch #overlay #go span { font-size: 20px !important; line-height: 1 !important; }
 html.touch #overlay #go small { display: none !important; }
-html.touch .pm-bar .pm-ic { flex: none; width: 52px; min-height: 52px; padding: 0 !important; margin: 0 !important; border-radius: 16px !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  background: linear-gradient(180deg, rgba(34,40,62,.78), rgba(14,17,30,.82)) !important; border: 1px solid rgba(255,255,255,.16) !important; color: #eef3ff !important; font: 700 8px/1 system-ui !important; letter-spacing: .08em; text-transform: uppercase; }
+html.touch .pm-bar .pm-ic { flex: none; width: 52px; min-height: 52px; padding: 0 !important; margin: 0 !important; border-radius: 8px !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: rgba(18,18,21,.82) !important; border: 1px solid rgba(255,255,255,.16) !important; color: #eef3ff !important; font: 600 9.5px/1 system-ui !important; letter-spacing: 0; }
 html.touch .pm-bar .pm-ic .bc-ico { width: 20px; height: 20px; }
 html.touch .mn-left > .mn-row { display: none !important; }
 
@@ -43,8 +43,8 @@ html.touch .mn-right #mwStrip { max-height: 26vh; }
 html.touch .mn-right #mwStrip img, html.touch .mn-right #mwStrip canvas { max-height: 18vh; object-fit: cover; }
 html.touch .mn-right .mn-field span { font-size: 10px !important; }
 html.touch .mn-right select { width: 100% !important; min-height: 40px; font-size: 14px !important; }
-html.touch .pm-close { position: absolute; top: max(8px, var(--sat)); right: max(14px, var(--sar)); width: 44px; height: 44px; border-radius: 14px;
-  background: linear-gradient(180deg, rgba(34,40,62,.9), rgba(14,17,30,.9)); border: 1px solid rgba(255,255,255,.18); color: #fff; font: 700 22px/1 system-ui; z-index: 2; }
+html.touch .pm-close { position: absolute; top: max(8px, var(--sat)); right: max(14px, var(--sar)); width: 44px; height: 44px; border-radius: 8px;
+  background: rgba(18,18,21,.9); border: 1px solid rgba(255,255,255,.18); color: #fff; font: 700 22px/1 system-ui; z-index: 2; }
 html.touch.pm-sheet #muteBtn, html.touch.pm-sheet #fsBtn, html.touch.pm-sheet #inpSw { display: none !important; }
 
 /* top-right icons and the phone/PC switch stay in the header row */
@@ -65,11 +65,11 @@ html.touch #inpSw { top: max(10px, var(--sat)) !important; bottom: auto !importa
 html.touch .pm-theme { display: flex; gap: 6px; width: 100%; flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
 html.touch .pm-theme::-webkit-scrollbar { display: none; }
 html.touch .pm-theme:empty { display: none; }
-html.touch .pm-theme button { flex: none; display: flex; align-items: center; gap: 6px; height: 38px; min-width: 44px; padding: 0 12px 0 4px; border-radius: 12px; scroll-snap-align: center;
+html.touch .pm-theme button { flex: none; display: flex; align-items: center; gap: 6px; height: 38px; min-width: 44px; padding: 0 12px 0 4px; border-radius: 6px; scroll-snap-align: center;
   border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: rgba(238,243,255,.7);
-  font: 800 11px/1 system-ui, -apple-system, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-html.touch .pm-theme button img { width: 30px; height: 30px; border-radius: 9px; object-fit: cover; flex: none; }
-html.touch .pm-theme button.on { color: #eef3ff; border-color: rgba(125,239,255,.9); background: rgba(94,231,255,.16); box-shadow: 0 0 0 1px rgba(125,239,255,.5) inset; }
+  font: 600 13px/1 system-ui, -apple-system, sans-serif; letter-spacing: 0; white-space: nowrap; }
+html.touch .pm-theme button img { width: 30px; height: 30px; border-radius: 4px; object-fit: cover; flex: none; }
+html.touch .pm-theme button.on { color: #eef3ff; border-color: rgba(255,255,255,.9); background: rgba(255,255,255,.16); box-shadow: 0 0 0 1px rgba(255,255,255,.5) inset; }
 @media (orientation: landscape) and (max-height: 420px) {
   html.touch .mn-left { gap: 7px; }
   html.touch .pm-theme button { height: 34px; }

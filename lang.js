@@ -32,7 +32,7 @@
   function watch() { ROOTS.forEach(hook); new MutationObserver(function () { ROOTS.forEach(hook); }).observe(D.body, { childList: true }); }
   if (D.body) watch(); else addEventListener('DOMContentLoaded', watch);
 
-  dom('#psBox', { PAUSED: 'PAUSA', Time: 'Tiempo', Speed: 'Velocidad', Best: 'Récord', RESUME: 'SEGUIR', Restart: 'Reiniciar', Menu: 'Menú', REPLAY: 'REPETICIÓN', Space: 'Espacio', Enter: 'Intro' });
+  dom('#psBox', { Paused: 'Pausa', Time: 'Tiempo', Speed: 'Velocidad', Best: 'Récord', Resume: 'Seguir', Restart: 'Reiniciar', Menu: 'Menú', REPLAY: 'REPETICIÓN', Space: 'Espacio', Enter: 'Intro' });
   dom('#rot', { 'Turn your phone sideways to surf ↻': 'Gira el móvil para jugar' });
   dom('#inpSw', { Phone: 'Móvil', PC: 'PC' });
 
@@ -43,14 +43,14 @@
   /* ---------- the choice ---------- */
   var css = D.createElement('style'); css.textContent = [
     '#lgScr{position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,7vh,56px);padding:max(16px,var(--sat,0px)) max(20px,var(--sar,0px)) max(16px,env(safe-area-inset-bottom)) max(20px,var(--sal,0px));box-sizing:border-box;overflow:hidden;color:#fff;background:#2a1a58 center/cover;transition:opacity .38s ease,transform .38s ease;-webkit-user-select:none;user-select:none;touch-action:manipulation}',
-    '#lgScr:before{content:"";position:absolute;inset:0;background:radial-gradient(90% 80% at 50% 45%,rgba(22,12,60,.35),rgba(14,8,40,.82))}#lgScr>*{position:relative}',
+    '#lgScr:before{content:"";position:absolute;inset:0;background:radial-gradient(90% 80% at 50% 45%,rgba(10,10,12,.4),rgba(10,10,12,.84))}#lgScr>*{position:relative}',
     '#lgScr.bye{opacity:0;transform:scale(1.06);pointer-events:none}html.lg-on #modeScr{display:none!important}',
     '#lgScr b{font-size:clamp(110px,min(30vh,42vw),260px);line-height:1}',
     '#lgScr div{display:flex;gap:clamp(16px,3.4vw,40px);width:min(860px,100%);justify-content:center}',
-    '#lgScr button{flex:1 1 0;min-width:0;min-height:clamp(96px,34vh,210px);border:0;border-radius:clamp(22px,5vh,38px);cursor:pointer;font:900 clamp(34px,min(6.6vw,14vh),82px)/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.02em;color:#231046;background:linear-gradient(180deg,#fff3a8,#ffd23e 55%,#ffb52e);box-shadow:0 9px 0 #c97a10,0 22px 50px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.8);animation:lgIn .55s cubic-bezier(.2,1.4,.4,1) both;transition:transform .1s,box-shadow .1s}',
-    '#lgScr button+button{background:linear-gradient(180deg,#d6fbff,#5fdcff 55%,#35bdf5);box-shadow:0 9px 0 #1477ad,0 22px 50px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.8);animation-delay:.09s}',
-    '#lgScr button:active{transform:translateY(7px);box-shadow:0 2px 0 #7a4a10,0 8px 20px rgba(0,0,0,.4)}#lgScr button:focus-visible{outline:5px solid #fff;outline-offset:4px}@keyframes lgIn{from{opacity:0;transform:translateY(40px) scale(.9)}}',
-    '@media (orientation:portrait){#lgScr div{flex-direction:column}#lgScr button{flex:none;min-height:130px}}@media (prefers-reduced-motion:reduce){#lgScr button{animation:none}}'
+    '#lgScr button{flex:1 1 0;min-width:0;min-height:clamp(84px,22vh,130px);border:0;border-radius:10px;cursor:pointer;font:700 clamp(26px,min(4.2vw,9vh),48px)/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.02em;color:#0e0e10;background:#fff;animation:lgIn .55s cubic-bezier(.2,1.4,.4,1) both;transition:transform .1s,box-shadow .1s}',
+    '#lgScr button+button{animation-delay:.09s}',
+    '#lgScr button:active{transform:scale(.98)}#lgScr button:focus-visible{outline:3px solid #fff;outline-offset:4px}@keyframes lgIn{from{opacity:0;transform:translateY(40px) scale(.9)}}',
+    '@media (orientation:portrait){#lgScr div{flex-direction:column}#lgScr button{flex:none;min-height:88px}}@media (prefers-reduced-motion:reduce){#lgScr button{animation:none}}'
   ].join('\n'); D.head.appendChild(css);
   var scr = null;
   function ask() {
