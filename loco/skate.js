@@ -2,7 +2,7 @@
    WORLDS below says what every world is made of and where the joints between its slabs are. The sounds of one ground are one file, loco/skate_GROUND.js, fetched
    only when a world needs it. Rolling: three stretches (slow, middle, fast) that blend into each other with the speed. Knocks: the joints at the very moment
    the wheels pass them, and the landing. In the air only the wheels spin on, softly. The Moonlit Bayou has its own player, props/bayou_skate.js.
-   All of it is made from recordings that are free for everybody (CC0: Kenney, OpenGameArt). Silence in one world: take its line out of WORLDS. */
+   All of it is cut out of recordings of real skateboards that are free for everybody (CC0, Freesound; the numbers stand in each sound file). Silence in one world: take its line out of WORLDS. */
 (function () {
   'use strict';
   if (window.Skate) return;
@@ -40,11 +40,11 @@
     }).catch(function (e) { FILE[g] = null; throw e; }));
   }
   function decode(ctx, b64) { return new Promise(function (ok, no) { var s = atob(b64), u = new Uint8Array(s.length), i; for (i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); var p = ctx.decodeAudioData(u.buffer, ok, no); if (p && p.catch) p.catch(no); }); }
-  /* one endless stretch: cut to its exact length, its end blended into its beginning, and spread to left and right */
+  /* one endless stretch: cut to its exact length, its end blended into its beginning. The recording itself stays in the middle; a softer copy of another moment, opposite on both sides, makes it wide and vanishes on a phone with one speaker */
   function endless(ctx, b, sec, lead) {
     var x = b.getChannelData(0), r = b.sampleRate, n = Math.round(sec * r), a = Math.round(lead * r), f = Math.round(.03 * r), y = new Float32Array(n), i, k, o = ctx.createBuffer(2, n, r), L = o.getChannelData(0), R = o.getChannelData(1);
     for (i = 0; i < n; i++) y[i] = x[a + i] || 0; for (i = 0; i < f; i++) { k = i / f; y[i] = y[i] * k + (x[a + n + i] || 0) * (1 - k); }
-    k = Math.round(n * .47); for (i = 0; i < n; i++) { L[i] = y[i] * .93 + y[(i + k) % n] * .37; R[i] = y[i] * .37 + y[(i + k) % n] * .93; } return o;
+    k = Math.round(n * .47); for (i = 0; i < n; i++) { f = y[(i + k) % n] * .3; L[i] = y[i] + f; R[i] = y[i] - f; } return o;
   }
   function bank(ctx, g) {
     if (BANK[g]) return Promise.resolve(BANK[g]);
@@ -130,7 +130,7 @@
       if (m.up) { m.fly += dt; m.high = Math.max(m.high, gap); } else { /* the game reports long flights itself (land); this is the touch after a short one */
         if (m.fly > .11 && !m.landed && st.air < .2) { m.touch = t; if (m.fly < .24) both('seam', .16 + .12 * sp, t + .004, sp, true); else hit('land', .16 + .22 * m.fly, t + .002, rnd(.98, 1.08), rnd(-.1, .1)); } m.fly = m.high = 0; }
     }
-    m.landed = false; var x = lim((sp - .15) / .70, 0, 1) * 2, K = m.cur.k; m.press *= Math.exp(-dt * 5);
+    m.landed = false; var x = lim((sp - .15) / .70, 0, 1) * 2, K = m.cur.k; x = Math.floor(x) + lim((x % 1 - .25) * 2, 0, 1); /* one stretch alone most of the time: two at once blur into a hiss */ m.press *= Math.exp(-dt * 5);
     var v = on * go * (.38 + .62 * sp) * (1 + .45 * m.press) * K.roll, k = on < m.on ? .035 : .05, a = Math.max(0, Math.cos(Math.min(x, 1) * 1.5708)), c = x > 1 ? Math.sin((x - 1) * 1.5708) : 0, b = x < 1 ? Math.sin(x * 1.5708) : Math.cos((x - 1) * 1.5708), turn = K.carve * on * go * (.38 + .62 * sp) * Math.pow(lim(Math.abs(st.turn) * 1.7 - .08, 0, 1), 1.3), R = W.rate || 1; m.on = on;
     for (g in m.set) { var S = m.set[g], y = S === m.cur ? 1 : 0; to(S.slow.g, y * v * a, t, k); to(S.mid.g, y * v * b, t, k); to(S.fast.g, y * v * c, t, k); to(S.carve.g, y * turn, t, .08); if (y) { to(S.slow.r, R * (.86 + .85 * sp), t, .12); to(S.mid.r, R * (.80 + .40 * sp), t, .12); to(S.fast.r, R * (.84 + .18 * sp), t, .12); to(S.carve.r, .85 + .25 * sp, t, .15); } }
     /* wheels in the air: they slow down little by little */
