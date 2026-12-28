@@ -7,7 +7,7 @@ Plain static site (Three.js r160, no build step). Open `index.html` through any 
 Controls: mouse to aim and steer, `Space` starts the run again, `R` goes back to the last checkpoint, `Esc` pauses, `O` full screen, `M` toggles classic A/D, `N` mutes.
 
 ## Credits
-Footstep samples: CC0 packs from OpenGameArt (Fantozzi, [kdd]) and Kenney Impact Sounds. Everything else is generated procedurally.
+Skateboard on planks (`props/bayou_skate.js`): made from CC0 recordings of wood by Kenney (Impact Sounds) and from OpenGameArt. Everything else is generated procedurally.
 
 ## Credits
 - Skater (skater/), who rides for ghosts, online players, the family race, the tutorials, the pause screen and the 3D view: body from the MakeHuman base mesh, skin, hair and eyes from the MakeHuman asset packs (all CC0), via the MPFB Blender add-on. Clothes, headphones, board, knife and the other textures made for this game in Blender.
