@@ -1,8 +1,8 @@
-/* A skateboard in (almost) every world, instead of footsteps: you hear the ground you see on the ramps. loco_hub.js starts it, tells it the speed and stops it.
+/* A skateboard in (almost) every world: you hear the ground you see on the ramps. loco_hub.js starts it, tells it the speed and stops it.
    WORLDS below says what every world is made of and where the joints between its slabs are. The sounds of one ground are one file, loco/skate_GROUND.js, fetched
    only when a world needs it. Rolling: three stretches (slow, middle, fast) that blend into each other with the speed. Knocks: the joints at the very moment
-   the wheels pass them, the jump and the landing. In the air only the wheels spin on, softly. The Moonlit Bayou has its own player, props/bayou_skate.js.
-   All of it is made from recordings that are free for everybody (CC0: Kenney, OpenGameArt). Footsteps again in one world: take its line out of WORLDS. */
+   the wheels pass them, and the landing. In the air only the wheels spin on, softly. The Moonlit Bayou has its own player, props/bayou_skate.js.
+   All of it is made from recordings that are free for everybody (CC0: Kenney, OpenGameArt). Silence in one world: take its line out of WORLDS. */
 (function () {
   'use strict';
   if (window.Skate) return;
@@ -18,12 +18,12 @@
     galaxy: { ground: 'metal', rows: 4, light: 4, big: 8 },
     thunder: { ground: 'metal', rows: 4, light: 4, big: 8 }
   };
-  /* how loud: rolling, turning, wheels in the air, joints (light, strong), jump, landing */
+  /* how loud: rolling, turning, wheels in the air, joints (light, strong), landing */
   var KIT = {
-    stone: { roll: .27, carve: .08, spin: .060, seam: .20, beam: .40, pop: .30, land: .24 },
-    concrete: { roll: .28, carve: .10, spin: .060, seam: .22, beam: .42, pop: .30, land: .24 },
-    metal: { roll: .28, carve: .09, spin: .060, seam: .22, beam: .44, pop: .30, land: .24 },
-    wood: { roll: .29, carve: .10, spin: .060, seam: .24, beam: .50, pop: .30, land: .24 }
+    stone: { roll: .27, carve: .08, spin: .060, seam: .20, beam: .40, land: .24 },
+    concrete: { roll: .28, carve: .10, spin: .060, seam: .22, beam: .42, land: .24 },
+    metal: { roll: .28, carve: .09, spin: .060, seam: .22, beam: .44, land: .24 },
+    wood: { roll: .29, carve: .10, spin: .060, seam: .24, beam: .50, land: .24 }
   };
   var RAW = window.SkateSounds = window.SkateSounds || {}, BANK = {}, FILE = {}, DECODED = {}, N = null, ac = null, last = {}, LEVEL = .55;
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -60,7 +60,7 @@
 
   /* ---------------------------------------------------------------- where the wheels are: height above the ramp, ground, and the joints ahead */
   var Q = null, P = null, TILE = null, B = [], built = '', at = -1, was = 0, end = 0, lx = 0, ly = 0, lz = 0, under = -1;
-  function track() { /* every piece of ramp, sorted by its place on the track. The track never changes without a new start of the game */
+  function track() { /* every piece of ramp, sorted by its place on the track. Read again when another map is laid (skysurf:map, at the end) */
     var c = window.__ctx, g = null, p, uv, k, o, i; if (Q || !c) return; P = c.path; Q = []; for (i = 0; i < P.length; i++) Q.push([]);
     c.scene.children.forEach(function (m) { if (m.isMesh && m.material === c.rampMat) g = m.geometry; }); if (!g || !g.attributes.uv) return; p = g.attributes.position.array; uv = g.attributes.uv.array; TILE = g.attributes.aTile || null;
     var side = function (o, q) { return ((p[o] - q.p[0]) * q.r[0] + (p[o + 2] - q.p[2]) * q.r[2]) / (Math.hypot(q.r[0], q.r[2]) || 1); };
@@ -115,10 +115,10 @@
     hit(k > .62 ? 'hard' : 'land', K.land + .40 * k, t + .002, rnd(.95, 1.04), rnd(-.1, .1)); m.press = .3 + .7 * k;
   }
   function begin(id, W, ctx, out) {
-    stop(); ac = ctx; track(); joints(id, W); at = under = -1; var m = N = { id: id, W: W, out: out, src: [], set: {}, alive: 0, popped: -1, press: 0, on: 0, vy: NaN, fall: false, down: 0, up: false, fly: 0, high: 0, landed: false, touch: -1, wait: null, lands: 0, last: 0, air: -1, c: 0 };
+    stop(); ac = ctx; track(); joints(id, W); at = under = -1; var m = N = { id: id, W: W, out: out, src: [], set: {}, alive: 0, press: 0, on: 0, vy: NaN, fall: false, down: 0, up: false, fly: 0, high: 0, landed: false, touch: -1, wait: null, lands: 0, last: 0, air: -1, c: 0 };
     m.hit = function (big, s) { if (!m.knock) return; var K = m.cur.k, v = .30 + .70 * m.sp; if (big) both('beam', K.beam * v, m.t + s, m.sp, true); else both('seam', K.seam * v * (1 - .45 * m.sp), m.t + s, m.sp, true); };
     for (var g in BANK) if (grounds(W).indexOf(g) < 0 && g !== 'wood') delete BANK[g]; /* a phone has little memory: unpacked sounds of other worlds go */
-    bank(ctx, W.ground).then(function () { if (N !== m) return; build(m); grounds(W).slice(1).forEach(function (g) { bank(ctx, g).catch(function (e) { console.warn('skate ' + g, e); }); }); }, function (e) { console.error('skate ' + id, e); if (N === m) window.Loco.stop(); /* no recordings: footsteps instead */ });
+    bank(ctx, W.ground).then(function () { if (N !== m) return; build(m); grounds(W).slice(1).forEach(function (g) { bank(ctx, g).catch(function (e) { console.warn('skate ' + g, e); }); }); }, function (e) { console.error('skate ' + id, e); if (N === m) window.Loco.stop(); /* no recordings: silence */ });
   }
   function update(st) {
     var m = N; if (!m || !m.ready) return; var W = m.W, t = ac.currentTime, dt = st.dt, sp = st.sp, go = lim((sp - .015) / .13, 0, 1), fall, g; if (m.wait) settle(m, sp); fall = falling(m);
@@ -136,17 +136,18 @@
     /* wheels in the air: they slow down little by little */
     to(m.spin.g, m.up && gap >= 0 ? K.spin * (.25 + .75 * sp) * Math.exp(-m.fly * .55) : 0, t, m.up ? .07 : .03); to(m.spin.r, lim(.75 + .45 * sp - m.fly * .07, .5, 1.2), t, .1);
   }
-  function jump(st) { if (!N || !N.ready) return; var t = ac.currentTime; if (t - N.popped < .14) return; N.popped = t; N.fall = N.up = true; hit('pop', N.cur.k.pop + .14 * st.sp, t + .002, rnd(.96, 1.05), rnd(-.1, .1)); }
   function land(st, impact) { var m = N; if (!m || !m.ready) return; m.landed = true; m.wait = { x: m.vx, y: m.vy, z: m.vz, n: 0, low: m.high < 10 && m.high > 0, air: impact }; settle(m, st.sp); }
   function stop() { var m = N; N = null; if (!m) return; m.src.forEach(function (s) { try { s.stop(ac.currentTime + .85); } catch (e) { } }); setTimeout(function () { try { m.mix && m.mix.disconnect(); } catch (e) { } }, 950); }
 
   window.Skate = { worlds: WORLDS, kit: KIT, wheels: wheels, state: function () { return N; }, ready: function () { return !!(N && N.ready); }, all: function () { return !!(N && N.ready) && grounds(N.W).every(function (g) { return BANK[g]; }); }, joints: function () { return B; } };
+  /* another map under the same world: the ramps lie somewhere else now */
+  addEventListener('skysurf:map', function () { Q = null; built = ''; at = under = -1; if (N) { track(); joints(N.id, N.W); } });
   var L = window.Loco = window.Loco || {}; L.skate = {};
   Object.keys(WORLDS).forEach(function (id) {
     var W = WORLDS[id]; L.skate[id] = {
       cam: { bob: .35, roll: .6, shake: 0 }, /* a board glides: the head hardly bobs */
       want: function () { grounds(W).forEach(function (g) { file(g).catch(function () { }); }); }, /* the world was chosen: fetch the sounds, although nothing may play before the first click */
-      start: function (ctx, out) { begin(id, W, ctx, out); }, update: update, jump: jump, land: land, stop: stop
+      start: function (ctx, out) { begin(id, W, ctx, out); }, update: update, land: land, stop: stop
     };
   });
 })();
