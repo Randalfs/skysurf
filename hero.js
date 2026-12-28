@@ -15,12 +15,12 @@
   /* ---------- who he is ---------- */
   var me = null, sig = '', seen = -1e9, v1 = new T.Vector3(), HEAD = 74;
   function look() {
-    var o = { knife: window.__knifeId, near: 1 }; try { o.finish = parseInt(localStorage.getItem('skysurf_skin')) || 0; } catch (e) {}
+    var o = { knife: window.__knifeId, near: 1 }; if (window.__who) o.who = window.__who; /* another body: skater/cloth.js */ try { o.finish = parseInt(localStorage.getItem('skysurf_skin')) || 0; } catch (e) {}
     try { var M = window.Multiplayer && Multiplayer.look && Multiplayer.look(), H = window.HotSeat && HotSeat.state(); if (M) { o.color = M.color; o.key = M.key; } else if (H && H.active) { o.color = H.players[H.cur].color; o.key = H.players[H.cur].name; } } catch (e) {}
     return o;
   }
   function body() { /* the same one as long as his clothes and knife stay the same */
-    var o = look(), s = [o.color, o.key, o.knife, o.finish].join('|'), sc = window.__ctx && window.__ctx.scene; if (!sc) return null;
+    var o = look(), s = [o.who, o.color, o.key, o.knife, o.finish].join('|'), sc = window.__ctx && window.__ctx.scene; if (!sc) return null;
     if (me && s !== sig) drop(); if (!me) { me = Skater.make(o); sig = s; } if (me.root.parent !== sc) sc.add(me.root); return me;
   }
   function drop() { if (!me) return; if (me.root.parent) me.root.parent.remove(me.root); me.dispose(); me = null; }

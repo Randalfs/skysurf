@@ -75,6 +75,7 @@
       s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n < 8) requestAnimationFrame(go); else c.scene.remove(s.root);
     })();
   }
+  var KIT = { blown: blown, twirl: twirl, stuff: '', tex: function (n, v, srgb) { return new Promise(function (ok, no) { new T.TextureLoader().load(BASE + n + v, function (t) { if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no); }); } }; /* what the other bodies (cloth.js) borrow */
   function flag(o) { o.userData.noClear = 1; o.userData.noBatch = 1; o.userData.tcl = 1; return o; }
 
   /* ---------- how he looks ---------- */
@@ -86,6 +87,7 @@
     ' reflectedLight.indirectSpecular += skE * (skF0 + (1. - skF0) * pow(1. - skNV, 5.) * (1. - skQ)) * (1. - skQ * .92) * .62;\n' +
     ' reflectedLight.indirectDiffuse += diffuseColor.rgb * skS * (vLook.w * .30 * pow(1. - skNV, 2.5));\n' +
     '#if NUM_DIR_LIGHTS > 0\n float skD = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vLook.z * max(0., (skD + .4) / 1.4 - max(skD, 0.)) * vec3(.20, .065, .035);\n#endif\n';
+  KIT.stuff = STUFF;
   function material(o, wind) {
     var h = hash(o.key), any = o.key !== undefined && o.key !== null, k = [o.color === undefined ? null : o.color, any ? JEANS[h % 4] : null, any ? SHOES[(h >> 3) % 4] : null], m = new T.MeshStandardMaterial({ map: D.col, normalMap: D.nor, roughness: 1, metalness: 1, side: T.DoubleSide, envMapIntensity: .35, transparent: !o.solid, fog: o.fog !== false });
     var U = { tMask: { value: D.mask }, uOn: { value: new T.Vector3() }, uA: { value: new T.Color() }, uB: { value: new T.Color() }, uC: { value: new T.Color() }, uRim: { value: new T.Color(o.color === undefined ? 0xffffff : o.color).multiplyScalar(o.ghost ? .2 : .12) } };
@@ -131,15 +133,15 @@
     junk.forEach(function (m) { m.geometry.dispose(); }); var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setAttribute('glow', new T.Float32BufferAttribute(G, 1));
     return (KN[key] = g);
   }
-  function held(g, o) { /* blade forward out of his fist, edge away from the palm */
+  function held(g, o, H, hand) { H = H || HOLD; hand = hand || D.at.handR; /* blade forward out of his fist, edge away from the palm */
     var m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: 0, side: T.DoubleSide, envMapIntensity: .5, transparent: !o.solid, fog: o.fog !== false });
     m.onBeforeCompile = function (s) {
       s.vertexShader = 'attribute float glow; varying float vGlow;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = glow;');
       s.fragmentShader = 'varying float vGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float skR = 1. - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * (.18 + vGlow) + vec3(.22) * skR * skR;');
     };
     m.customProgramCacheKey = function () { return 'skaterKnife'; };
-    var k = new T.Mesh(g, m), z = new T.Vector3().fromArray(HOLD.tip).negate().normalize(), y = new T.Vector3().fromArray(HOLD.edge).negate(); y.addScaledVector(z, -y.dot(z)).normalize(); var x = new T.Vector3().crossVectors(y, z);
-    k.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); k.scale.setScalar(HOLD.size); k.position.fromArray(HOLD.at).sub(D.at.handR).addScaledVector(z, -HOLD.mid * HOLD.size); k.renderOrder = 7; k.frustumCulled = false; k.userData.hold = { q: k.quaternion.clone(), p: k.position.clone(), o: new T.Vector3().fromArray(HOLD.at).sub(D.at.handR), x: x.clone().normalize() }; return flag(k);
+    var k = new T.Mesh(g, m), z = new T.Vector3().fromArray(H.tip).negate().normalize(), y = new T.Vector3().fromArray(H.edge).negate(); y.addScaledVector(z, -y.dot(z)).normalize(); var x = new T.Vector3().crossVectors(y, z);
+    k.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); k.scale.setScalar(H.size); k.position.fromArray(H.at).sub(hand).addScaledVector(z, -H.mid * H.size); k.renderOrder = 7; k.frustumCulled = false; k.userData.hold = { q: k.quaternion.clone(), p: k.position.clone(), o: new T.Vector3().fromArray(H.at).sub(hand), x: x.clone().normalize() }; return flag(k);
   }
   var SH = null;
   function shadow() { /* a soft dark spot on the ramp under the board */
@@ -209,8 +211,9 @@
     var m = S.act, t = S.t + S.ph, a = S.air, l = S.lean, v = S.vel.length() / S.root.scale.x, i, w1 = Math.sin(t * 1.9) * .6 + Math.sin(t * 3.1 + 1) * .4, w2 = Math.sin(t * 2.3 + 2), w3 = Math.sin(t * 1.1 + 4) * .6 + Math.sin(t * 1.73) * .4, g = 1 - a;
     var calm = S.posed ? 0 : g * (1 - sm(14, 60, v)), cheer = S.t < m.until ? 1 : 0, spd = sm(240, 1050, v); m.idle += (calm - m.idle) * ease(calm > m.idle ? 1.6 : 6, dt); m.cheer += (cheer - m.cheer) * ease(5, dt); m.rush += (spd - m.rush) * ease(2.2, dt);
     var ol = S.hop ? 1 : 0, at = S.airT, pop = ol * (1 - sm(.07, .20, at)) * a, peak = Math.max(ol * sm(.08, .24, at), .55 * sm(.25, .7, at)) * a * (1 - S.near), hold = at > 1 && S.near < .2 && !cheer ? 1 : 0; m.grab += (hold * (a > .6 ? 1 : 0) - m.grab) * ease(hold ? 5.5 : 9, dt); var gr = sm(0, 1, m.grab);
-    W_.fill(0); mix('fast', m.rush * g * (1 - m.idle) * (1 - m.cheer)); mix(l > 0 ? 'heel' : 'toe', Math.min(1, Math.abs(l)) * (g * .95 + .25 * a)); mix('coast', a * (1 - pop) * (1 - peak * .8) * (1 - gr)); mix('pop', pop); mix('peak', peak * (1 - gr)); mix('grab', gr); mix('land', cl(S.sink * .75, -.4, 1.35) * (.35 + .65 * g)); mix('idle', m.idle * (1 - m.cheer)); mix('cheer', m.cheer); mix('push', m.push);
-    W_[DROP] += S.sink * 4.5; /* the knees take up bumps, pressure and landings */
+    var big = S.who ? 0 : 1; /* somebody with his own shapes (cloth.js) brings these poses along */
+    W_.fill(0); mix('fast', big * m.rush * g * (1 - m.idle) * (1 - m.cheer)); mix(l > 0 ? 'heel' : 'toe', big * Math.min(1, Math.abs(l)) * (g * .95 + .25 * a)); mix('coast', a * (1 - pop) * (1 - peak * .8) * (1 - gr)); mix('pop', pop); mix('peak', peak * (1 - gr)); mix('grab', gr); mix('land', big * cl(S.sink * .75, -.4, 1.35) * (.35 + .65 * g)); mix('idle', big * m.idle * (1 - m.cheer)); mix('cheer', m.cheer); mix('push', m.push);
+    W_[DROP] += big * S.sink * 4.5; /* the knees take up bumps, pressure and landings */
     /* never quite still: breath, weight from foot to foot, small corrections of the balance, and the arms that answer */
     var br = Math.sin(t * (1.5 + m.rush)), q = 1 - gr; W_[6] += .018 * br; W_[8] += .02 * br; W_[HZ] += .45 * w3 * g + m.idle * 1.3 * Math.sin(t * .55); W_[HX] += .35 * w1 * g; W_[2] += .022 * w1 + .05 * m.idle * Math.sin(t * .55 + .5); W_[1] += .03 * w3; W_[7] += .05 * w2 * g;
     W_[15] += (.07 * w1 + .03 * w2) * q; W_[17] += (.09 * w2) * q; W_[18] += .08 * w3 * q; W_[30] += -(.08 * w2 + .03 * w3) * q; W_[32] += .09 * w1 * q; W_[33] += .07 * w1 * q; W_[23] += .10 * w2; W_[38] += .08 * w3; W_[BR] += .025 * w1 * g; W_[24] -= .34 * q; W_[25] -= .16 * q; W_[26] -= .15 * q; W_[15] -= .16 * g * (1 - m.cheer); W_[30] += .16 * g * (1 - m.cheer); /* a loose hand, loose arms */
@@ -224,7 +227,7 @@
   var rv = new T.Vector3(), Qc = new T.Quaternion(), Qw = new T.Quaternion(), Qi = new T.Quaternion(), Qg = new T.Quaternion(), s1 = new T.Vector3(), e1 = new T.Vector3(), g1 = new T.Vector3(), eu = new T.Euler();
   function tilt(q, x, i) { rv.set(x[i], x[i + 1], x[i + 2]); var L = rv.length(); return L < 1e-5 ? q.identity() : q.setFromAxisAngle(rv.divideScalar(L), L); }
   function body(S) {
-    if (!S.ready) return; var B = S.bones, A = D.at, m = S.act, x = m.x, i, k, l = S.lean, t = S.t + S.ph, feet = [0, 0];
+    if (!S.ready) return; if (S.who) return S.who.body(S); var B = S.bones, A = D.at, m = S.act, x = m.x, i, k, l = S.lean, t = S.t + S.ph, feet = [0, 0];
     Qb.setFromEuler(eu.set(x[BP], x[BY], l * .06 + x[BR], 'YXZ')); B.board.quaternion.copy(Qb); B.board.position.set(0, x[LIFT] + Math.abs(x[BP]) * 1.5, 0);
     for (i = 0; i < PART.length; i++) tilt(B[PART[i]].quaternion, x, i * 3);
     B.hips.position.set(A.hips.x + x[HX], Math.min(A.hips.y - x[DROP], A.hips.y + 5.2), A.hips.z + x[HZ]);
@@ -304,16 +307,18 @@
       var k = dt === undefined ? 1 : ease(4.5, dt); S.gz += (z - S.gz) * k; S.gp += (x - S.gp) * k;
     };
     S.dispose = function () { S.gone = true; if (!S.mesh) return; S.root.clear(); S.mesh.material.dispose(); if (S.back) S.back.material.dispose(); if (S.edge) S.edge.material.dispose(); if (S.knife) S.knife.material.dispose(); S.mesh.skeleton.dispose(); S.shadow.material.dispose(); S.ready = false; };
-    load().then(function () {
-      if (S.gone) return; var B = {}, L = D.bones.map(function (b) { var x = new T.Bone(); x.name = b[0]; B[b[0]] = x; return x; }), own = null; try { own = o.knife ? knife(o.knife, o.finish) : null; } catch (e) { console.warn('knife', e); } var body0 = own ? D.bare : D.g, mesh = new T.SkinnedMesh(body0, material(o, S.wind));
-      D.bones.forEach(function (b, i) { var p = b[1] >= 0 ? D.bones[b[1]] : null; L[i].position.set(b[2] - (p ? p[2] : 0), b[3] - (p ? p[3] : 0), b[4] - (p ? p[4] : 0)); (p ? L[b[1]] : mesh).add(L[i]); });
+    var who = o.who && window.SkaterWho && SkaterWho[o.who] || null; if (who) who.prepare(S);
+    Promise.all([load(), who ? who.load(KIT).catch(function () { who = null; }) : 0]).then(function () { /* if the other one cannot be loaded, it is the usual one */
+      if (S.gone) return; S.who = who; var M = who ? who.data() : D, B = {}, L = M.bones.map(function (b) { var x = new T.Bone(); x.name = b[0]; B[b[0]] = x; return x; }), own = null; try { own = o.knife ? knife(o.knife, o.finish) : null; } catch (e) { console.warn('knife', e); } var body0 = who ? M.g : own ? D.bare : D.g, mesh = new T.SkinnedMesh(body0, who ? who.material(o, S) : material(o, S.wind));
+      M.bones.forEach(function (b, i) { var p = b[1] >= 0 ? M.bones[b[1]] : null; L[i].position.set(b[2] - (p ? p[2] : 0), b[3] - (p ? p[3] : 0), b[4] - (p ? p[4] : 0)); (p ? L[b[1]] : mesh).add(L[i]); });
       mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(L)); mesh.frustumCulled = false; mesh.traverse(flag);
       if (!o.solid) { /* see-through, but never his back through his chest: first only his depth, then his colours */
         var deep = new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide }), back = new T.SkinnedMesh(body0, deep); deep.onBeforeCompile = function (s) { blown(s, S.wind); }; deep.customProgramCacheKey = function () { return 'skaterDeep'; }; back.bind(mesh.skeleton, mesh.bindMatrix); back.frustumCulled = false; back.renderOrder = 6; mesh.renderOrder = 7; S.root.add(flag(back)); S.back = back; mesh.material.depthWrite = false;
         if (o.ghost) { var line = new T.SkinnedMesh(body0, edge(o, S.wind)); line.bind(mesh.skeleton, mesh.bindMatrix); line.frustumCulled = false; line.renderOrder = 6.5; S.root.add(flag(line)); S.edge = line; }
       }
-      if (own) { S.knife = held(own, o); B.handR.add(S.knife); }
-      S.shadow = shadow(); S.root.add(S.shadow, mesh); S.mesh = mesh; S.bones = B; S.ready = true; show(S); move(S, 0); body(S);
+      if (who) { S.places = { drop: DROP, hx: HX, hz: HZ, lift: LIFT, bp: BP, by: BY, br: BR, sl: SL }; }
+      if (own) { S.knife = held(own, o, who && who.hold(), who && who.at('handR')); B.handR.add(S.knife); }
+      S.shadow = shadow(); S.root.add(S.shadow, mesh); S.mesh = mesh; S.bones = B; if (who) who.ready(S); S.ready = true; show(S); move(S, 0); body(S);
     }).catch(function () {});
     return S;
   }

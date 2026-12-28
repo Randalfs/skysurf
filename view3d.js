@@ -9,7 +9,7 @@
   function off() { if (mine) { mine = false; if (window.RaceView && RaceView.solo()) { RaceView.off(); window.__film = false; } } html.classList.remove('v3'); }
   function check() {
     if (!possible()) { off(); return; } if (!Skater.ready()) { Skater.load(); return; }
-    var o = Hero.look(), s = [o.color, o.key, o.knife, o.finish].join('|'); if (mine && s !== sig) off(); if (RaceView.running()) return; /* somebody else's */
+    var o = Hero.look(), s = [o.who, o.color, o.key, o.knife, o.finish].join('|'); if (mine && s !== sig) off(); if (RaceView.running()) return; /* somebody else's */
     mine = true; sig = s; RaceView.on({ look: o }); html.classList.add('v3');
   }
   function set(v) { want = !!v; try { localStorage.setItem('skysurf_view3d', want ? '1' : '0'); } catch (e) {} if (want && window.Skater) Skater.load(); if (!want) off(); paint(); }
