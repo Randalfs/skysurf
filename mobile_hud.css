@@ -6,14 +6,14 @@
 html.touch #timer {
   top: max(4px, var(--sat));
   font-size: 24px;
-  letter-spacing: 1px;
+  letter-spacing: 0;
   line-height: 1;
   white-space: nowrap;
 }
 html.touch #best {
   top: calc(max(4px, var(--sat)) + 26px);
   font-size: 10px;
-  letter-spacing: 1px;
+  letter-spacing: 0;
   line-height: 1;
   white-space: nowrap;
 }
@@ -26,7 +26,7 @@ html.touch #cross { width: 4px; height: 4px; margin: -2px; }
 html.touch #toast {
   top: 20%;
   font-size: 20px;
-  letter-spacing: 1px;
+  letter-spacing: 0;
   max-width: 80vw;
   text-align: center;
   white-space: nowrap;
@@ -38,13 +38,13 @@ html.touch #speed {
   transform: translateX(-50%);
 }
 html.touch #speed b { font-size: 40px; line-height: .9; }
-html.touch #speed span { font-size: 9px; letter-spacing: 2px; }
+html.touch #speed span { font-size: 9px; letter-spacing: 0; }
 
 /* state label (AIRBORNE / SURFING / GROUND): sits above the speed readout */
 html.touch #state {
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px);
   font-size: 11px;
-  letter-spacing: 2px;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
@@ -67,7 +67,7 @@ html.touch #wname {
   bottom: auto;
   top: calc(max(4px, var(--sat)) + 46px);
   font-size: 10px;
-  letter-spacing: 2px;
+  letter-spacing: 0;
   text-align: right;
   max-width: 46vw;
   white-space: nowrap;
@@ -94,8 +94,8 @@ html.touch #mpHud {
   padding: 4px 8px;
   font-size: 10px;
 }
-html.touch #mpHud .t { font-size: 16px; letter-spacing: 1px; }
-html.touch #mpHud .l { font-size: 8px; letter-spacing: 2px; }
+html.touch #mpHud .t { font-size: 16px; letter-spacing: 0; }
+html.touch #mpHud .l { font-size: 8px; letter-spacing: 0; }
 
 /* generic in-game toasts from other scripts (multiplayer.js, ghost.js).
    Browsers serialise inline styles as "z-index: 99998", so match both parts separately. */

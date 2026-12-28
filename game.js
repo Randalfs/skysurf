@@ -529,20 +529,20 @@ function layBack() { backTo.length = 0; backTo.push(...checkpoints.map(c => { /*
 layBack();
 let fallCp = -2, fallN = 0, fallAt = 0, lastRamp = 0, cpTime = 0;
 function fell() {
-  if (document.documentElement.classList.contains('tut')) { respawn(); toast('RESPAWN'); return; } /* the tutorial puts the rider back itself */
+  if (document.documentElement.classList.contains('tut')) { respawn(); toast('Respawn'); return; } /* the tutorial puts the rider back itself */
   if (cpIdx !== fallCp) { fallCp = cpIdx; fallN = 0; fallAt = 0; } fallN++; const onRamp = lastRamp; respawn();
-  if (fallN < 3) { toast('RESPAWN'); if (fallN > 1 || cpIdx < 0) boostBack(); return; }
+  if (fallN < 3) { toast('Respawn'); if (fallN > 1 || cpIdx < 0) boostBack(); return; }
   /* from the third fall on: past the place that would not work, further with every fall, but never faster than a slow ride (900 units a second), so that falling is no short cut */
   const here = cpIdx < 0 ? 3 : checkpoints[cpIdx].i, next = cpIdx + 1 < checkpoints.length ? checkpoints[cpIdx + 1].i : FINISH0 - 16;
   fallAt = Math.max(onRamp + 4, fallAt + 4, fallN > 3 ? here + (runTime - cpTime) * 900 / DS : 0); const q = goodSpot(Math.round(Math.min(fallAt, Math.max(next, onRamp + 4), FINISH0 - (fallN > 6 ? 9 : 16))), FINISH0 - 14, -1); if (!q) { boostBack(); return; }
-  fallAt = q.i; spawnAt(q.i, q.s, q.o); lastRamp = q.i; toast('MOVED AHEAD');
+  fallAt = q.i; spawnAt(q.i, q.s, q.o); lastRamp = q.i; toast('Moved ahead');
 }
 let slowT = 0, goneT = 0, goneAt = -1, slowCp = -2, slowAt = 0;
 function stranded(dt) { /* standing still in the valley between two ramps, where steering does not help any more: after 5 seconds back on a ramp, with speed. The same after 9 seconds of swinging about without getting any further */
   if (curIdx > goneAt + 2) { goneAt = curIdx; goneT = 0; } goneT += dt; slowT = Math.hypot(vel.x, vel.z) > 320 ? 0 : slowT + dt;
   if (slowT < 5 && goneT < 9 || document.documentElement.classList.contains('tut')) return; slowT = goneT = 0;
   if (slowCp !== cpIdx) { slowCp = cpIdx; slowAt = 0; } slowAt = Math.max(curIdx + 2, slowAt + 5); /* further every time */
-  const q = goodSpot(Math.min(slowAt, FINISH0 - 16), FINISH0 - 14, -1); if (q) { spawnAt(q.i, q.s, q.o); lastRamp = q.i; toast('BACK ON THE RAMP'); }
+  const q = goodSpot(Math.min(slowAt, FINISH0 - 16), FINISH0 - 14, -1); if (q) { spawnAt(q.i, q.s, q.o); lastRamp = q.i; toast('Back on the ramp'); }
 }
 function boostBack() { const h = Math.hypot(vel.x, vel.z) || 1, k = Math.max(1, BACK_V * 1.15 / h); vel.x *= k; vel.z *= k; }
 function respawn() { slowT = goneT = 0; goneAt = -1; if (cpIdx >= 0) { const c = backTo[cpIdx]; spawnAt(c.i, c.s, c.o); } else spawnStart(); lastRamp = curIdx; }
@@ -567,13 +567,13 @@ function surfTriggers(dt) {
     const add = b.add || [2600, 0], hv = Math.hypot(vel.x, vel.z), mx = b.max || 1800;
     if (hv < mx) { vel.x += q.f[0] * add[0] * dt; vel.z += q.f[2] * add[0] * dt; }
     vel.y += add[1] * dt;
-    if ((hv < mx || add[1] > 0) && (!b._t || performance.now() - b._t > 1500)) { b._t = performance.now(); toast('BOOST!'); beep(990); }
+    if ((hv < mx || add[1] > 0) && (!b._t || performance.now() - b._t > 1500)) { b._t = performance.now(); toast('Boost'); beep(990); }
   }
   for (const t of TELES) {
     if (curIdx < t.i || curIdx > t.i + 3) continue;
     const to = t.to; spawnAt(to.i, to.s, to.o, to.v || 700);
     for (let k = checkpoints.length - 1; k >= 0; k--) if (checkpoints[k].i <= to.i) { if (k > cpIdx) { cpIdx = k; cpTime = runTime; } break; }
-    toast(t.name || 'NEXT STAGE'); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(740); return;
+    toast(t.name || 'Next stage'); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(740); return;
   }
 }
 
@@ -695,7 +695,7 @@ function tick(dt) {
     const d1 = (pos.x - rg.x) * rg.f[0] + (pos.y - rg.y) * rg.f[1] + (pos.z - rg.z) * rg.f[2];
     if (d0 < 0 && d1 >= 0 && Math.hypot(pos.x - rg.x, pos.y - rg.y, pos.z - rg.z) < rg.r) {
       const h = Math.hypot(vel.x, vel.z) || 1; vel.x += vel.x / h * 100; vel.z += vel.z / h * 100;
-      toast('BOOST!'); beep(990);
+      toast('Boost'); beep(990);
     }
   }
   // progress
@@ -707,7 +707,7 @@ function tick(dt) {
   curIdx = bi;
   if (running) runTime += dt;
   const nc = cpIdx + 1;
-  if (nc < checkpoints.length && curIdx >= checkpoints[nc].i && bd < 1800 * 1800) { cpIdx = nc; cpTime = runTime; toast('CHECKPOINT ' + (nc + 1) + '/' + checkpoints.length); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(660); }
+  if (nc < checkpoints.length && curIdx >= checkpoints[nc].i && bd < 1800 * 1800) { cpIdx = nc; cpTime = runTime; toast('Checkpoint ' + (nc + 1) + '/' + checkpoints.length); if (window.SkySfx) SkySfx.play('checkpoint', .7); else beep(660); }
   let gateHit = false;
   if (running && window.__gate && curIdx >= FINISH0 - 6 && curIdx <= FINISH0 + 6) {
     const gt = __gate, f = gt.f, sp = (ppos.x - gt.p[0]) * f[0] + (ppos.y - gt.p[1]) * f[1] + (ppos.z - gt.p[2]) * f[2], sn = (pos.x - gt.p[0]) * f[0] + (pos.y - gt.p[1]) * f[1] + (pos.z - gt.p[2]) * f[2];
@@ -721,7 +721,7 @@ function tick(dt) {
     running = false; finished = true; if (window.__gateFx) __gateFx.t0 = performance.now();
     if (window.__race) { if (window.SkySfx) SkySfx.play('finish', .8); dispatchEvent(new CustomEvent('skysurf:finish', { detail: { t: runTime } })); return; } /* a race: no personal best, no leaderboard */
     const isBest = !best || runTime < best; if (isBest) { best = runTime; localStorage.setItem('skysurf_best_' + MAP.id, best); paintMaps(); }
-    $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'NEW PERSONAL BEST' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
+    $('ft').textContent = fmt(runTime); $('fb').textContent = isBest ? 'New personal best' : 'Best ' + fmt(best); $('fin').style.display = 'flex'; if (window.SkySfx) SkySfx.play(isBest ? 'record' : 'finish', .8); else beep(880); if (window.Leaderboard) Leaderboard.show(MAP.id, MAP.name, Math.round(runTime * 1000), themeId);
   }
   if (!finished && (BOOSTS.length || TELES.length)) surfTriggers(dt);
   if (!finished && (pos.y < path[curIdx].p[1] - (MAP.killDepth || 700) || MAP.lost && MAP.lost(pos, path[curIdx], curIdx, dt))) fell(); else if (running) stranded(dt);
@@ -937,9 +937,9 @@ function renderFrame(now) {
   updateStreaks(); if (window.__film) streakMat.opacity = 0; /* the player is filmed from outside: no speed lines, no blur */
   hudSet('spd', 'textContent', Math.round(hs));
   hudSet('timer', 'textContent', fmt(runTime));
-  hudSet('best', 'textContent', best ? 'BEST ' + fmt(best) : '');
+  hudSet('best', 'textContent', best ? 'Best ' + fmt(best) : '');
   hudSet('prog', 'width', Math.min(100, curIdx / FINISH0 * 100).toFixed(1) + '%');
-  const st = grounded ? 'ON GROUND' : surfing ? 'SURFING' : 'AIRBORNE';
+  const st = grounded ? 'On ground' : surfing ? 'Surfing' : 'Airborne';
   hudSet('state', 'textContent', st); hudSet('state', 'className', grounded ? 'g' : surfing ? 's' : '');
   hudSet('sync', 'width', (sync * 100).toFixed(0) + '%');
   if (windGain) { const s = Math.min(1, hs / 2200); windGain.gain.value = s * s * .6 * MV() * VOL.wind * 1.4; windFilt.frequency.value = 300 + s * 2200; }

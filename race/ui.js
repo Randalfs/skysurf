@@ -27,7 +27,7 @@
   function es() { var l = window.Lang && Lang.get ? Lang.get() : 'es'; return l ? l === 'es' : !/^en/i.test(navigator.language || ''); }
   function S(k, o) { var s = window.T ? T(k, o) : k; if (s === k && W[k]) { s = W[k][es() ? 0 : 1]; if (o) for (var n in o) s = s.replace('{' + n + '}', o[n]); } return s; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
-  function nth(n) { if (es()) return n + '<small class="o">.º</small>'; var a = n % 10, b = n % 100; return n + '<small>' + (a === 1 && b !== 11 ? 'st' : a === 2 && b !== 12 ? 'nd' : a === 3 && b !== 13 ? 'rd' : 'th') + '</small>'; }
+  function nth(n) { if (es()) return n + '<small class="o">º</small>'; var a = n % 10, b = n % 100; return n + '<small>' + (a === 1 && b !== 11 ? 'st' : a === 2 && b !== 12 ? 'nd' : a === 3 && b !== 13 ? 'rd' : 'th') + '</small>'; }
 
   /* ---------- pictures ---------- */
   function ic(p, fill) { return '<svg viewBox="0 0 24 24" aria-hidden="true" ' + (fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"') + '>' + p + '</svg>'; }
@@ -193,7 +193,7 @@
   }
   function bars(f) { var h = '<div class="rc-r">', i; for (i = 1; i <= f.of; i++) h += '<i class="' + (i < f.n ? 'did' : i === f.n ? 'now' : '') + '"></i>'; return h + '</div>'; }
   function goal(last, n) { return last ? '<span class="rc-tag gold">' + I.crown + esc(S('ui_one')) + '</span>' : '<span class="rc-tag">' + I.ok + esc(S('ui_pass', { n: n })) + '</span>'; }
-  var LAMP = ['#4fe39a', '#ffe15c', '#ffab3d', '#ff5c55'];
+  var LAMP = ['#7fd3a4', '#fff', '#fff', '#fff'];
   function count(s) { /* called every frame: numbers and beeps follow the shared clock */
     if (!s || !s.startAt || !/^(count|race)$/.test(s.phase)) { if (cd) { cd = 0; el.over.innerHTML = ''; } return; }
     var left = s.startAt - now(), n = left > 0 ? Math.ceil(left / 1000) : left > -900 ? -1 : 0; if (n > 3) n = 0; if (n === cd) return; cd = n; if (!n) { if (left <= 0 && el.over.dataset.w === 'cd') el.over.innerHTML = ''; return; } if (wentAt === s.startAt && n < 0) return; if (n < 0) wentAt = s.startAt;

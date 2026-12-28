@@ -56,7 +56,7 @@
   var prevRun = false, prevFin = false, prevRT = 0, scene = null, toastEl = null, toastT = 0;
 
   function toast(t) {
-    if (!toastEl) { toastEl = document.createElement('div'); toastEl.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:99998;padding:6px 14px;background:rgba(10,14,30,.8);color:#9ff;font:13px "Courier New",monospace;letter-spacing:2px;border:1px solid #6cf;border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
+    if (!toastEl) { toastEl = document.createElement('div'); toastEl.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:99998;padding:6px 14px;background:rgba(18,18,21,.86);color:#fff;font:600 13px system-ui,sans-serif;border:1px solid rgba(255,255,255,.16);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
     toastEl.textContent = t; toastEl.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { toastEl.style.opacity = 0; }, 1500);
   }
 
@@ -64,7 +64,7 @@
   var TRAIL = 24, SPRAY = 40;
   function mkLabel(text, color) {
     var c = document.createElement('canvas'); c.width = 512; c.height = 96; var g = c.getContext('2d');
-    g.font = 'bold 44px "Courier New",monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 42px system-ui,-apple-system,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = 'rgba(0,0,0,.55)'; var w = Math.min(500, g.measureText(text).width + 36); g.fillRect(256 - w / 2, 14, w, 68);
     g.fillStyle = color; g.fillText(text, 256, 49);
     var tex = new THREE.CanvasTexture(c);

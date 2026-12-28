@@ -42,7 +42,7 @@
   function markActive(lb) {
     var box = lb.querySelector('#' + CHIPS_ID);
     if (!box) return;
-    var name = shownName(lb).replace(/^TOP 10 · /, '');
+    var name = shownName(lb).replace(/^TOP 10 · /i, '');
     Array.prototype.forEach.call(box.children, function (b) {
       var on = b.textContent === name;
       b.classList.toggle('on', on);

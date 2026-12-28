@@ -38,7 +38,7 @@
 #tc .b {
   border-radius: 10px !important; background: var(--bc-glass) !important; border: 1px solid var(--bc-edge) !important;
   box-shadow: var(--bc-hi), var(--bc-shadow) !important; color: var(--bc-text) !important;
-  flex-direction: column; gap: 4px; font: 700 9px/1 system-ui, -apple-system, sans-serif !important; letter-spacing: .12em !important;
+  flex-direction: column; gap: 4px; font: 600 10px/1 system-ui, -apple-system, sans-serif !important; letter-spacing: 0 !important;
   transition: transform .1s ease, background .15s, border-color .15s;
 }
 #tc .b.sm { width: 60px !important; height: 60px !important; }
@@ -51,7 +51,7 @@
 #tc .sdn { border-radius: 16px 4px 4px 16px !important; }
 #tc .sup { border-radius: 4px 16px 16px 4px !important; left: max(74px, calc(var(--sal) + 56px)) !important; }
 #tc .sens-cap { position: absolute; left: max(18px, var(--sal)); bottom: 82px; width: 110px; text-align: center;
-  color: rgba(238, 243, 255, .55); font: 700 9px system-ui; letter-spacing: .18em; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  color: rgba(238, 243, 255, .55); font: 600 10px system-ui; text-shadow: 0 1px 3px #000; pointer-events: none; }
 #tc .hint { padding: 6px 12px; border-radius: 6px; background: rgba(10, 14, 28, .66); letter-spacing: .04em; }
 
 #a2hs { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 14, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 16px; }
@@ -61,4 +61,4 @@
 #a2hs p { margin: 6px 0 10px; color: rgba(238,243,255,.75); }
 #a2hs ol { margin: 0 0 14px; padding-left: 20px; } #a2hs li { margin: 4px 0; }
 #a2hs .a2-share { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; background: #fff; -webkit-mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m8 7 4-4 4 4'/%3E%3Cpath d='M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m8 7 4-4 4 4'/%3E%3Cpath d='M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7'/%3E%3C/svg%3E") center/contain no-repeat; }
-#a2hs button { width: 100%; min-height: 44px; border: 0; border-radius: 8px; background: #fff; color: #0e0e10; font: 800 13px system-ui; letter-spacing: .1em; text-transform: uppercase; }
+#a2hs button { width: 100%; min-height: 44px; border: 0; border-radius: 8px; background: #fff; color: #0e0e10; font: 800 13px system-ui; letter-spacing: 0; }

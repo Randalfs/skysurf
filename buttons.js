@@ -28,7 +28,7 @@
   }
   function tc() {
     var t = document.getElementById('tc'); if (!t || t._bcDone) return; t._bcDone = true;
-    var map = { pause: ['pause', ''], rest: ['restart', 'RESTART'], resp: ['respawn', 'RESPAWN'], sdn: ['minus', ''], sup: ['plus', ''] };
+    var map = { pause: ['pause', ''], rest: ['restart', 'Restart'], resp: ['respawn', 'Respawn'], sdn: ['minus', ''], sup: ['plus', ''] };
     Object.keys(map).forEach(function (k) { var el = t.querySelector('.' + k); if (el) el.innerHTML = ico(map[k][0]) + (map[k][1] ? '<span class="lbl">' + map[k][1] + '</span>' : ''); });
     if (t.querySelector('.sdn') && !t.querySelector('.sens-cap')) { var c = document.createElement('div'); c.className = 'sens-cap'; c.textContent = 'STEERING'; t.appendChild(c); }
   }

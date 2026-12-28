@@ -61,17 +61,17 @@
   /* show the board; if ms is given and it makes the top 10, ask for a name first */
   function show(map, mapName, ms, theme) {
     var p = panel(); p.style.display = 'flex'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) {}
-    p.querySelector('#lbT').textContent = 'Top 10 · ' + mapName; p.querySelector('#lbS').textContent = online ? 'Worldwide' : 'LOCAL (leaderboard server not configured)';
+    p.querySelector('#lbT').textContent = 'Top 10 · ' + mapName; p.querySelector('#lbS').textContent = online ? 'Worldwide' : 'This device only';
     p.querySelector('#lbE').style.display = 'none'; p.querySelector('#lbL').innerHTML = 'loading…';
     getBoard(map).then(function (res) {
       var rows = res.rows;
       render(map, mapName, rows, -1);
-      if (online && !res.live) p.querySelector('#lbS').textContent = 'WORLDWIDE UNAVAILABLE (SHOWING LOCAL)';
+      if (online && !res.live) p.querySelector('#lbS').textContent = 'Worldwide scores unavailable, showing this device';
       if (ms == null) return;
       var rank = rows.filter(function (r) { return r.time_ms <= ms; }).length;
-      if (res.live && rank >= TOP) { p.querySelector('#lbS').textContent = 'YOUR TIME ' + fmt(ms) + ' — NOT IN THE TOP 10'; return; }
+      if (res.live && rank >= TOP) { p.querySelector('#lbS').textContent = 'Your time ' + fmt(ms) + ', not in the top 10'; return; }
       var ent = p.querySelector('#lbE'), inp = p.querySelector('#lbN'), msg = p.querySelector('#lbM'), ok = p.querySelector('#lbOk'); ent.style.display = 'block'; msg.textContent = ''; ok.disabled = false;
-      p.querySelector('#lbS').textContent = res.live ? 'YOUR TIME ' + fmt(ms) + ' · RANK #' + (rank + 1) : 'YOUR TIME ' + fmt(ms) + ' · RANK UNKNOWN (WORLDWIDE OFFLINE)';
+      p.querySelector('#lbS').textContent = res.live ? 'Your time ' + fmt(ms) + ' · rank ' + (rank + 1) : 'Your time ' + fmt(ms) + ' · rank unknown, worldwide scores offline';
       inp.value = localStorage.getItem('skysurf_name') || ''; setTimeout(function () { inp.focus(); inp.select(); }, 50);
       var done = false;
       function go() {

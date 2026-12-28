@@ -9,16 +9,16 @@
     '<div class="m-steps">' +
       '<div><kbd>SENS −</kbd><span>slower steering</span></div>' +
       '<div><kbd>SENS +</kbd><span>faster steering</span></div>' +
-      '<div><kbd>RESPAWN</kbd><span>back on the track</span></div>' +
-      '<div><kbd>RESTART</kbd><span>start the run over</span></div>' +
+      '<div><kbd>Respawn</kbd><span>back on the track</span></div>' +
+      '<div><kbd>Restart</kbd><span>start the run over</span></div>' +
       '<div><kbd>II</kbd><span>pause</span></div>' +
     '</div>';
 
   var KEYS_TOUCH =
     '<div><kbd>Drag</kbd>steer &amp; look</div>' +
     '<div><kbd>SENS</kbd>steering speed</div>' +
-    '<div><kbd>RESPAWN</kbd>back on track</div>' +
-    '<div><kbd>RESTART</kbd>new run</div>' +
+    '<div><kbd>Respawn</kbd>back on track</div>' +
+    '<div><kbd>Restart</kbd>new run</div>' +
     '<div><kbd>II</kbd>pause</div>';
 
   function swap(el, html) {

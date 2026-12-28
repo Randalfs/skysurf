@@ -45,10 +45,10 @@
     }
   }
   function buttons(canMap, standings) {
-    return '<div class="rs-btns"><button type="button" class="rs-b rs-ghost" data-rs="menu">MENU</button>' +
+    return '<div class="rs-btns"><button type="button" class="rs-b rs-ghost" data-rs="menu">Menu</button>' +
       (standings ? '<button type="button" class="rs-b rs-ghost" data-rs="standings">STANDINGS</button>' : '') +
-      (canMap ? '<button type="button" class="rs-b rs-ghost" data-rs="map">CHANGE MAP</button>' : '') +
-      '<button type="button" class="rs-b rs-go" data-rs="rematch">REMATCH' + (document.documentElement.classList.contains('touch') ? '' : '<kbd>Space</kbd>') + '</button></div>';
+      (canMap ? '<button type="button" class="rs-b rs-ghost" data-rs="map">Change map</button>' : '') +
+      '<button type="button" class="rs-b rs-go" data-rs="rematch">Rematch' + (document.documentElement.classList.contains('touch') ? '' : '<kbd>Space</kbd>') + '</button></div>';
   }
   function show(kind, html) {
     ensure(); root.dataset.kind = kind;
@@ -62,14 +62,14 @@
     var rows = splits.map(function (s, i) {
       var ref = pb && pb.s && pb.s[i] != null ? pb.s[i] : null, d = ref != null ? s - ref : null;
       var seg = s - (i ? splits[i - 1] : 0);
-      return '<tr><td class="rs-k">' + (i + 1 === splits.length ? 'FINISH' : 'CP ' + (i + 1)) + '</td><td>' + fmt(seg) + '</td><td class="rs-t">' + fmt(s) + '</td><td class="rs-d ' + (d == null ? '' : d < 0 ? 'up' : 'dn') + '">' + dfmt(d) + '</td></tr>';
+      return '<tr><td class="rs-k">' + (i + 1 === splits.length ? 'Finish' : 'CP ' + (i + 1)) + '</td><td>' + fmt(seg) + '</td><td class="rs-t">' + fmt(s) + '</td><td class="rs-d ' + (d == null ? '' : d < 0 ? 'up' : 'dn') + '">' + dfmt(d) + '</td></tr>';
     }).join('');
     var d = pb ? t - pb.t : null;
     if (isPB) try { localStorage.setItem('skysurf_splits_' + mapId(), JSON.stringify({ t: t, s: splits.slice() })); } catch (e) {}
     var mp = online();
     show('run', '<div class="rs-head"><div class="rs-sub">' + esc(mapName()) + (mp ? ' · online round' : '') + '</div>' +
       '<div class="rs-time">' + fmt(t) + '</div>' +
-      (isPB ? '<div class="rs-pb">NEW PERSONAL BEST' + (d != null ? ' · ' + dfmt(d) : '') + '</div>' : '<div class="rs-sub">PB ' + fmt(pb.t) + ' · <span class="rs-d dn">' + dfmt(d) + '</span></div>') +
+      (isPB ? '<div class="rs-pb">New personal best' + (d != null ? ' · ' + dfmt(d) : '') + '</div>' : '<div class="rs-sub">PB ' + fmt(pb.t) + ' · <span class="rs-d dn">' + dfmt(d) + '</span></div>') +
       (mp ? '<div class="rs-sub rs-note">Best time counts · tap STANDINGS for the round ranking</div>' : '') + '</div>' +
       (rows ? '<div class="rs-scroll"><table><tr class="rs-h"><td></td><td>SEGMENT</td><td>SPLIT</td><td>VS PB</td></tr>' + rows + '</table></div>' : '') +
       buttons(!mp, mp));
@@ -84,7 +84,7 @@
     }).join('');
     var w = ps[0] && ps[0].best != null ? ps[0] : null;
     show('hs', '<div class="rs-head"><div class="rs-sub">' + esc(mapName()) + ' · hot seat final</div>' +
-      '<div class="rs-time"' + (w ? ' style="color:' + esc(w.color) + '"' : '') + '>' + (w ? esc(w.name) + ' WINS' : 'NO TIMES') + '</div>' +
+      '<div class="rs-time"' + (w ? ' style="color:' + esc(w.color) + '"' : '') + '>' + (w ? esc(w.name) + ' wins' : 'No times') + '</div>' +
       (w ? '<div class="rs-pb">' + fmt(w.best) + '</div>' : '') + '</div>' +
       '<div class="rs-scroll"><table><tr class="rs-h"><td>#</td><td>PLAYER</td><td>BEST</td><td>GAP</td></tr>' + rows + '</table></div>' + buttons(true));
   });

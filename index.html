@@ -49,22 +49,22 @@ html:not(.touch) #fsBtn{right:62px!important}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden;background:#0e0e10;font-family:var(--font,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif);color:var(--text,#fff);user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 3px 0 rgba(40,10,80,.55)}
-#timer{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:44px;letter-spacing:2px;font-style:italic}
-#best{position:absolute;top:78px;left:50%;transform:translateX(-50%);font-size:16px;opacity:.8;letter-spacing:2px}
-#speed{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);text-align:center;font-style:italic}
-#speed b{font-size:84px;font-weight:400;display:block;line-height:.9;font-variant-numeric:tabular-nums}
-#speed span{font-size:16px;letter-spacing:4px;opacity:.85}
-#bar{position:absolute;left:50%;bottom:8px;width:360px;height:8px;transform:translateX(-50%);background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
-#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent,#2de2e6),var(--accent2,#ff3cac))}
-#state{position:absolute;bottom:176px;left:50%;transform:translateX(-50%);font-size:16px;letter-spacing:4px;opacity:.6;font-style:italic}#state.s{color:#7ff5ff;opacity:1}#state.g{color:#ffb347;opacity:1}
-#syncw{position:absolute;bottom:20px;left:50%;margin-left:-180px;width:360px;height:4px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden}#sync{height:100%;width:0;background:var(--accent2,#ffe45e)}#wname{position:absolute;right:22px;bottom:22px;font-size:18px;letter-spacing:3px;font-style:italic;opacity:.85}
+#hud{position:fixed;inset:0;pointer-events:none;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:700;text-shadow:0 1px 10px rgba(0,0,0,.45),0 0 2px rgba(0,0,0,.4)}
+#timer{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:38px;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+#best{position:absolute;top:78px;left:50%;transform:translateX(-50%);font-size:14px;opacity:.8}
+#speed{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);text-align:center}
+#speed b{font-size:72px;font-weight:800;letter-spacing:-.045em;display:block;line-height:.9;font-variant-numeric:tabular-nums}
+#speed span{font-size:13px;letter-spacing:.04em;opacity:.85}
+#bar{position:absolute;left:50%;bottom:8px;width:360px;height:4px;transform:translateX(-50%);background:rgba(255,255,255,.25);border-radius:2px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#fff}
+#state{position:absolute;bottom:176px;left:50%;transform:translateX(-50%);font-size:13px;letter-spacing:.04em;opacity:.6}#state.s,#state.g{opacity:1}
+#syncw{position:absolute;bottom:20px;left:50%;margin-left:-180px;width:360px;height:4px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden}#sync{height:100%;width:0;background:var(--accent2,#fff)}#wname{position:absolute;right:22px;bottom:22px;font-size:13px;letter-spacing:.02em;opacity:.75}
 #cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.8}
-#toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:34px;font-style:italic;opacity:0;transition:opacity .4s;color:#ffe45e}
+#toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:26px;letter-spacing:-.02em;opacity:0;transition:opacity .4s}
 #help{position:absolute;left:20px;bottom:20px;font-size:13px;line-height:1.6;opacity:.75;font-family:system-ui,sans-serif;font-weight:700}
-#fin{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(30,10,70,.6);font-style:italic;pointer-events:none}
-#fin h2{font-size:80px;color:#ffe45e}#fin div{font-size:44px}#fin p{font-family:system-ui,sans-serif;font-size:16px}
-#muteBtn{position:fixed;top:12px;right:12px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,15,40,.55);color:#fff;font-size:20px;cursor:pointer;pointer-events:auto}#muteBtn:hover{background:rgba(60,45,110,.75)}#muteBtn.off{background:rgba(160,30,50,.65)}#fsBtn{position:fixed;top:12px;right:62px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,15,40,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;pointer-events:auto}#fsBtn:hover{background:rgba(60,45,110,.75)}
+#fin{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(10,10,12,.66);pointer-events:none}
+#fin h2{font-size:64px;letter-spacing:-.04em}#fin div{font-size:44px}#fin p{font-family:system-ui,sans-serif;font-size:16px}
+#muteBtn{position:fixed;top:12px;right:12px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(18,18,21,.6);color:#fff;font-size:20px;cursor:pointer;pointer-events:auto}#muteBtn:hover{background:rgba(50,50,56,.8)}#muteBtn.off{background:rgba(160,30,50,.65)}#fsBtn{position:fixed;top:12px;right:62px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(18,18,21,.6);color:#fff;font-size:20px;line-height:1;cursor:pointer;pointer-events:auto}#fsBtn:hover{background:rgba(50,50,56,.8)}
 /* ---------- main menu ---------- */
 #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;background:radial-gradient(120% 90% at 75% 50%,rgba(10,10,12,.5),rgba(10,10,12,.85) 70%),linear-gradient(100deg,rgba(10,10,12,.9),rgba(10,10,12,.35));animation:mnFade .35s ease-out both;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#eef0f6;--mA:#fff;--mB:#fff;--line:rgba(255,255,255,.1)}
 body:has(#overlay:not([style*="none"])) #hud{opacity:0}
@@ -199,7 +199,7 @@ html:not(.touch) #maps .map{flex:none}
 <canvas id="c"></canvas>
 <div id="hud">
   <div id="timer">0:00.000</div><div id="best"></div><div id="cross"></div><div id="toast"></div>
-  <div id="speed"><b id="spd">0</b><span>UNITS / SEC</span></div>
+  <div id="speed"><b id="spd">0</b><span>units per second</span></div>
   <div id="wname"></div>
   <div id="state">AIRBORNE</div>
   <div id="bar"><i id="prog"></i></div><div id="syncw" style="bottom:22px"><div id="sync"></div></div>

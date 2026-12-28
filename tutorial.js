@@ -27,11 +27,11 @@
   /* ---------- lessons. update(S, L, v, p, dt): S = lesson memory; returns the direction to look ---------- */
   var HOOPS = [];
   var LESSONS = [
-    { id: 'ride', t: 'STAY ON THE WALL', demo: 'You go where you look. Look down the track and the wall holds you up.', play: 'Keep the dot inside the ring.', i: 14, s: -1, f: .42, v: 750, ts: .8, need: 3.5,
+    { id: 'ride', t: 'Stay on the wall', demo: 'You go where you look. Look down the track and the wall holds you up.', play: 'Keep the dot inside the ring.', i: 14, s: -1, f: .42, v: 750, ts: .8, need: 3.5,
       up: function (S, L, v, p, dt) { keepSide(S, L, this, dt); S.good = L.f > .16 && L.f < .85 && S.err < .24; if (v < 380) S.fail = 'You slowed down too much. Again!'; return rideAim(p, L, v, S.side); } },
-    { id: 'speed', t: 'GET FASTER', demo: 'Halfway up the wall is the fast line. Sink to the bottom and you lose your speed.', play: 'Stay on the glowing line until you reach 1,500.', i: 14, s: 1, f: .42, v: 800, ts: 1, goal: 1500,
+    { id: 'speed', t: 'Get faster', demo: 'Halfway up the wall is the fast line. Sink to the bottom and you lose your speed.', play: 'Stay on the glowing line until you reach 1,500.', i: 14, s: 1, f: .42, v: 800, ts: 1, goal: 1500,
       up: function (S, L, v, p, dt) { keepSide(S, L, this, dt); S.good = L.f > .16 && L.f < .85 && S.err < .24; if (v < 520) S.fail = 'You lost your speed. Stay halfway up'; S.prog = cl((v - 800) / 700, 0, 1); S.done = v >= 1500; return rideAim(p, L, v, S.side); } },
-    { id: 'jump', t: 'JUMP TO THE OTHER WALL', demo: 'Look into the wall to climb, look across to fly, and look straight before you land.', play: 'Follow the ring: into the wall, across, straight.', i: 20, s: -1, f: .42, v: 1150, ts: .6, steps: ['Into the wall', 'Look across', 'Straight to land'],
+    { id: 'jump', t: 'Jump to the other wall', demo: 'Look into the wall to climb, look across to fly, and look straight before you land.', play: 'Follow the ring: into the wall, across, straight.', i: 20, s: -1, f: .42, v: 1150, ts: .6, steps: ['Into the wall', 'Look across', 'Straight to land'],
       up: function (S, L, v, p, dt) {
         var hd = rideAim(p, L, v, -1); S.t = (S.t || 0) + dt; if (S.ph === undefined) { S.ph = -1; S.air = 0; }
         if (S.ph === -1 && S.t > .45) { S.ph = 0; S.up = 0; }
@@ -43,7 +43,7 @@
         S.step = S.ph; S.good = S.err < .26;
         return S.ph === 0 ? hd + .30 : S.ph === 1 ? path[L.i].th * -1 - .66 : S.ph === 2 ? rideAim(p, L, v, 1) : hd;
       } },
-    { id: 'air', t: 'STEER IN THE AIR', demo: 'In the air you still go where you look. Turn slowly and smoothly.', play: 'Fly through both hoops.', i: 60, s: -1, f: .20, v: 1000, lift: 1700, ts: .6, hoops: true,
+    { id: 'air', t: 'Steer in the air', demo: 'In the air you still go where you look. Turn slowly and smoothly.', play: 'Fly through both hoops.', i: 60, s: -1, f: .20, v: 1000, lift: 1700, ts: .6, hoops: true,
       up: function (S, L, v, p, dt) {
         S.n = S.n || 0; S.hit = S.hit || 0; S.good = S.err < .26; var h = HOOPS[S.n];
         if (h) { var q = path[h.i], a = (p.x - h.p[0]) * q.f[0] + (p.z - h.p[2]) * q.f[2]; if (a >= 0) { var ok = Math.hypot(p.x - h.p[0], p.y - h.p[1], p.z - h.p[2]) < 440; h.st = ok ? 1 : -1; if (ok) { S.hit++; S.ping = true; } S.n++; h = HOOPS[S.n]; } }
@@ -134,7 +134,7 @@
     el.card.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { btns[+b.dataset.b][1](); }); }); var go = el.card.querySelector('.go'); if (go && !touch()) go.focus();
   }
   function say(t, good, ms) { if (el.msg.textContent !== t) el.msg.textContent = t; el.msg.className = 'on' + (good ? ' good' : ''); msgT = performance.now() + (ms || 900); }
-  function head(o, k, sub) { el.top.style.display = 'block'; el.top.querySelector('.n').textContent = 'LESSON ' + (k + 1) + ' OF 5'; el.top.querySelector('.t').textContent = o.t; el.top.querySelector('.s').textContent = sub; }
+  function head(o, k, sub) { el.top.style.display = 'block'; el.top.querySelector('.n').textContent = 'Lesson ' + (k + 1) + ' of 5'; el.top.querySelector('.t').textContent = o.t; el.top.querySelector('.s').textContent = sub; }
   function hand() { el.hand.innerHTML = '<u></u>' + (touch() ? '<svg viewBox="0 0 44 52"><path d="M16 50c-5-5-10-12-12-17-1-4 4-6 7-2l3 4V9a4 4 0 0 1 8 0v14l13 3c4 1 5 4 4 8l-3 16z" fill="#fff" stroke="#14162c" stroke-width="2.4" stroke-linejoin="round"/></svg><span>your finger</span>' : '<svg viewBox="0 0 44 52"><rect x="9" y="4" width="26" height="44" rx="13" fill="#fff" stroke="#14162c" stroke-width="2.4"/><path d="M22 4v16M9 22h26" stroke="#14162c" stroke-width="2.4"/></svg><span>your mouse</span>'); el.hand.style.display = 'block'; el.handI = el.hand.querySelector('svg'); }
   function stepsUI(o, k) { if (!o.steps) { el.steps.style.display = 'none'; return; } el.steps.style.display = 'flex'; if (el.steps._k !== k) { el.steps._k = k; el.steps.innerHTML = o.steps.map(function (s, i) { return '<div class="' + (i === k ? 'on' : '') + '"><b>' + (i + 1) + '</b>' + s + '</div>'; }).join(''); } }
   function project(v) { var p = v.clone().project(ctx.camera), w = innerWidth, h = innerHeight; return { x: (p.x * .5 + .5) * w, y: (-p.y * .5 + .5) * h, front: p.z < 1 }; }
@@ -143,7 +143,7 @@
   /* ---------- demo ---------- */
   function data(id) { return (window.TUT_DATA || {})[id] || []; }
   function demo(k) {
-    cur = k; tries = 0; wins = 0; state = 'demo'; hideAll(); cls('tut-demo'); window.__freeze = true; window.__timeScale = 1; var o = LESSONS[k]; head(o, k, o.demo); el.tag.textContent = 'WATCH'; el.tag.style.display = 'block'; skipLabel(); hand(); el.steps._k = null;
+    cur = k; tries = 0; wins = 0; state = 'demo'; hideAll(); cls('tut-demo'); window.__freeze = true; window.__timeScale = 1; var o = LESSONS[k]; head(o, k, o.demo); el.tag.textContent = 'Watch'; el.tag.style.display = 'block'; skipLabel(); hand(); el.steps._k = null;
     clearLines(); if (o.id === 'ride' || o.id === 'speed') wallLine(o.i, o.i + 60, o.s); else trackLine(data(o.id)); show3D(true, o.id === 'speed', o.hoops); HOOPS.forEach(function (h) { h.st = 0; }); demoT = 0; holdT = 0; camP = null;
   }
   var LEN = { ride: 3.6, speed: 6, jump: 99, air: 99 }, RATE = { ride: .75, speed: 1, jump: .55, air: .6 };
@@ -160,7 +160,7 @@
 
   /* ---------- your turn ---------- */
   function play(k) {
-    cur = k; state = 'try'; hideAll(); cls(null); root.classList.add('try'); window.__camHook = null; window.__freeze = false; var o = LESSONS[k]; head(o, k, o.play); el.tag.textContent = 'YOUR TURN'; el.tag.style.display = 'block'; skipLabel(); el.steps._k = null; show3D(false, false, o.hoops); if (o.id === 'ride' || o.id === 'speed') { clearLines(); wallLine(o.i - 4, o.i + 130, -1); wallLine(o.i - 4, o.i + 130, 1); }
+    cur = k; state = 'try'; hideAll(); cls(null); root.classList.add('try'); window.__camHook = null; window.__freeze = false; var o = LESSONS[k]; head(o, k, o.play); el.tag.textContent = 'Your turn'; el.tag.style.display = 'block'; skipLabel(); el.steps._k = null; show3D(false, false, o.hoops); if (o.id === 'ride' || o.id === 'speed') { clearLines(); wallLine(o.i - 4, o.i + 130, -1); wallLine(o.i - 4, o.i + 130, 1); }
     window.__timeScale = o.ts; spawn(); el.dot.style.display = 'block'; if (!o.steps) $('tutBar').style.display = 'block'; html.classList.toggle('tut-nospd', !!o.steps); if (!g.playing()) g.start(); say(touch() ? 'Drag left and right to look' : 'Move the mouse left and right to look', false, 1800);
   }
   function spawn() { var o = LESSONS[cur]; begin(o); S = { err: 0 }; idx = o.i; held = 0; t0 = 0; }
@@ -190,8 +190,8 @@
   function resume(fn) { try { if (window.__lock) window.__lock(); } catch (e) {} g.start(); fn(); }
   function feel() { window.__freeze = true; unlock(); card('<h2>HOW DID TURNING FEEL?</h2><p>You can change it later at any time.</p>', [['Too slow', function () { sensStep(1); resume(function () { demo(1); }); }], ['Just right', function () { resume(function () { demo(1); }); }, 1], ['Too fast', function () { sensStep(0); resume(function () { demo(1); }); }]], quit); }
   var TIPS = [
-    ['#tc .resp', 'FELL OFF?', 'Respawn puts you back at your last checkpoint.'], ['#tc .rest', 'BAD START?', 'Restart begins the run again from zero.'], ['#tc .sup', 'TURNING SPEED', 'Minus is slower, plus is faster. Find what feels right.'], ['#tc .pause', 'PAUSE', 'Change your map, world, knife or sound here.'],
-    ['#timer', 'YOUR GOAL', 'Reach the finish gate as fast as you can. The clock starts by itself.'], [null, 'GOOD TO KNOW', 'See-through skaters are ghosts of the best runs. You can’t hit them. Fly through glowing rings for a speed boost.']];
+    ['#tc .resp', 'Fell off?', 'Respawn puts you back at your last checkpoint.'], ['#tc .rest', 'Bad start?', 'Restart begins the run again from zero.'], ['#tc .sup', 'Turning speed', 'Minus is slower, plus is faster. Find what feels right.'], ['#tc .pause', 'Pause', 'Change your map, world, knife or sound here.'],
+    ['#timer', 'Your goal', 'Reach the finish gate as fast as you can. The clock starts by itself.'], [null, 'Good to know', 'See-through skaters are ghosts of the best runs. You can’t hit them. Fly through glowing rings for a speed boost.']];
   function tips() { clearLines(); show3D(false); window.__timeScale = 1;
     if (!touch()) { window.__freeze = true; unlock(); card('<h2>GOOD TO KNOW</h2><div class="k"><kbd>Space</kbd><span>Bad start? Begin the run again from zero</span><kbd>R</kbd><span>Fell off? Back to your last checkpoint</span><kbd>Esc</kbd><span>Pause, and the menu with maps, worlds, knives, sound</span><kbd>O</kbd><span>Fullscreen</span></div><p>Reach the finish gate as fast as you can. See-through skaters are ghosts of the best runs. Glowing rings give you a boost.</p>', [['Got it', finish, 1]], finish); return; }
     state = 'tips'; hideAll(); cls('tut-tips'); window.__camHook = null; window.__freeze = true; tipK = -1; root.classList.add('tipsOn'); el.skip.style.display = 'block'; el.skip.textContent = 'Skip'; nextTip(); }
@@ -221,11 +221,11 @@
     build3D(); if (window.ModeFlow) ModeFlow.pick('single'); var b = $('go'); allow = true; if (b) b.click(); allow = false; g.start(); window.__freeze = true; demo(0); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   var allow = false;
-  function intro(first) { if (!bind()) return; ui(); window.Skater.load(); /* so he is there when the first demo starts */ card('<h2>' + (first ? 'FIRST TIME SURFING?' : 'LEARN TO SURF') + '</h2><p>' + (first ? 'Learn it in about a minute. You watch each move, then you try it.' : 'Five short lessons. You watch each move, then you try it.') + '</p>', [[first ? 'Skip' : 'Not now', function () { if (first) { ls('skysurf_tut', 'skipped'); stop(); allow = true; $('go').click(); allow = false; } else stop(); }], ['Teach me', start, 1]], function () { stop(); }); html.classList.add('tut'); }
+  function intro(first) { if (!bind()) return; ui(); window.Skater.load(); /* so he is there when the first demo starts */ card('<h2>' + (first ? 'First time surfing?' : 'Learn to surf') + '</h2><p>' + (first ? 'Learn it in about a minute. You watch each move, then you try it.' : 'Five short lessons. You watch each move, then you try it.') + '</p>', [[first ? 'Skip' : 'Not now', function () { if (first) { ls('skysurf_tut', 'skipped'); stop(); allow = true; $('go').click(); allow = false; } else stop(); }], ['Teach me', start, 1]], function () { stop(); }); html.classList.add('tut'); }
   function start() {
     if (!bind()) return; var m = window.__mapInfo ? __mapInfo().id : ''; if (m === MAP_ID) { run(); return; }
     stop(); ls('skysurf_tut_prev', m);
-    window.__changeMap(MAP_ID, { cover: true, title: 'LEARN TO SURF', sub: 'Five short lessons' }).then(function () {
+    window.__changeMap(MAP_ID, { cover: true, title: 'Learn to surf', sub: 'Five short lessons' }).then(function () {
       if (document.fullscreenElement || !navigator.userActivation || navigator.userActivation.isActive) run(); /* the click that started it still counts */
       else { ui(); html.classList.add('tut'); card('<h2>READY?</h2><p>Lesson 1: staying on the wall.</p>', [['Start', run, 1]], quit); }
     });

@@ -43,8 +43,8 @@
     if (fin.querySelector('.mr-actions')) return;
     var box = document.createElement('div');
     box.className = 'mr-actions';
-    box.innerHTML = '<button type="button" class="mr-btn mr-restart" data-mr="restart">RESTART</button>' +
-                    '<button type="button" class="mr-btn mr-menu" data-mr="menu">MENU</button>';
+    box.innerHTML = '<button type="button" class="mr-btn mr-restart" data-mr="restart">Restart</button>' +
+                    '<button type="button" class="mr-btn mr-menu" data-mr="menu">Menu</button>';
     fin.appendChild(box);
   }
 

@@ -136,12 +136,12 @@
     S = { id: id, until: Date.now() + ms };
     var mine = partyId() === me.id, menuUp = !$('overlay') || $('overlay').style.display !== 'none';
     if (menuUp || mine || !partyId()) { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} openPanel(); }
-    else { toast(players[partyId()].name + ' PICKS THE NEXT TRACK'); renderPanel(); }
+    else { toast(players[partyId()].name + ' picks the next track'); renderPanel(); }
   }
   function quickLogic(now) {
     if (!S) return;
     if (racing()) { S = null; return; }
-    if (count() < 2) { S = null; toast('NOT ENOUGH PLAYERS'); renderPanel(); return; }
+    if (count() < 2) { S = null; toast('Not enough players'); renderPanel(); return; }
     var left = S.until - now, el = $('mpLeft'); if (el) el.textContent = Math.max(0, Math.ceil(left / 1000));
     if (left > 0 || room.status !== 'joined') return;
     /* time is up: start with the last settings. A party host who did not answer gives the role back. The others only step in when nothing comes */
@@ -151,7 +151,7 @@
   function save() { if (room) ssSet({ code: room.code, name: me.name, id: me.id, prevMap: prevMapKeep, prevTheme: prevThemeKeep, round: R, best: myBest, joinedAt: players[me.id] ? players[me.id].joinedAt : Date.now(), claim: players[me.id] ? players[me.id].claim || 0 : 0 }); else ssSet(null); }
 
   function toast(t) {
-    if (!toastEl) { toastEl = document.createElement('div'); toastEl.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:99998;padding:7px 16px;background:rgba(10,14,30,.85);color:#9ff;font:13px "Courier New",monospace;letter-spacing:2px;border:1px solid #6cf;border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
+    if (!toastEl) { toastEl = document.createElement('div'); toastEl.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:99998;padding:7px 16px;background:rgba(18,18,21,.88);color:#fff;font:600 13px system-ui,sans-serif;border:1px solid rgba(255,255,255,.16);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
     toastEl.textContent = t; toastEl.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { toastEl.style.opacity = 0; }, 2200);
   }
 
@@ -177,7 +177,7 @@
     room = null; R = null; S = null; myBest = 0; sentRes = false; clearOpponents(); players = {}; ssSet(null);
     if (!silent) {
       if (wasRandom && prev) goTo(prev, prevTh); /* your own map and world again */
-      toast('LEFT ROOM');
+      toast('Left the room');
     }
     renderPanel(); renderHud();
   }
@@ -268,7 +268,7 @@
     if (!prevThemeKeep) prevThemeKeep = lsGet('skysurf_theme') || 'skysurf';
     if (R.map === 'random') { lsSet('skysurf_seed', String(c.seed)); lsSet('skysurf_len', c.len); lsSet('skysurf_diff', c.diff); }
     save(); /* should the page be loaded again in the middle of the round, it comes back to it */
-    goTo(R.map, R.theme, { cover: true, title: 'NEW ROUND', sub: mapName(R.map) + ' · ' + (isQuick() ? 'Quick match' : 'room ' + room.code) });
+    goTo(R.map, R.theme, { cover: true, title: 'New round', sub: mapName(R.map) + ' · ' + (isQuick() ? 'Quick match' : 'room ' + room.code) });
   }
   function hostStartRound() {
     if (!room || !(isHost() || leads()) || room.status !== 'joined') return;
@@ -295,8 +295,8 @@
     var st = g.state(), ph = phase();
     if (st.finished && !prevFin && ph === 'racing') {
       var ms = Math.round(st.runTime * 1000);
-      if (ms > 0 && (!myBest || ms < myBest)) { myBest = ms; players[me.id].best = ms; save(); toast('ROUND BEST ' + fmt(ms)); room.ch.broadcast('res', { i: me.id, r: R.rid, b: ms }); }
-      else if (ms > 0) toast('TIME ' + fmt(ms) + ' (best ' + fmt(myBest) + ')');
+      if (ms > 0 && (!myBest || ms < myBest)) { myBest = ms; players[me.id].best = ms; save(); toast('Round best ' + fmt(ms)); room.ch.broadcast('res', { i: me.id, r: R.rid, b: ms }); }
+      else if (ms > 0) toast('Time ' + fmt(ms) + ' (best ' + fmt(myBest) + ')');
     }
     prevFin = !!st.finished;
     if (ph === 'results' && !sentRes) { sentRes = true; room.ch.broadcast('res', { i: me.id, r: R.rid, b: myBest }); }
@@ -305,7 +305,7 @@
   /* ---------- opponents ---------- */
   function mkLabel(text, color) {
     var c = document.createElement('canvas'); c.width = 512; c.height = 96; var g = c.getContext('2d');
-    g.font = 'bold 44px "Courier New",monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 42px system-ui,-apple-system,Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = 'rgba(0,0,0,.6)'; var w = Math.min(500, g.measureText(text).width + 36); g.fillRect(256 - w / 2, 14, w, 68);
     g.fillStyle = color; g.fillText(text, 256, 49);
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false }));
@@ -341,26 +341,26 @@
   /* ---------- UI ---------- */
   var css = document.createElement('style');
   css.textContent =
-    '#mpPanel{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(8,6,20,.78);font-family:system-ui,sans-serif;color:#eef0f6}' +
-    '#mpPanel.on{display:flex}.mp-box{width:min(520px,94vw);max-height:92vh;overflow:auto;background:rgba(16,14,32,.96);border:1px solid var(--line,rgba(255,255,255,.14));border-radius:14px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.55)}' +
-    '.mp-h{font-family:Impact,"Arial Black",sans-serif;font-style:italic;font-size:34px;letter-spacing:2px;margin:0 0 4px;color:#fff}.mp-sub{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:rgba(238,240,246,.5);margin-bottom:14px}' +
-    '.mp-row{display:flex;gap:8px;margin:8px 0;align-items:center}.mp-row>*{flex:1}.mp-box input,.mp-box select{padding:10px;border-radius:8px;border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(255,255,255,.06);color:#fff;font:600 14px system-ui,sans-serif;min-width:0}' +
-    '.mp-box input[type=text]{text-transform:uppercase;letter-spacing:2px}.mp-box option{color:#111}' +
-    '.mp-btn{padding:11px;border-radius:8px;border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(255,255,255,.07);color:#fff;font:700 13px system-ui,sans-serif;letter-spacing:1px;cursor:pointer;text-transform:uppercase}.mp-btn:hover{background:rgba(255,255,255,.16)}' +
-    '.mp-btn.go{background:var(--mA,#ffe45e);color:#1a1030;border-color:transparent}.mp-btn.go:hover{filter:brightness(1.08)}.mp-btn[disabled]{opacity:.4;cursor:default}' +
-    '.mp-code{font:700 40px "Courier New",monospace;letter-spacing:10px;color:var(--mB,#2de2e6);text-align:center;margin:6px 0}.mp-st{font-size:12px;text-align:center;color:rgba(238,240,246,.6);margin-bottom:8px}' +
-    '.mp-list{margin:10px 0;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:8px;overflow:hidden}.mp-p{display:flex;justify-content:space-between;padding:8px 12px;font-size:14px;background:rgba(255,255,255,.03)}.mp-p:nth-child(even){background:rgba(255,255,255,.07)}.mp-p b{font-weight:700}.mp-p i{font-style:normal;color:#ffc933;font-size:11px;letter-spacing:2px}' +
+    '#mpPanel{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.78);font-family:system-ui,sans-serif;color:#eef0f6}' +
+    '#mpPanel.on{display:flex}.mp-box{width:min(520px,94vw);max-height:92vh;overflow:auto;background:#141417;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;padding:22px}' +
+    '.mp-h{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:800;font-size:27px;letter-spacing:-.025em;margin:0 0 4px;color:#fff}.mp-sub{font-size:13px;color:rgba(255,255,255,.6);margin-bottom:14px}' +
+    '.mp-row{display:flex;gap:8px;margin:8px 0;align-items:center}.mp-row>*{flex:1}.mp-box input,.mp-box select{padding:10px;border-radius:6px;border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(255,255,255,.06);color:#fff;font:600 14px system-ui,sans-serif;min-width:0}' +
+    '.mp-box input[type=text]{text-transform:uppercase;letter-spacing:.02em}.mp-box option{color:#111}' +
+    '.mp-btn{padding:11px;border-radius:6px;border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(255,255,255,.07);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}.mp-btn:hover{background:rgba(255,255,255,.16)}' +
+    '.mp-btn.go{background:var(--mA,#fff);color:#0e0e10;border-color:transparent}.mp-btn.go:hover{filter:brightness(1.08)}.mp-btn[disabled]{opacity:.4;cursor:default}' +
+    '.mp-code{font:800 38px system-ui,-apple-system,sans-serif;letter-spacing:.14em;text-indent:.14em;color:var(--mB,#fff);text-align:center;margin:6px 0}.mp-st{font-size:12px;text-align:center;color:rgba(238,240,246,.6);margin-bottom:8px}' +
+    '.mp-list{margin:10px 0;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:6px;overflow:hidden}.mp-p{display:flex;justify-content:space-between;padding:8px 12px;font-size:14px;background:rgba(255,255,255,.03)}.mp-p:nth-child(even){background:rgba(255,255,255,.07)}.mp-p b{font-weight:700}.mp-p i{font-style:normal;color:rgba(255,255,255,.7);font-size:11px;letter-spacing:.04em}' +
     '.mp-note{font-size:12px;color:rgba(238,240,246,.55);margin-top:10px;line-height:1.5}' +
-    '#mpHud{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:15;display:none;min-width:230px;padding:8px 14px;border-radius:10px;background:rgba(10,10,26,.7);border:1px solid rgba(255,255,255,.14);font:700 13px "Courier New",monospace;color:#eef0f6;pointer-events:none}' +
-    '#mpHud .t{font-size:24px;text-align:center;letter-spacing:3px;color:#ffe45e}#mpHud .l{font-size:10px;text-align:center;letter-spacing:3px;color:rgba(238,240,246,.55)}#mpHud .r{display:flex;justify-content:space-between;gap:14px;margin-top:3px}#mpHud .me{color:#7ff5a0}' +
-    '#mpBig{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;font-family:Impact,"Arial Black",sans-serif;font-style:italic;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.7)}' +
-    '#mpBig .n{font-size:min(30vw,260px);line-height:1;color:#ffe45e}#mpBig .s{font:700 18px system-ui,sans-serif;letter-spacing:3px;text-transform:uppercase;margin-top:10px}' +
-    '#mpEnter{position:fixed;inset:0;z-index:36;display:none;align-items:center;justify-content:center;background:rgba(8,6,20,.55);cursor:pointer;font:700 22px system-ui,sans-serif;letter-spacing:4px;color:#fff;text-transform:uppercase;text-align:center}#mpEnter small{display:block;margin-top:8px;font-size:13px;letter-spacing:2px;opacity:.7}' +
-    '#mpRes{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;background:rgba(8,6,20,.55);pointer-events:none;font-family:system-ui,sans-serif;color:#eef0f6}#mpRes .box{min-width:min(420px,92vw);padding:20px 26px;border-radius:14px;background:rgba(16,14,32,.9);border:1px solid rgba(255,255,255,.16)}' +
-    '#mpRes h2{margin:0 0 10px;font-family:Impact,"Arial Black",sans-serif;font-style:italic;font-size:38px;letter-spacing:2px;color:#ffe45e}#mpRes .r{display:flex;justify-content:space-between;padding:6px 4px;font:700 15px "Courier New",monospace;border-bottom:1px solid rgba(255,255,255,.08)}#mpRes .me{color:#7ff5a0}#mpRes .f{margin-top:12px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:rgba(238,240,246,.6);text-align:center}';
-  css.textContent += 'html.touch.mp-live #modeScr h1,html.touch.mp-live #modeScr .mf-tag{visibility:hidden}#mpBack{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:75;display:none;min-height:44px;padding:0 26px;border:0;border-radius:22px;background:var(--mA,#ffe45e);color:#1a1030;font:800 14px system-ui,sans-serif;letter-spacing:1.5px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.45)}.mp-p em{font-style:normal;font-variant-numeric:tabular-nums;color:#7ff5a0;margin-left:auto;padding-left:8px}.mp-p i{margin-left:8px}';
-  css.textContent += '.mp-qm{font:italic 400 30px Impact,"Arial Black",sans-serif;letter-spacing:2px}.mp-q{display:grid;gap:8px;margin:10px 0}.mp-q>*{width:100%;box-sizing:border-box}.mp-q-t,.mp-q-s{text-align:center;font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis}.mp-q-t{color:#ffe45e;font-weight:700;white-space:nowrap}.mp-q-s{color:rgba(238,240,246,.8)}.mp-q4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}' +
-    'html.touch #mpPanel .mp-q{margin:0;gap:7px}html.touch #mpPanel .mp-q-t,html.touch #mpPanel .mp-q-s{font-size:12.5px;line-height:1.3}html.touch #mpPanel .mp-qm{font-size:22px;letter-spacing:1px}@media (orientation:landscape){html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-q{grid-row:4/8}}';
+    '#mpHud{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:15;display:none;min-width:230px;padding:8px 14px;border-radius:8px;background:rgba(14,14,16,.74);border:1px solid rgba(255,255,255,.14);font:600 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#eef0f6;pointer-events:none}' +
+    '#mpHud .t{font-size:24px;font-weight:800;text-align:center;letter-spacing:-.02em;color:#fff}#mpHud .l{font-size:11px;text-align:center;color:rgba(238,240,246,.55)}#mpHud .r{display:flex;justify-content:space-between;gap:14px;margin-top:3px}#mpHud .me{color:#8fd6ae}' +
+    '#mpBig{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:800;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.7)}' +
+    '#mpBig .n{font-size:min(25vw,210px);line-height:1;letter-spacing:-.05em;color:#fff}#mpBig .s{font:700 18px system-ui,sans-serif;margin-top:10px}' +
+    '#mpEnter{position:fixed;inset:0;z-index:36;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.55);cursor:pointer;font:700 22px system-ui,sans-serif;color:#fff;text-align:center}#mpEnter small{display:block;margin-top:8px;font-size:13px;opacity:.7}' +
+    '#mpRes{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.55);pointer-events:none;font-family:system-ui,sans-serif;color:#eef0f6}#mpRes .box{min-width:min(420px,92vw);padding:20px 26px;border-radius:10px;background:rgba(20,20,23,.94);border:1px solid rgba(255,255,255,.16)}' +
+    '#mpRes h2{margin:0 0 10px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:800;font-size:30px;letter-spacing:-.025em;color:#fff}#mpRes .r{display:flex;justify-content:space-between;padding:6px 4px;font:600 15px system-ui,sans-serif;font-variant-numeric:tabular-nums;border-bottom:1px solid rgba(255,255,255,.08)}#mpRes .me{color:#8fd6ae}#mpRes .f{margin-top:12px;font-size:12px;color:rgba(238,240,246,.6);text-align:center}';
+  css.textContent += 'html.touch.mp-live #modeScr h1,html.touch.mp-live #modeScr .mf-tag{visibility:hidden}#mpBack{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:75;display:none;min-height:44px;padding:0 26px;border:0;border-radius:6px;background:var(--mA,#fff);color:#0e0e10;font:700 15px system-ui,sans-serif;cursor:pointer}.mp-p em{font-style:normal;font-variant-numeric:tabular-nums;color:#8fd6ae;margin-left:auto;padding-left:8px}.mp-p i{margin-left:8px}';
+  css.textContent += '.mp-qm{font:800 25px system-ui,-apple-system,sans-serif;letter-spacing:-.025em}.mp-q{display:grid;gap:8px;margin:10px 0}.mp-q>*{width:100%;box-sizing:border-box}.mp-q-t,.mp-q-s{text-align:center;font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis}.mp-q-t{color:#fff;font-weight:700;white-space:nowrap}.mp-q-s{color:rgba(238,240,246,.8)}.mp-q4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}' +
+    'html.touch #mpPanel .mp-q{margin:0;gap:7px}html.touch #mpPanel .mp-q-t,html.touch #mpPanel .mp-q-s{font-size:12.5px;line-height:1.3}html.touch #mpPanel .mp-qm{font-size:19px}@media (orientation:landscape){html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-q{grid-row:4/8}}';
   document.head.appendChild(css);
 
   var panel = document.createElement('div'); panel.id = 'mpPanel';
@@ -368,7 +368,7 @@
   var big = document.createElement('div'); big.id = 'mpBig';
   var enter = document.createElement('div'); enter.id = 'mpEnter';
   var resEl = document.createElement('div'); resEl.id = 'mpRes';
-  var back = document.createElement('button'); back.id = 'mpBack'; back.type = 'button'; back.textContent = 'BACK TO RACE';   /* on the pause menu while a round is live */
+  var back = document.createElement('button'); back.id = 'mpBack'; back.type = 'button'; back.textContent = 'Back to race';   /* on the pause menu while a round is live */
   back.addEventListener('click', function (e) { e.stopPropagation(); backToRace(); });
   [panel, hud, big, enter, resEl, back].forEach(function (e) { document.body.appendChild(e); });
   panel.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.code === 'Escape') closePanel(); else if (e.code === 'Enter' && e.target.id === 'mpJoinCode') { var b = $('mpJoin'); if (b) b.click(); } }, false);
@@ -410,7 +410,7 @@
     var key = [room && room.code, S && S.id, partyId(), phase()].join('|'), act = document.activeElement;
     if (key === panelKey && S && act && act.tagName === 'SELECT' && panel.contains(act)) return; /* do not close a list somebody is choosing from */
     panelKey = key;
-    var h = '<div class="mp-box"><h2 class="mp-h">MULTIPLAYER</h2><div class="mp-sub">' + (isQuick() ? 'random track every time' : 'host picks the track') + ' · best time wins</div>';
+    var h = '<div class="mp-box"><h2 class="mp-h">Multiplayer</h2><div class="mp-sub">' + (isQuick() ? 'random track every time' : 'host picks the track') + ' · best time wins</div>';
     if (!room) {
       h += '<div class="mp-row"><input id="mpName" type="text" maxlength="14" placeholder="YOUR NAME" value="' + esc(lsGet('skysurf_name') || '') + '"></div>' +
         '<div class="mp-row"><button class="mp-btn go" id="mpCreate">Create room</button><button class="mp-btn go" id="mpQuick">Quick match</button></div>' +
@@ -423,7 +423,7 @@
       h += '</div>';
       if (quick) h += quickBody(live);
       var ph = phase(), shown = quick ? null : R ? { map: curMap(), theme: R.theme } : isHost() ? hostPick() : null;
-      if (shown) h += '<div class="mp-st mp-pick">' + (R ? 'TRACK' : 'NEXT TRACK') + ' <b>' + esc(mapName(shown.map).toUpperCase()) + '</b> · THEME <b>' + esc(themeName(shown.theme).toUpperCase()) + '</b></div>';
+      if (shown) h += '<div class="mp-st mp-pick">' + (R ? 'Track' : 'Next track') + ' <b>' + esc(mapName(shown.map).toUpperCase()) + '</b> · World <b>' + esc(themeName(shown.theme).toUpperCase()) + '</b></div>';
       if (!quick && isHost() && !R) h += '<div class="mp-note" style="text-align:center">Change map or theme in the menu before starting.</div>';
       if (quick) { /* all of it is in quickBody */ }
       else if (isHost()) {
@@ -462,7 +462,7 @@
     if (ph === 'racing' || ph === 'countdown') {
       hud.style.display = 'block'; resEl.style.display = 'none';
       var left = ph === 'racing' ? R.endAt - now : R.dur;
-      h += '<div class="t">' + fmtClock(left) + '</div><div class="l">' + (ph === 'racing' ? 'ROUND TIME LEFT · ROOM ' + esc(room.code) : 'GET READY') + '</div>';
+      h += '<div class="t">' + fmtClock(left) + '</div><div class="l">' + (ph === 'racing' ? 'Round time left · room ' + esc(room.code) : 'Get ready') + '</div>';
       st.slice(0, 5).forEach(function (p, n) { h += '<div class="r' + (p.id === me.id ? ' me' : '') + '"><span>' + (n + 1) + '. ' + esc(p.name) + '</span><span>' + fmt(p.best) + '</span></div>'; });
       var mi = st.findIndex(function (p) { return p.id === me.id; });
       if (mi >= 5) h += '<div class="r me"><span>' + (mi + 1) + '. ' + esc(me.name) + '</span><span>' + fmt(myBest) + '</span></div>';
@@ -485,7 +485,7 @@
       var left = R.startAt - now, secs = Math.ceil(left / 1000);
       big.style.display = 'flex';
       big.innerHTML = secs <= 3 ? '<div class="n">' + secs + '</div>' : '<div class="n" style="font-size:min(14vw,120px)">' + secs + '</div><div class="s">' + (curMap() === 'random' ? 'starting on a shared random track' : 'starting on ' + esc(mapName(curMap()).toUpperCase())) + '</div>';
-    } else if (ph === 'racing' && now - R.startAt < 900) { big.style.display = 'flex'; big.innerHTML = '<div class="n" style="color:#7ff5a0">GO!</div>'; }
+    } else if (ph === 'racing' && now - R.startAt < 900) { big.style.display = 'flex'; big.innerHTML = '<div class="n" style="color:#8fd6ae">GO!</div>'; }
     else big.style.display = 'none';
     var needEnter = menuUp && !enteredOnce && (ph === 'countdown' || ph === 'racing') && !panelOpen;
     if (needEnter) { enter.style.display = 'flex'; enter.innerHTML = '<div>Click to enter the race<small>' + (ph === 'countdown' ? 'starts in ' + Math.max(0, Math.ceil((R.startAt - now) / 1000)) + 's' : 'round in progress') + '</small></div>'; }
