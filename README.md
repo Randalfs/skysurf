@@ -1,13 +1,13 @@
 # Skysurf
 
-A browser surf game (CS:GO surf-party style): Source-engine movement ported from Valve's `gamemovement.cpp`, mouse-only steering, 16 switchable graphics themes, knives and hands viewmodel, per-theme music, ambience and locomotion sounds (skateboard, motorbike, horse, minecart, ...).
+A browser surf game (CS:GO surf-party style): Source-engine movement ported from Valve's `gamemovement.cpp`, mouse-only steering, 16 switchable graphics themes, knives and hands viewmodel, per-theme music, ambience and riding sounds that fit the ground (skateboard, snowboard, hoverboard, ...).
 
 Plain static site (Three.js r160, no build step). Open `index.html` through any static server, e.g. `python3 -m http.server`.
 
 Controls: mouse to aim and steer, `Space` starts the run again, `R` goes back to the last checkpoint, `Esc` pauses, `O` full screen, `M` toggles classic A/D, `N` mutes.
 
 ## Credits
-Skateboard on planks (`props/bayou_skate.js`): made from CC0 recordings of wood by Kenney (Impact Sounds) and from OpenGameArt. Everything else is generated procedurally.
+Skateboard on planks (`props/bayou_skate.js`): made from CC0 recordings of wood by Kenney (Impact Sounds) and from OpenGameArt. Riding sounds of the other worlds (`loco/skate_*.js`): made from CC0 recordings by bruno.auzet, Bruno_Garcez, Piement_infernal, ggc9, BlackNeon1234, jrsevers3 and Nox_Sound (Freesound), and from CC0 sounds by Kenney and OpenGameArt. Everything else is generated procedurally.
 
 ## Credits
 - Skater (skater/), who rides for ghosts, online players, the family race, the tutorials, the pause screen and the 3D view: body from the MakeHuman base mesh, skin, hair and eyes from the MakeHuman asset packs (all CC0), via the MPFB Blender add-on. Clothes, headphones, board, knife and the other textures made for this game in Blender.

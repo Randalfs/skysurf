@@ -75,7 +75,7 @@
   function file(g) {
     return FILE[g] || (FILE[g] = new Promise(function (ok, no) {
       var n = 0; (function go() {
-        if (there(g)) return ok(); var s = document.createElement('script'); s.src = g === 'wood' ? 'props/bayou_skate.js?v=1' /* the same number as in theme_bayou.js */ : 'loco/skate_' + g + '.js?v=' + V;
+        if (there(g)) return ok(); var s = document.createElement('script'); s.src = g === 'wood' ? 'props/bayou_skate.js?v=2' /* the same number as in theme_bayou.js */ : 'loco/skate_' + g + '.js?v=' + V;
         s.onload = function () { if (there(g)) ok(); else no(new Error('empty')); }; s.onerror = function () { s.remove(); if (n < 3) setTimeout(go, [900, 2500, 6000][n++]); else no(new Error('not found')); }; document.head.appendChild(s);
       })();
     }).catch(function (e) { FILE[g] = null; throw e; }));
