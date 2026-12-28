@@ -45,7 +45,7 @@
     '#lgScr{position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,7vh,56px);padding:max(16px,var(--sat,0px)) max(20px,var(--sar,0px)) max(16px,env(safe-area-inset-bottom)) max(20px,var(--sal,0px));box-sizing:border-box;overflow:hidden;color:#fff;background:#2a1a58 center/cover;transition:opacity .38s ease,transform .38s ease;-webkit-user-select:none;user-select:none;touch-action:manipulation}',
     '#lgScr:before{content:"";position:absolute;inset:0;background:radial-gradient(90% 80% at 50% 45%,rgba(22,12,60,.35),rgba(14,8,40,.82))}#lgScr>*{position:relative}',
     '#lgScr.bye{opacity:0;transform:scale(1.06);pointer-events:none}html.lg-on #modeScr{display:none!important}',
-    '#lgScr b{font:900 clamp(42px,13vh,112px)/1 Impact,"Arial Black",sans-serif;letter-spacing:.06em;margin-right:-.06em;text-shadow:0 4px 30px rgba(80,200,255,.55)}',
+    '#lgScr b{font-size:clamp(110px,min(30vh,42vw),260px);line-height:1}',
     '#lgScr div{display:flex;gap:clamp(16px,3.4vw,40px);width:min(860px,100%);justify-content:center}',
     '#lgScr button{flex:1 1 0;min-width:0;min-height:clamp(96px,34vh,210px);border:0;border-radius:clamp(22px,5vh,38px);cursor:pointer;font:900 clamp(34px,min(6.6vw,14vh),82px)/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.02em;color:#231046;background:linear-gradient(180deg,#fff3a8,#ffd23e 55%,#ffb52e);box-shadow:0 9px 0 #c97a10,0 22px 50px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.8);animation:lgIn .55s cubic-bezier(.2,1.4,.4,1) both;transition:transform .1s,box-shadow .1s}',
     '#lgScr button+button{background:linear-gradient(180deg,#d6fbff,#5fdcff 55%,#35bdf5);box-shadow:0 9px 0 #1477ad,0 22px 50px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.8);animation-delay:.09s}',
@@ -56,7 +56,7 @@
   function ask() {
     return new Promise(function (ok) {
       if (scr) return ok(null); scr = D.createElement('div'); scr.id = 'lgScr'; scr.className = 'race-ui'; scr.setAttribute('role', 'dialog'); scr.setAttribute('aria-label', 'Español / English'); scr.style.backgroundImage = 'url(img/load/skysurf.webp)';
-      scr.innerHTML = '<b>SKYSURF</b><div><button type="button" lang="es" data-l="es">Español</button><button type="button" lang="en" data-l="en">English</button></div>'; H.classList.add('lg-on');
+      scr.innerHTML = '<b>' + skLogo() + '</b><div><button type="button" lang="es" data-l="es">Español</button><button type="button" lang="en" data-l="en">English</button></div>'; H.classList.add('lg-on');
       ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown'].forEach(function (n) { scr.addEventListener(n, function (e) { e.stopPropagation(); }, { passive: true }); });
       scr.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () {
         if (!scr) return; var s = scr; scr = null; set(b.dataset.l); try { if (window.SkySfx) SkySfx.play('ui_click', .6); } catch (e) {} H.classList.remove('lg-on'); s.classList.add('bye'); setTimeout(function () { s.remove(); }, 420); ok(b.dataset.l);

@@ -16,8 +16,8 @@
     '#overlay #maps .map:hover{filter:brightness(1.15)}#overlay #maps .map.sel{box-shadow:inset 0 0 0 3px #ffe45e,0 0 14px rgba(255,228,94,.4)}',
     '#overlay #maps .mg-wide{grid-column:span var(--mg-span,1)}',
     /* computers */
-    'html:not(.touch) #overlay #maps{padding-right:8px}html:not(.touch) .mn-logo h1{font-size:clamp(44px,5vw,72px)}',
-    '@media (max-height:640px){html:not(.touch) .mn-tag{display:none}html:not(.touch) .mn-logo h1{font-size:40px}}',
+    'html:not(.touch) #overlay #maps{padding-right:8px}html:not(.touch) .mn-logo h1{font-size:clamp(56px,5vw,76px)}',
+    '@media (max-height:640px){html:not(.touch) .mn-tag{display:none}html:not(.touch) .mn-logo h1{font-size:38px}}',
     /* phones: the maps get the room, the worlds are one row under them */
     'html.touch .mg-head{min-height:22px;align-items:center}html.touch .mg-head b{font-size:21px}html.touch .mg-head span{font-size:12px;padding:4px 9px}',
     'html.touch #overlay #maps{grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr);gap:6px!important;padding:0;flex:1 1 0!important}html.touch #overlay #maps .map{font-size:14px!important;padding:5px 7px!important}',
