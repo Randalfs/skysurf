@@ -76,11 +76,12 @@
           cp.set(eye.x - fx * 250 - fz * 130, eye.y + 120, eye.z - fz * 250 + fx * 130); if (window.Hero) Hero.clear(cp);
           cam.position.copy(cp).lerp(tmp.set(eye.x, eye.y + 48, eye.z), k); cam.up.set(0, 1, 0);
           look.set(eye.x + fx * 900, eye.y - 200, eye.z + fz * 900).lerp(tmp.set(eye.x + fx * 40, eye.y + 25, eye.z + fz * 40), 1 - k); cam.lookAt(look); cam.fov = 56 + 18 * k;
+          if (window.View3D && View3D.on()) { cam.position.copy(cp).lerp(tmp.set(eye.x - fx * 262, eye.y + 110, eye.z - fz * 262), k); cam.lookAt(look.set(eye.x + fx * 900 * k, eye.y + 25 - 130 * k, eye.z + fz * 900 * k)); } /* 3D view: he stays in the picture */
           if (window.Hero) Hero.at(cam, performance.now());           /* your skater waits there; the camera dives into his head */
         }
         if (t >= 1 && !done) finishIntro();
       };
-      function skip(e) { if (o.noSkip || done) return; if (e && e.type === 'keydown' && e.repeat) return; finishIntro(); }
+      function skip(e) { if (o.noSkip || done) return; if (e && e.type === 'keydown') { if (e.repeat) return; e.preventDefault(); e.stopImmediatePropagation(); } finishIntro(); } /* the key that skips the flight does nothing else: Esc would pause at once, Space restart */
       setTimeout(function () { addEventListener('keydown', skip, true); addEventListener('pointerdown', skip, true); }, 400);
       function finishIntro() {
         if (done) return; done = true;
@@ -130,7 +131,7 @@
       var t = (performance.now() - t0) / D; if (t >= 1) { window.__camHook = null; return; }
       var p = G.pos, a = base + Math.PI - .25 - t * 2, r = 170 + 90 * E(Math.min(1, t * 1.4)), h = 50 + 50 * E(Math.min(1, t * 1.2)); /* from the front round to his chest */
       tgt.set(p.x, p.y + 30, p.z);
-      cam.position.set(p.x + Math.sin(a) * r, p.y + h, p.z + Math.cos(a) * r); if (window.Hero) Hero.clear(cam.position); cam.up.set(0, 1, 0); cam.lookAt(tgt); cam.fov = 54; if (window.Hero) Hero.at(cam, performance.now());
+      cam.position.set(p.x + Math.sin(a) * r, p.y + h, p.z + Math.cos(a) * r); if (window.Hero) Hero.clear(cam.position); cam.up.set(0, 1, 0); cam.lookAt(tgt); cam.fov = 54; if (window.Hero) Hero.at(cam, performance.now(), 1); /* he celebrates */
     };
     confetti();
     setTimeout(function () {

@@ -1,0 +1,137 @@
+/* RaceShow: podium, watching bar, cheers that arrive */
+#rsPod, #rsWatch, #rsCheer { --y: #ffe45e; --big: Impact, 'Arial Black', system-ui, sans-serif; --txt: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; --l: max(16px, var(--sal, 0px)); --r: max(16px, var(--sar, 0px)); --b: max(12px, env(safe-area-inset-bottom, 0px)); box-sizing: border-box; color: #fff; font-family: var(--txt); font-style: normal; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent }
+#rsPod *, #rsWatch *, #rsCheer * { box-sizing: border-box }
+#rsPod svg, #rsWatch svg, #rsCheer svg { display: block; width: 100%; height: 100%; overflow: visible }
+#rsPod button, #rsWatch button { appearance: none; -webkit-appearance: none; border: 0; margin: 0; padding: 0; color: #fff; font: inherit; cursor: pointer; touch-action: manipulation }
+#rsPod button:focus-visible, #rsWatch button:focus-visible { outline: 3px solid #5ee7ff; outline-offset: 2px }
+html.rshow-pod #hud, html.rshow-pod #minimap, html.rshow-pod #muteBtn, html.rshow-pod #fsBtn, html.rshow-pod #inpSw, html.rshow-pod #mpHud, html.rshow-pod #tc { visibility: hidden !important }
+
+/* ---------- podium ---------- */
+#rsPod { position: fixed; inset: 0; z-index: 130; overflow: hidden; --u: clamp(3.300px, 1vh, 9px) }
+#rsPod .rp-veil { position: absolute; inset: 0; z-index: 9; background: radial-gradient(90% 120% at 66% 60%, #6b2f4e, #2a1740 55%, #150d28); display: flex; align-items: center; justify-content: center; transition: opacity .7s ease, visibility 0s .7s }
+#rsPod .rp-veil i { width: 46px; height: 46px; border-radius: 50%; border: 4px solid rgba(255, 228, 94, .25); border-top-color: var(--y); animation: rpTurn 1s linear infinite }
+@keyframes rpTurn { to { transform: rotate(360deg) } }
+#rsPod.up .rp-veil { opacity: 0; visibility: hidden }
+#rsPod.plain { background: radial-gradient(90% 120% at 66% 60%, #b2553f, #3a1c4c 55%, #150d28) }
+#rsPod .rp-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(16, 8, 30, .80) 0, rgba(16, 8, 30, .62) 30%, rgba(16, 8, 30, 0) 50%), linear-gradient(0deg, rgba(16, 8, 30, .55) 0, rgba(16, 8, 30, 0) 24%); opacity: 0; transition: opacity .6s }
+#rsPod.won .rp-shade { opacity: 1 }
+
+#rsPod .rp-medal { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.500em; height: 1.500em; border-radius: 50%; font: italic 900 1em/1 var(--big); color: #3a2200; background: linear-gradient(160deg, #fff3b0, #ffc62e 45%, #d98a00); box-shadow: inset 0 0 0 .09em rgba(255, 255, 255, .55), 0 .1em .35em rgba(0, 0, 0, .4); padding-right: .08em }
+#rsPod .rp-medal.m2 { color: #26303c; background: linear-gradient(160deg, #fff, #c9d3df 45%, #8c9aab) }
+#rsPod .rp-medal.m3 { color: #3a1600; background: linear-gradient(160deg, #ffd9b0, #e08b4a 45%, #9d5320) }
+#rsPod u, #rsWatch u { flex: none; text-decoration: none; width: .62em; height: .62em; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85) }
+
+/* third and second, one after the other */
+#rsPod .rp-card { position: absolute; left: var(--l); bottom: calc(var(--b) + 12 * var(--u)); width: min(46vw, 620px); display: flex; align-items: center; gap: .28em; font-size: clamp(34px, 13vh, 88px); opacity: 0; transform: translateX(-60px); transition: opacity .2s, transform .2s }
+#rsPod .rp-card.on { opacity: 1; transform: none; transition: none; animation: rpIn .5s cubic-bezier(.15, .9, .25, 1.15) }
+#rsPod .rp-card .rp-medal { font-size: .86em }
+#rsPod .rp-card b { flex: 1; min-width: 0; white-space: nowrap; font: italic 400 1em/1.250 var(--big); letter-spacing: .01em; text-shadow: 0 .05em 0 rgba(20, 8, 40, .55), 0 .1em .5em rgba(20, 8, 40, .5); padding-right: .1em }
+@keyframes rpIn { from { opacity: 0; transform: translateX(-90px) } }
+
+/* the winner */
+#rsPod .rp-main { position: absolute; left: var(--l); top: max(10px, var(--sat, 0px)); bottom: calc(var(--b) + 52px + 2 * var(--u)); width: min(42vw, 760px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; pointer-events: none; visibility: hidden }
+#rsPod.won .rp-main { visibility: visible }
+#rsPod .rp-kick { display: flex; align-items: center; gap: .45em; font: italic 400 clamp(17px, 5.600vh, 40px)/1.100 var(--big); letter-spacing: .03em; color: var(--y); text-shadow: 0 2px 8px rgba(20, 8, 40, .6) }
+#rsPod .rp-kick svg { width: 1.700em; height: 1.200em; flex: none; filter: drop-shadow(0 2px 4px rgba(20, 8, 40, .5)) }
+#rsPod .rp-name { width: 100%; white-space: nowrap; margin-top: .04em; font: italic 400 clamp(64px, 25vh, 210px)/1.180 var(--big); letter-spacing: .005em; padding-right: .12em; color: #fff; text-shadow: 0 .045em 0 var(--c), 0 .1em .35em rgba(20, 8, 40, .55) }
+#rsPod .rp-date { font: 600 clamp(12px, 3.400vh, 21px)/1.300 var(--txt); color: rgba(255, 255, 255, .82); text-shadow: 0 1px 6px rgba(20, 8, 40, .7) }
+#rsPod .rp-two { display: flex; flex-wrap: wrap; gap: 5px clamp(10px, 2.200vw, 34px); width: 100%; margin-top: calc(3 * var(--u)); font: 700 clamp(15px, 4.900vh, 32px)/1.200 var(--txt) }
+#rsPod .rp-two div { display: flex; align-items: center; gap: .4em; flex: 0 0 auto; min-width: 0; max-width: 100% }
+#rsPod .rp-two .rp-medal { font-size: .92em }
+#rsPod .rp-two b { flex: 1 1 auto; min-width: 0; white-space: nowrap; text-shadow: 0 1px 6px rgba(20, 8, 40, .7) }
+#rsPod .rp-own { display: flex; align-items: center; gap: .5em; margin-top: calc(3.400 * var(--u)); padding: .34em .85em .36em .7em; border-radius: 999px; background: rgba(18, 10, 34, .72); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .28); font: 800 clamp(17px, 5.600vh, 36px)/1.200 var(--txt); white-space: nowrap }
+#rsPod .rp-own.first { background: linear-gradient(180deg, #ffe98a, #ffc62e); color: #2a1600; box-shadow: none }
+#rsPod.won .rp-kick { animation: rpUp .5s .1s cubic-bezier(.2, .9, .2, 1.100) both }
+#rsPod.won .rp-name { animation: rpSlam .55s cubic-bezier(.15, 1, .3, 1) both; transform-origin: 0 60% }
+#rsPod.won .rp-date { animation: rpUp .5s .35s both }
+#rsPod .rp-two, #rsPod .rp-own, #rsPod .rp-foot { opacity: 0; transform: translateY(18px); transition: opacity .45s, transform .45s cubic-bezier(.2, .9, .2, 1.100) }
+#rsPod.all .rp-two, #rsPod.all .rp-own, #rsPod.all .rp-foot { opacity: 1; transform: none }
+#rsPod.all .rp-own { transition-delay: .18s }
+#rsPod.all .rp-foot { transition-delay: .4s }
+@keyframes rpUp { from { opacity: 0; transform: translateY(16px) } }
+@keyframes rpSlam { from { opacity: 0; transform: scale(1.900) rotate(-3deg) } 60% { opacity: 1; transform: scale(.97) } }
+
+#rsPod .rp-foot { position: absolute; left: var(--l); right: var(--r); bottom: var(--b); height: 52px; display: flex; align-items: center; gap: 10px; pointer-events: none }
+#rsPod.all .rp-foot button { pointer-events: auto }
+#rsPod .rp-gap { flex: 1 }
+#rsPod .rp-foot button { height: 52px; min-width: 52px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 16px; border-radius: 14px; background: rgba(18, 10, 34, .74); box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .26); font: 700 16px/1 var(--txt); white-space: nowrap; transition: transform .12s, filter .15s }
+#rsPod .rp-foot button:active { transform: scale(.95) }
+#rsPod .rp-foot button svg { width: 24px; height: 24px; flex: none }
+#rsPod .rp-foot .rp-again { display: none; padding: 0 24px 0 18px; background: linear-gradient(180deg, #ffec8a, #ffc62e); color: #22123c; box-shadow: 0 6px 22px rgba(255, 190, 40, .4); font: italic 400 26px/1 var(--big); letter-spacing: .02em }
+#rsPod .rp-foot .rp-again:disabled { filter: saturate(.4) brightness(.8) }
+#rsPod.host .rp-foot .rp-again { display: flex }
+#rsPod.host .rp-wait { display: none }
+#rsPod .rp-foot .rp-uk { display: none; width: 62px; height: 52px; padding: 0; align-items: center; justify-content: center; background: none; box-shadow: none }
+#rsPod.free .rp-foot .rp-uk { display: flex }
+#rsPod .rp-uk svg { width: 42px; height: 28px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 3px 10px rgba(4, 8, 24, .4) }
+#rsPod .rp-wait { display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 4px; font: 700 18px/1 var(--txt); color: rgba(255, 255, 255, .92); text-shadow: 0 1px 6px rgba(20, 8, 40, .8) }
+#rsPod .rp-wait span { margin-right: 4px }
+#rsPod .rp-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--y); animation: rpDot 1.200s infinite both }
+#rsPod .rp-wait i:nth-of-type(2) { animation-delay: .16s }
+#rsPod .rp-wait i:nth-of-type(3) { animation-delay: .32s }
+@keyframes rpDot { 0%, 70%, 100% { transform: none; opacity: .45 } 35% { transform: translateY(-7px); opacity: 1 } }
+
+@media (max-width: 800px) { #rsPod .rp-foot .rp-tab span, #rsPod .rp-foot .rp-exit span { display: none } #rsPod .rp-foot .rp-tab, #rsPod .rp-foot .rp-exit { width: 54px; padding: 0 } }
+
+/* everybody */
+#rsPod .rp-list { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; padding: max(10px, var(--sat, 0px)) var(--r) var(--b) var(--l); background: rgba(14, 7, 28, .66) }
+#rsPod.list .rp-list { display: flex }
+#rsPod.list .rp-foot { visibility: hidden }
+#rsPod .rp-box { position: relative; width: min(calc(var(--cols) * 340px + 90px), 100%); padding: clamp(12px, 3.400vh, 28px) 74px clamp(12px, 3.400vh, 28px) clamp(14px, 2vw, 28px); border-radius: 22px; background: linear-gradient(180deg, #33204f, #1c1033); box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .16), 0 24px 70px rgba(0, 0, 0, .55); animation: rpUp .25s }
+#rsPod ol { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: clamp(2px, .9vh, 8px) 12px }
+#rsPod li { display: flex; align-items: center; gap: 9px; min-width: 0; height: min(calc((100vh - 90px) / var(--rows) - 4px), 50px); max-height: 50px; padding: 0 10px 0 6px; border-radius: 12px; font: 700 clamp(15px, 4.300vh, 22px)/1.200 var(--txt) }
+#rsPod li.me { background: rgba(255, 228, 94, .2); box-shadow: inset 0 0 0 1.500px var(--y) }
+#rsPod li .rp-medal { font-size: .88em; width: 1.700em; height: 1.700em }
+#rsPod li em { flex: none; width: 1.500em; text-align: center; font-style: normal; color: rgba(255, 255, 255, .7); font-variant-numeric: tabular-nums }
+#rsPod li b { flex: 1; min-width: 0; white-space: nowrap; font-weight: 700 }
+#rsPod li s { flex: none; text-decoration: none; padding: 2px 7px; border-radius: 6px; background: var(--y); color: #22123c; font-size: 12px; font-weight: 800 }
+#rsPod .rp-x { position: absolute; right: 12px; top: 12px; width: 50px; height: 50px; border-radius: 14px; background: rgba(255, 255, 255, .12) !important; display: flex; align-items: center; justify-content: center }
+#rsPod .rp-x svg { width: 24px; height: 24px }
+
+/* ---------- watching ---------- */
+#rsWatch { position: fixed; z-index: 60; left: var(--l); right: var(--r); bottom: max(8px, env(safe-area-inset-bottom, 0px)); height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; animation: rwUp .35s cubic-bezier(.2, .9, .2, 1) }
+@keyframes rwUp { from { transform: translateY(80px) } }
+#rsWatch .rw-who { pointer-events: auto; display: flex; align-items: center; height: 56px; flex: 0 1 360px; min-width: 0; border-radius: 17px; background: linear-gradient(180deg, rgba(38, 26, 62, .90), rgba(20, 12, 36, .92)); box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .2), inset 0 -4px 0 var(--c), 0 6px 20px rgba(10, 4, 24, .35); overflow: hidden }
+#rsWatch .rw-b { flex: none; width: 52px; height: 56px; padding: 15px 13px 17px !important; background: none; transition: transform .12s }
+#rsWatch .rw-b:active { transform: scale(.82) }
+#rsWatch.one .rw-b { opacity: .22; pointer-events: none }
+#rsWatch .rw-id { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding-bottom: 3px }
+#rsWatch .rw-id.r { animation: rwR .28s cubic-bezier(.2, .9, .2, 1) }
+#rsWatch .rw-id.l { animation: rwL .28s cubic-bezier(.2, .9, .2, 1) }
+@keyframes rwR { from { transform: translateX(36px); opacity: 0 } }
+@keyframes rwL { from { transform: translateX(-36px); opacity: 0 } }
+#rsWatch .rw-eye { flex: none; width: 24px; height: 24px; color: var(--c) }
+#rsWatch .rw-id b { flex: 1; min-width: 0; white-space: nowrap; font: 800 20px/1.250 var(--txt) }
+#rsWatch .rw-id em { flex: none; font: italic 400 25px/1 var(--big); color: var(--y); padding-right: 3px }
+#rsWatch.none .rw-id > * { visibility: hidden }
+#rsWatch .rw-cheer { pointer-events: auto; display: flex; gap: clamp(6px, 1.200vw, 12px); flex: none }
+#rsWatch .rw-c { position: relative; width: 60px; height: 56px; padding: 7px 9px !important; border-radius: 17px; background: linear-gradient(180deg, rgba(74, 54, 112, .94), rgba(38, 24, 64, .95)); box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .24), 0 6px 20px rgba(10, 4, 24, .35); transition: transform .1s }
+#rsWatch .rw-c:active { transform: scale(.9) }
+#rsWatch .rw-c.hit > svg { animation: rwHit .34s cubic-bezier(.2, .9, .3, 1.300) }
+@keyframes rwHit { 35% { transform: scale(1.380) rotate(-7deg) } }
+#rsWatch .rw-fly { position: absolute; left: 50%; bottom: 60px; width: 42px; height: 42px; margin-left: -21px; pointer-events: none; animation: rwFly 1s cubic-bezier(.2, .7, .4, 1) both; filter: drop-shadow(0 3px 5px rgba(10, 4, 24, .45)) }
+#rsWatch .rw-fly b { position: absolute; left: 82%; top: -10px; font: italic 400 21px/1 var(--big); color: var(--y); text-shadow: 0 0 4px #22123c, 0 2px 0 #22123c; white-space: nowrap }
+#rsWatch .rw-c:last-child .rw-fly b { left: auto; right: 86% }
+@keyframes rwFly { 0% { opacity: 0; transform: translateY(26px) scale(.4) } 22% { opacity: 1; transform: translateY(0) scale(1.150) } 100% { opacity: 0; transform: translate(var(--x), -58px) scale(.9) } }
+@media (min-width: 1100px) and (min-height: 600px) { #rsWatch .rw-c { width: 72px } }
+
+/* ---------- cheers that arrive ---------- */
+#rsCheer { position: fixed; inset: 0; z-index: 58; pointer-events: none; overflow: hidden; contain: strict }
+#rsCheer .rc-one { position: absolute; bottom: max(76px, 17vh); width: 88px; height: 58px; display: flex; flex-direction: column; align-items: center; animation: rcRise 2.800s linear both; will-change: transform, opacity }
+#rsCheer .l { left: calc(max(6px, var(--sal, 0px)) - 0px) }
+#rsCheer .r { right: calc(max(6px, var(--sar, 0px)) - 0px) }
+@keyframes rcRise { 0% { opacity: 0; transform: translateY(20px) scale(.3) } 9% { opacity: 1; transform: translateY(0) scale(1.120) } 14% { transform: translateY(-3vh) scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: translateY(calc(-66px - 38vh)) scale(1) } }
+#rsCheer .rc-i { position: relative; width: 38px; height: 38px; filter: drop-shadow(0 2px 4px rgba(10, 4, 24, .5)) }
+#rsCheer .rc-i b { position: absolute; left: 34px; top: -2px; font: italic 400 18px/1 var(--big); color: #ffe45e; text-shadow: 0 0 4px #22123c, 0 2px 0 #22123c }
+#rsCheer .rc-n { max-width: 100%; margin-top: 1px; padding: 1px 8px 2px; border-radius: 999px; background: rgba(20, 12, 36, .78); box-shadow: inset 0 0 0 1.500px var(--c); font: 700 13px/1.250 var(--txt); white-space: nowrap }
+#rsCheer .k-clap .rc-i > svg .h1, #rsWatch .rw-fly.k-clap .h1 { animation: icA .3s infinite alternate ease-in-out }
+#rsCheer .k-clap .rc-i > svg .h2, #rsWatch .rw-fly.k-clap .h2 { animation: icB .3s infinite alternate ease-in-out }
+@keyframes icA { from { transform: translateX(-3px) } to { transform: translateX(2px) } }
+@keyframes icB { from { transform: translateX(3px) } to { transform: translateX(-2px) } }
+#rsCheer .k-fire .rc-i > svg { transform-origin: 50% 95%; animation: icF .32s infinite alternate ease-in-out }
+@keyframes icF { from { transform: scale(1.050, .93) rotate(-3deg) } to { transform: scale(.95, 1.090) rotate(3deg) } }
+#rsCheer .k-heart .rc-i > svg { animation: icH .7s infinite }
+@keyframes icH { 0%, 50%, 100% { transform: none } 20% { transform: scale(1.200) } 35% { transform: scale(1.020) } }
+#rsCheer .k-wow .rc-i > svg { animation: icW 1s infinite ease-in-out }
+@keyframes icW { 0%, 100% { transform: rotate(-9deg) } 50% { transform: rotate(9deg) scale(1.080) } }
+@media (prefers-reduced-motion: reduce) { #rsPod *, #rsWatch *, #rsCheer .rc-i * { animation-duration: .01s !important; animation-iteration-count: 1 !important } #rsWatch .rw-fly { animation-duration: .8s !important } }

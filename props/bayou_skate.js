@@ -1,7 +1,7 @@
-/* MOONLIT BAYOU (PIRATES): a skateboard on old ship planks, instead of footsteps. loco_hub.js starts it, tells it the speed and stops it.
+/* MOONLIT BAYOU (PIRATES): a skateboard on old ship planks. loco_hub.js starts it, tells it the speed and stops it.
    Rolling: three stretches (slow, middle, fast) that blend into each other with the speed. Knocks: the beams across the ramps at the very moment the wheels
    pass them (theme_bayou.js knows where they are), now and then the end of a plank, the jump and the landing. In the air only the wheels spin on, softly.
-   All of it is made from recordings of wood that are free for everybody (CC0: Kenney, OpenGameArt). Footsteps again: SKATE = false in theme_bayou.js. */
+   All of it is made from recordings of wood that are free for everybody (CC0: Kenney, OpenGameArt). Off: SKATE = false in theme_bayou.js. */
 (function () {
   'use strict';
   if (window.BayouSkate) return;
@@ -53,7 +53,7 @@
     start: function (ctx, out) { this.stop(); ac = ctx; var m = N = { out: out, src: [], alive: 0, plank: 900, creak: rnd(9, 20), rest: 0, popped: -1, press: 0, on: 0, vy: NaN, fall: false, down: 0, up: false, fly: 0, high: 0, landed: false, touch: -1, wait: null, lands: 0, last: 0, air: -1, c: 0 };
       /* the wheels meet a beam (big) or a batten, s seconds from now */
       m.hit = function (big, s) { if (!m.knock) return; var vol = .30 + .70 * m.sp; if (big) wheels('beam', .50 * vol, m.t + s, m.sp, true); else wheels('seam', .24 * vol, m.t + s, m.sp, false); m.rest = Math.max(m.rest, 500); };
-      if (bank) build(m); else load(ctx).then(function (B) { if (N !== m) return; if (B) build(m); else window.Loco.stop(); /* the recordings are broken: footsteps instead */ }); },
+      if (bank) build(m); else load(ctx).then(function (B) { if (N !== m) return; if (B) build(m); else window.Loco.stop(); /* the recordings are broken: silence instead */ }); },
     update: function (st) {
       var m = N; if (!m || !m.ready) return; var t = ac.currentTime, dt = st.dt, sp = st.sp, go = lim((sp - .015) / .13, 0, 1), W = window.__bayou, fall; if (m.wait) settle(m, sp); fall = falling(m);
       if (t >= m.alive) { m.alive = t + .1; var g = m.mix.gain; g.cancelScheduledValues(t); to(g, LEVEL, t, .03); to(g, 0, t + .35, .06); } /* if the game stops drawing (pause screen, another tab in front), the sound fades away by itself */

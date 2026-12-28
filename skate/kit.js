@@ -58,18 +58,19 @@
     P.solid = mk(false); P.cut = mk(true); P.line = new T.LineBasicMaterial({ color: 0x23262a, transparent: true, opacity: .8 });
     /* the photo sheet: every material and picture is one layer */
     var S = lite ? 256 : SIZE, files = {}; ORDER.forEach(function (n) { var f = MAT[n] ? MAT[n][0] && MAT[n][0] + '.jpg' : PIC[n][0]; if (f) files[f] = 1; });
+    var M = T.DefaultLoadingManager; M.itemStart('skate kit'); /* the loading screen waits for the sheet */
     var names = Object.keys(files); Promise.all(names.map(function (f) { return C.image('photos/' + f); })).then(function (L) {
-      if (P.dead) return; var by = {}; names.forEach(function (f, i) { by[f] = L[i]; });
+      if (P.dead) { M.itemEnd('skate kit'); return; } var by = {}; names.forEach(function (f, i) { by[f] = L[i]; });
       var n = S * S * 4, data = new Uint8Array(n * ORDER.length), cv = document.createElement('canvas'); cv.width = cv.height = S; var g = cv.getContext('2d', { willReadFrequently: true });
       var one = function (nm, k) {
         g.clearRect(0, 0, S, S); var im, c = PIC[nm]; if (c) { im = by[c[0]]; if (im) { var w = im.width / c[3], h = im.height / c[4]; g.drawImage(im, c[1] * w + .5, c[2] * h + .5, w - 1, h - 1, 0, 0, S, S); } } else if (MAT[nm][0]) { im = by[MAT[nm][0] + '.jpg']; if (im) g.drawImage(im, 0, 0, S, S); } else { g.fillStyle = '#bcbcbc'; g.fillRect(0, 0, S, S); }
         var d = g.getImageData(0, 0, S, S).data, r = 0, gg = 0, b = 0, m = 0; for (var row = 0; row < S; row++) data.set(d.subarray((S - 1 - row) * S * 4, (S - row) * S * 4), k * n + row * S * 4); /* bottom row first */
         for (var i = 0; i < n; i += 64) { r += Math.pow(d[i] / 255, 2.2); gg += Math.pow(d[i + 1] / 255, 2.2); b += Math.pow(d[i + 2] / 255, 2.2); m++; } U.uMean.value[k].set(Math.max(.01, r / m), Math.max(.01, gg / m), Math.max(.01, b / m));
       };
-      var q = 0; (function next() { if (P.dead) return; if (q < ORDER.length) { for (var e = 0; e < 3 && q < ORDER.length; e++, q++) one(ORDER[q], q); setTimeout(next, 0); return; } finish(); })();
+      var q = 0; (function next() { if (P.dead) { M.itemEnd('skate kit'); return; } if (q < ORDER.length) { for (var e = 0; e < 3 && q < ORDER.length; e++, q++) one(ORDER[q], q); setTimeout(next, 0); return; } finish(); })();
       function finish() { var t = new T.DataArrayTexture(data, S, S, ORDER.length); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.colorSpace = T.SRGBColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.wrapS = t.wrapT = T.RepeatWrapping; t.generateMipmaps = true; t.anisotropy = Math.min(lite ? 4 : 8, ctx.renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
       t.onUpdate = function () { t.image.data = null; t.onUpdate = null; }; /* on the graphics card now: free the copy in memory */
-      P.tex = t; U.uKit.value = t; P.meshes.forEach(function (m) { m.visible = true; }); }
+      P.tex = t; U.uKit.value = t; P.meshes.forEach(function (m) { m.visible = true; }); M.itemEnd('skate kit'); }
     });
     /* everything collected so far becomes meshes, one per stretch of the bank */
     P.flush = function () {

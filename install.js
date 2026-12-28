@@ -63,10 +63,29 @@
     if (chrome || land) return '<div class="in-arrow up" style="top:max(6px,env(safe-area-inset-top));right:16px"><i style="--m:' + M.arrowUp.replace(/"/g, '&quot;') + '"></i></div>';
     return '<div class="in-arrow" style="bottom:max(8px,env(safe-area-inset-bottom));left:calc(50% - 27px)"><i style="--m:' + M.arrowDown.replace(/"/g, '&quot;') + '"></i></div>';
   }
+  var ES = [["Add Skysurf to your Home Screen", "Pon Skysurf en tu pantalla de inicio"],
+    ["The game needs fullscreen to play properly on a phone. It takes 10 seconds and it’s free.", "Así se juega a pantalla completa. Son 10 segundos y es gratis."],
+    ["Play in the browser anyway", "Jugar en el navegador"],
+    ["Tap <b>•••</b> and choose <b>Open in Safari</b> / <b>Open in browser</b>", "Toca <b>•••</b> y elige <b>Abrir en Safari</b> / <b>Abrir en el navegador</b>"],
+    ["Then come back to this page there", "Sigue allí en esta misma página"],
+    ["INSTALL SKYSURF", "INSTALAR SKYSURF"],
+    ["One tap · it opens fullscreen like a real app", "Un toque y se abre a pantalla completa, como una app"],
+    ["Tap <b>Share</b> ", "Toca <b>Compartir</b> "],
+    ["(top right)", "(arriba a la derecha)"],
+    ["in Safari’s bar <span style=\"opacity:.6\">(or <b>•••</b> → Share)</span>", "en la barra de Safari <span style=\"opacity:.6\">(o <b>•••</b> → Compartir)</span>"],
+    ["Scroll down and tap <b>Add to Home Screen</b>", "Baja y toca <b>Añadir a pantalla de inicio</b>"],
+    ["Tap <b>Add</b>, then open <b>Skysurf</b> from your Home Screen", "Toca <b>Añadir</b> y abre <b>Skysurf</b> desde la pantalla de inicio"],
+    ["Tap <b>⋮</b> in the browser’s top-right corner", "Toca <b>⋮</b> arriba a la derecha"],
+    ["Tap <b>Install app</b> or <b>Add to Home screen</b>", "Toca <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>"],
+    ["Open <b>Skysurf</b> from your Home screen", "Abre <b>Skysurf</b> desde la pantalla de inicio"],
+    ["Open your browser’s menu or Share button", "Abre el menú del navegador o Compartir"],
+    ["Choose <b>Add to Home Screen</b>", "Elige <b>Añadir a pantalla de inicio</b>"],
+    ["Open <b>Skysurf</b> from there", "Abre <b>Skysurf</b> desde allí"]];
+  function say(h) { if (window.Lang && Lang.get() === 'es') ES.forEach(function (w) { h = h.split(w[0]).join(w[1]); }); return h; }
   function render() {
     if (!el) return;
-    el.innerHTML = '<div class="in-wrap"><div class="in-head"><div class="in-icon"></div><div><h1>Add Skysurf to your Home Screen</h1><div class="in-sub">The game needs fullscreen to play properly on a phone. It takes 10 seconds and it’s free.</div></div></div>' +
-      body() + '<button class="in-skip" type="button" data-skip>Play in the browser anyway</button></div>' + arrow();
+    el.innerHTML = say('<div class="in-wrap"><div class="in-head"><div class="in-icon"></div><div><h1>Add Skysurf to your Home Screen</h1><div class="in-sub">The game needs fullscreen to play properly on a phone. It takes 10 seconds and it’s free.</div></div></div>' +
+      body() + '<button class="in-skip" type="button" data-skip>Play in the browser anyway</button></div>') + arrow();
     var b = el.querySelector('[data-install]'); if (b) b.onclick = function () { deferred.prompt(); deferred.userChoice.then(function (r) { if (r && r.outcome === 'accepted') close(); deferred = null; render(); }); };
     el.querySelector('[data-skip]').onclick = function () { try { sessionStorage.setItem('skysurf_inst_skip', '1'); } catch (e) {} close(); };
   }
@@ -79,6 +98,7 @@
   }
   function close() { if (el) { el.remove(); el = null; removeEventListener('resize', render); } }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
+  addEventListener('skysurf:lang', function () { render(); });
   window.Install = { show: open, hide: close, standalone: standalone };
 
   var skipped = false; try { skipped = sessionStorage.getItem('skysurf_inst_skip') === '1'; } catch (e) {}

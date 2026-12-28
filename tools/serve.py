@@ -34,6 +34,7 @@ def free(port):
     return True
 
 
+http.server.ThreadingHTTPServer.request_queue_size = 128   # a busy computer: do not drop files
 def server(port=0, handler=Handler): return http.server.ThreadingHTTPServer(('127.0.0.1', port), handler)
 
 

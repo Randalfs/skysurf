@@ -70,5 +70,6 @@
     new MutationObserver(function () { if (ov.style.display !== 'none') requestAnimationFrame(function () { sync(true); }); }).observe(ov, { attributes: true, attributeFilter: ['style'] });
     if (sel.options.length) build(); else new MutationObserver(function (m, ob) { if (sel.options.length) { ob.disconnect(); setTimeout(build, 0); } }).observe(sel, { childList: true });
     tabs.forEach(function (b) { b.addEventListener('click', function () { requestAnimationFrame(function () { sync(true); }); }); });
+    addEventListener('skysurf:map', function () { sync(true); }); /* a round online, or leaving it, can bring another world while the menu is open */
   })();
 })();

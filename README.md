@@ -1,16 +1,16 @@
 # Skysurf
 
-A browser surf game (CS:GO surf-party style): Source-engine movement ported from Valve's `gamemovement.cpp`, mouse-only steering with Space auto-bhop, 16 switchable graphics themes, knives and hands viewmodel, per-theme music, ambience and locomotion sounds (skateboard, motorbike, horse, minecart, ...).
+A browser surf game (CS:GO surf-party style): Source-engine movement ported from Valve's `gamemovement.cpp`, mouse-only steering, 16 switchable graphics themes, knives and hands viewmodel, per-theme music, ambience and locomotion sounds (skateboard, motorbike, horse, minecart, ...).
 
 Plain static site (Three.js r160, no build step). Open `index.html` through any static server, e.g. `python3 -m http.server`.
 
-Controls: mouse to aim and steer, Space to hop, `M` toggles classic A/D, `N` mutes, `R` respawn.
+Controls: mouse to aim and steer, `Space` starts the run again, `R` goes back to the last checkpoint, `Esc` pauses, `O` full screen, `M` toggles classic A/D, `N` mutes.
 
 ## Credits
-Footstep samples: CC0 packs from OpenGameArt (Fantozzi, [kdd]) and Kenney Impact Sounds. Everything else is generated procedurally.
+Skateboard on planks (`props/bayou_skate.js`): made from CC0 recordings of wood by Kenney (Impact Sounds) and from OpenGameArt. Everything else is generated procedurally.
 
 ## Credits
-- Skater (skater/), who rides for ghosts, online players and the tutorial: body from the MakeHuman base mesh (CC0), via the MPFB Blender add-on. Clothes, headphones, board, knife and textures made for this game in Blender.
+- Skater (skater/), who rides for ghosts, online players, the family race, the tutorials, the pause screen and the 3D view: body from the MakeHuman base mesh, skin, hair and eyes from the MakeHuman asset packs (all CC0), via the MPFB Blender add-on. Clothes, headphones, board, knife and the other textures made for this game in Blender.
 - Hand mesh: MakeHuman base mesh (CC0), via the MPFB Blender add-on. Grip pose solved and textures baked in Blender (hand4/blender).
 - Nature models: "Nature Kit" by Kenney (www.kenney.nl), CC0. Plant models fern_02, calathea_orbifolia_01, shrub_02 from Poly Haven (polyhaven.com), CC0. Packed for the game with tools/pack.py into nature/. Also from Kenney (www.kenney.nl), CC0: Space Kit, Pirate Kit, Graveyard Kit, Car Kit, Racing Kit, City Kit (Commercial), Castle Kit, Fantasy Town Kit, Food Kit. Pantry and Valorant-like props from Poly Haven (polyhaven.com), CC0: CheeseBox_01, russian_food_cans_01, croissant, sweet_potato, long_life_food, cement_bag, rollershutter_window_01.
 - Realistic arms (Hand: "Realistic arms"): "Fists (2025) | First Person Animations" by 1Matzh (https://sketchfab.com/3d-models/c7e8f959c4094be991b02213d4e66c20), licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), based on "Adult Male Arms and Hands" by NoneCG. Changed: trimmed to the right forearm and hand, knife grip pose added, animations re-baked for the game (hand5/blender).

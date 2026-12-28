@@ -253,9 +253,9 @@
     ' vC=color; vW=sw; vec3 p=position;',
     ' vec4 w0=modelMatrix*vec4(0.,0.,0.,1.);',
     ' float ph=uT*0.9+w0.x*0.0007+w0.z*0.0009+position.y*0.0016;',
-    ' float s=sw*sw;',
-    ' p.x+=(sin(ph)+0.5*sin(ph*2.3+1.7))*uAmp*s; p.z+=(cos(ph*0.8+0.6)+0.4*sin(ph*1.9))*uAmp*0.7*s;',
-    ' p.y-=abs(sin(ph))*uAmp*0.12*s;',
+    ' float s=sw*sw*uAmp/max(length(modelMatrix[0].xyz),1.);', // uAmp is in world units, the shapes are 1 unit big and scaled up: without this the tips fly across the whole sky
+    ' p.x+=(sin(ph)+0.5*sin(ph*2.3+1.7))*s; p.z+=(cos(ph*0.8+0.6)+0.4*sin(ph*1.9))*0.7*s;',
+    ' p.y-=abs(sin(ph))*0.12*s;',
     ' vec4 wp=modelMatrix*vec4(p,1.); vN=normalize(mat3(modelMatrix)*normal);',
     ' vec4 mv=viewMatrix*wp; vV=normalize(cameraPosition-wp.xyz);',
     ' vF=smoothstep(uFogR.x,uFogR.y,length(mv.xyz));',

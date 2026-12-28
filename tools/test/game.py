@@ -50,13 +50,13 @@ class Game:
         pg.on('pageerror', lambda e: note(str(e)) if 'pointer lock' not in str(e) else None)
         pg.on('console', lambda m: note(m.text) if m.type == 'error' and 'ERR_NAME_NOT_RESOLVED' not in m.text and 'Failed to load resource' not in m.text else None)
         pg.on('response', lambda r: note(f'missing file ({r.status}): {r.url.split("/", 3)[-1]}') if r.status >= 400 else None)
-        m, *more = map.split(':'); keep = {'skysurf_map': m, 'skysurf_theme': world, 'skysurf_mute': '1', 'skysurf_tut': '1', 'skysurf_ghost': '0', 'skysurf_seed': more[0] if more else '7', 'skysurf_len': 'medium', 'skysurf_diff': 'hard'}
+        m, *more = map.split(':'); keep = {'skysurf_map': m, 'skysurf_theme': world, 'skysurf_mute': '1', 'skysurf_tut': '1', 'skysurf_lang': 'en', 'skysurf_ghost': '0', 'skysurf_seed': more[0] if more else '7', 'skysurf_len': 'medium', 'skysurf_diff': 'hard'}
         if rig: keep['skysurf_q'] = 'high'
         keep.update(saved or {})
         pg.add_init_script('if(!sessionStorage.testing){sessionStorage.testing=1;const s=%s;for(const k in s)if(s[k]!==null)localStorage.setItem(k,s[k]);}' % json.dumps(keep))
         if rig: pg.add_init_script(path=os.path.join(HERE, 'rig.js'))
         t = time.time()
-        try: pg.goto(self.url, wait_until='load', timeout=60000); pg.wait_for_function('window.__g&&window.__ctx', timeout=30000)
+        try: pg.goto(self.url, wait_until='load', timeout=60000); pg.wait_for_function('window.__g&&window.__ctx&&!document.documentElement.classList.contains("booting")', timeout=30000) # the loading screen has gone
         except Exception as e: self.__exit__(); raise SystemExit(f'The game did not start within {time.time() - t:.0f} seconds ({str(e).splitlines()[0]}). What went wrong: {self.errors or "nothing was reported"}')
         self.ready = time.time() - t
         pg.wait_for_timeout(3500); got = self.js('[localStorage.skysurf_map,localStorage.skysurf_theme]')

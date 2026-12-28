@@ -1,10 +1,10 @@
-/* Locomotion sound engine: each theme can replace discrete footsteps with a speed-driven "way of moving" (skateboard, motorbike, minecart, ice skates...).
+/* Locomotion sound engine: what you hear while riding, driven by the speed. There are no footsteps in the game: a theme without a module here rides silently.
    Modules (loco/loco_<theme>.js) register Loco.mods[id] = { start(ac,out,U), update(st), jump(st), land(st,impact), stop(), cam:{bob,roll,shake} }.
    st (reused object, do not keep a reference across frames): { dt, sp (0..1 speed, 1 = ~2400 u/s), c (0..1 smoothed ground/ramp contact), air (seconds airborne, 0 when in contact), t (seconds since start), turn (-1..1 yaw rate, + = turning right) }. */
 (function () {
   var L = window.Loco = window.Loco || {}; L.mods = L.mods || {};
   var ac = null, bus = null, cur = null, curId = null, st = { dt: 0, sp: 0, c: 0, air: 0, t: 0, turn: 0 };
-  /* themes that use the Pirates wood footstep instead of a movement sound */
+  /* old invented movement sounds that stay off: the owner did not like them */
   var SKIP = { csgo: 1, rust: 1, valorant: 1, rocketleague: 1, fortnite: 1, minecraft: 1, synthwave: 1, arcane: 1, thunder: 1, overgrowth: 1, chrono: 1, solar: 1, pantry: 1, andes: 1 };
   /* the skateboard (loco/skate.js) goes first: L.skate[id]. Its optional want() is called as soon as the world is chosen, to fetch the sounds */
   function pick(id) { return (L.skate && L.skate[id]) || (SKIP[id] ? null : L.mods[id]) || null; }

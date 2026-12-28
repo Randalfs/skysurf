@@ -4,7 +4,7 @@
    Pictures and models sit in props/bayou_art.js and props/bayou_kit.js. They are fetched when somebody opens this world; raise V when they change. */
 (function () {
   'use strict';
-  var SKATE = true; /* the sound of a skateboard on the planks (props/bayou_skate.js). false: the wooden footsteps again */
+  var SKATE = true; /* the sound of a skateboard on the planks (props/bayou_skate.js). false: silence */
   var V = '?v=1', PI = Math.PI, DROP = 1010, U = 425, BLOCK = 4, OUT = 24000;
   var phone = function () { try { return matchMedia('(pointer: coarse)').matches || /touch=1/.test(location.search); } catch (e) { return false; } };
 
@@ -273,7 +273,7 @@
     var T = window.THREE, P = ctx.path, n = P.length, i, mx = 0, mz = 0; for (i = 0; i < n; i++) { mx += P[i].f[0]; mz += P[i].f[2]; } var az = Math.atan2(mx, -mz) + .20, el = .272; /* the moon stands ahead of the rider, a little to the right, 15 degrees up */
     var moon = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)), side = new T.Vector3(Math.cos(az), 0, Math.sin(az)), up = new T.Vector3().crossVectors(side, moon).normalize();
     if (window.BayouAudio) window.BayouAudio.start();
-    if (SKATE && window.Loco) file('bayou_skate', 'BayouSkate').then(function (S) { if (S && !W.dead) window.Loco.set('bayou'); }); /* as long as it is not there, footsteps are heard */
+    if (SKATE && window.Loco) file('bayou_skate', 'BayouSkate').then(function (S) { if (S && !W.dead) window.Loco.set('bayou'); }); /* as long as it is not there, riding is silent */
     ctx.setSky([.05, .11, .19], [.26, .40, .46], [.07, .12, .14], 0); ctx.setSun([moon.x, .62, moon.z], { range: 3200, normalBias: 6 });
     ctx.setLights({ hemi: 1.75, hemiSky: '#a3bccb', hemiGround: '#6d6a5e', sun: 2.1, sunColor: '#d3e5ee' }); ctx.setEnv(.35); ctx.recolorRamps(['#ffffff'], 1, 1); ctx.rimColor('#ffb867'); ctx.setRampFx({ macro: .10, wear: 0, detail: .30, clearcoat: .15, clearcoatRoughness: .50, scale: 1 }); ctx.ringMats.forEach(function (m) { m.color.set('#ffd08a'); });
     ctx.fog.near = 4200; ctx.fog.far = 38000;
