@@ -100,7 +100,7 @@
   function grounds(W) { var o = [W.ground]; for (var k in W.on || {}) if (o.indexOf(W.on[k]) < 0) o.push(W.on[k]); return o; }
 
   /* ---------------------------------------------------------------- where the wheels are: height above the ramp, ground, and the joints ahead */
-  var Q = null, P = null, TILE = null, B = [], built = '', at = -1, was = 0, end = 0, lx = 0, ly = 0, lz = 0, under = -1;
+  var Q = null, P = null, TILE = null, B = [], built = '', at = -1, was = 0, end = 0, lx = 0, ly = 0, lz = 0, under = -1, leap = false;
   function track() { /* every piece of ramp, sorted by its place on the track. Read again when another map is laid (skysurf:map, at the end) */
     var c = window.__ctx, g = null, p, uv, k, o, i; if (Q || !c) return; P = c.path; Q = []; for (i = 0; i < P.length; i++) Q.push([]);
     c.scene.children.forEach(function (m) { if (m.isMesh && m.material === c.rampMat) g = m.geometry; }); if (!g || !g.attributes.uv) return; p = g.attributes.position.array; uv = g.attributes.uv.array; TILE = g.attributes.aTile || null;
@@ -124,7 +124,7 @@
     var q = P[j], a = Math.min(n - 1, j + 1), b = Math.max(0, j - 1), f = Math.hypot(q.f[0], q.f[2]) || 1, r = Math.hypot(q.r[0], q.r[2]) || 1, step = Math.hypot(P[a].p[0] - P[b].p[0], P[a].p[2] - P[b].p[2]) / (a - b) || 170;
     var s = j + ((c.x - q.p[0]) * q.f[0] + (c.z - q.p[2]) * q.f[2]) / f / step, side = ((c.x - q.p[0]) * q.r[0] + (c.z - q.p[2]) * q.r[2]) / r, v = (s - was) / dt, fresh = at < 0 || Math.abs(s - was) > 2.5, gap = 1e9; at = j; was = s;
     i = Math.max(0, Math.min(n - 1, Math.floor(s))); var t = s - i; Q[i].forEach(function (z) { var a = z[0] + (z[4] - z[0]) * t, b = z[2] + (z[6] - z[2]) * t, ya = z[1] + (z[5] - z[1]) * t, yb = z[3] + (z[7] - z[3]) * t, k = (side - a) / (b - a || 1); if (k < -.03 || k > 1.03) return; var h = (c.y - 48 - ya - (yb - ya) * k) * Math.abs(b - a) / (Math.hypot(b - a, yb - ya) || 1) - 16; if (h > -40 && h < gap) { gap = Math.max(0, h); under = z[8]; } });
-    if (fresh) { end = s; return gap; }
+    if (fresh) { end = s; leap = true; return gap; } /* back at the start or at a checkpoint */
     var next = s + v * dt; if (v > 0 ? next <= end : next >= end) return gap; lo = Math.min(end, next); hi = Math.max(end, next); end = next; i = 0; j = B.length; while (i < j) { var h = (i + j) >> 1; if (B[h][0] <= lo) i = h + 1; else j = h; }
     for (; i < B.length && B[i][0] <= hi; i++) if (side > B[i][1] && side < B[i][2]) hit(B[i][3], Math.max(0, Math.min(.1, (B[i][0] - s) / v)));
     return gap;
@@ -156,12 +156,12 @@
   function touch(m, x, y, z, air, late) { var t = ac.currentTime; m.wait = { x: x, y: y, z: z, n: 0, low: m.high < 10 && m.high > 0, air: air, least: late ? t - m.touch < .3 ? m.last + .3 : .3 : 0 }; m.heard = true; m.touch = t; }
   function settle(m, sp) {
     var q = m.wait, g = window.__g, V = g && g.vel, k = V && q.y === q.y ? Math.hypot(V.x - q.x, V.y - q.y, V.z - q.z) - 7 * q.n : NaN, t = ac.currentTime, K = m.cur.k; if (k === k && k < 60 && q.n++ < 3) return; m.wait = null;
-    k = k === k ? lim((k - 20) / 400, 0, 1) : lim(q.air - .2, 0, 1); if (k < q.least) return; m.last = k; m.lands++;
+    m.dv = k; k = k === k ? Math.pow(lim((k - 20) / 1500, 0, 1), .8) : lim(q.air - .2, 0, 1); if (k < q.least) return; m.last = k; m.lands++;
     if (q.low && k < .3) { both('seam', .20 + .10 * sp, t + .002, sp, true); return; } /* it only floated along just above the ramp */
     hit(k > .62 ? 'hard' : 'land', K.land + .40 * k, t + .002, rnd(.95, 1.04), rnd(-.1, .1)); m.press = .3 + .7 * k;
   }
   function begin(id, W, ctx, out) {
-    stop(); ac = ctx; track(); joints(id, W); at = under = -1; var m = N = { id: id, W: W, out: out, src: [], more: [], set: {}, alive: 0, press: 0, on: 0, vy: NaN, fall: false, down: 0, up: false, fly: 0, high: 0, heard: true, touch: -1, wait: null, lands: 0, last: 0, air: -1, c: 0 };
+    stop(); ac = ctx; track(); joints(id, W); at = under = -1; var m = N = { id: id, W: W, out: out, src: [], more: [], set: {}, alive: 0, press: 0, on: 0, vy: NaN, fall: false, down: 0, up: false, fly: 0, high: 0, heard: true, touch: -1, calm: 0, wait: null, lands: 0, last: 0, air: -1, c: 0 };
     m.hit = function (big, s) { if (!m.knock || m.up) return; var K = m.cur.k, v = .30 + .70 * m.sp; if (big) both('beam', K.beam * v, m.t + s, m.sp, true); else both('seam', K.seam * v * (1 - .45 * m.sp), m.t + s, m.sp, true); };
     for (var g in BANK) if (grounds(W).indexOf(g) < 0 && g !== 'wood') delete BANK[g]; /* a phone has little memory: unpacked sounds of other worlds go */
     bank(ctx, W.ground).then(function () { if (N !== m) return; build(m); grounds(W).slice(1).forEach(function (g) { bank(ctx, g).catch(function (e) { console.warn('skate ' + g, e); }); }); }, function (e) { console.error('skate ' + id, e); if (N === m) window.Loco.stop(); /* no recordings: silence */ });
@@ -171,6 +171,7 @@
     if (t >= m.alive) { m.alive = t + .1; g = m.mix.gain; g.cancelScheduledValues(t); to(g, LEVEL * (W.vol || 1), t, .03); to(g, 0, t + .35, .06); if (W.pics) joints(m.id, W); } /* if the game stops drawing (pause screen, another tab in front), the sound fades away by itself */
     /* do the wheels touch the ground? While riding they hop a hair's breadth all the time, that only makes them lighter; from a hand's breadth on it is flying */
     m.t = t; m.sp = sp; m.knock = m.on > .5 && go > .3; var pause = !!window.__freeze || st.air === m.air && (st.c < m.c || st.c < 1e-6), gap = pause ? -1 : window.Skate.wheels(dt, m.hit), on = 0; m.air = st.air; m.c = st.c; /* paused: the game stands still, or there is no contact and the time in the air does not grow. The camera may fly around the rider then */ m.down = fall ? m.down + dt : 0;
+    if (leap) { leap = false; m.fly = m.high = 0; m.wait = null; m.heard = true; m.touch = t; m.calm = t + .25; } /* put somewhere else by the game: that is no landing */
     if (gap >= 0) {
       if (gap < 1e8) { m.up = gap > 10 || m.up && fall && gap > 3; on = m.up ? 0 : lim((11 - gap) / 7, 0, 1); if (W.pics) ground(m, TILE && under >= 0 && window.__skate && __skate.tiles === W.pics && W.on[TILE.array[under]] || W.ground); } else { m.up = st.air > .045 || fall && (m.up || m.down > .05); on = m.up ? 0 : Math.min(1, st.c * 1.5); if (W.pics) ground(m, W.ground); } /* no ramp below: flat ground, or nothing */
       if (m.up) { if (!m.fly || t - m.touch > .2) m.heard = false; m.fly += dt; m.high = Math.max(m.high, gap); }
@@ -186,7 +187,7 @@
     /* wheels in the air: they slow down little by little */
     if (m.spin) to(m.spin.g, m.up && gap >= 0 ? K.spin * (.25 + .75 * sp) * Math.exp(-m.fly * .55) : 0, t, m.up ? .07 : .03), to(m.spin.r, lim(.75 + .45 * sp - m.fly * .07, .5, 1.2), t, .1);
   }
-  function land(st, impact) { var m = N; if (!m || !m.ready || m.wait) return; touch(m, m.vx, m.vy, m.vz, impact, m.heard || !m.fly); settle(m, st.sp); }
+  function land(st, impact) { var m = N; if (!m || !m.ready || m.wait || ac.currentTime < m.calm) return; touch(m, m.vx, m.vy, m.vz, impact, m.heard || !m.fly); settle(m, st.sp); }
   function stop() { var m = N; N = null; if (!m) return; m.src.forEach(function (s) { try { s.stop(ac.currentTime + .85); } catch (e) { } }); setTimeout(function () { try { m.mix && m.mix.disconnect(); m.more.forEach(function (n) { n.disconnect(); }); } catch (e) { } }, 950); }
 
   window.Skate = { worlds: WORLDS, maps: MAPS, kit: KIT, wheels: wheels, state: function () { return N; }, ready: function () { return !!(N && N.ready); }, all: function () { return !!(N && N.ready) && grounds(N.W).every(function (g) { return BANK[g]; }); }, joints: function () { return B; } };
