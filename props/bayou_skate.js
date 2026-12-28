@@ -46,7 +46,7 @@
   /* front wheels, then back wheels */
   function wheels(kind, vol, when, sp, both) { var gap = .046 + .058 * (1 - sp), p = rnd(-.2, .2), r = rnd(.95, 1.06); hit(kind, vol * (both ? rnd(.72, .9) : 1), when, r, p); if (both) hit(kind, vol * rnd(.88, 1), when + gap * rnd(.94, 1.06), r * rnd(.96, 1.02), p); }
 
-  window.BayouSkate = { state: function () { return N; }, level: function (v) { LEVEL = v; }, ready: function () { return !!(N && N.ready); } };
+  window.BayouSkate = { bank: load, /* the same planks lie on one ramp picture of Skate City (loco/skate.js) */ state: function () { return N; }, level: function (v) { LEVEL = v; }, ready: function () { return !!(N && N.ready); } };
   (window.Loco = window.Loco || {}).mods = window.Loco.mods || {};
   window.Loco.mods.bayou = {
     cam: { bob: .35, roll: .6, shake: 0 }, /* a board glides: the head hardly bobs */
