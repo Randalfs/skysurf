@@ -51,6 +51,7 @@
     RaceNet.on('people', function (l) {
       if (!me) return; people = (l || []).filter(function (p) { return p && /^[a-z0-9]{8}$/.test(p.id); }).map(function (p) { return { id: p.id, meta: p.meta && typeof p.meta === 'object' ? p.meta : {}, joinedAt: +p.joinedAt || 0 }; });
       if (!people.some(function (p) { return p.id === me.id; })) people.push({ id: me.id, meta: meta(), joinedAt: now() });
+      if (window.Skater && Skater.meet) people.forEach(function (p) { if (p.id !== me.id) Skater.meet(whoOf(p.meta)); }); /* their characters are fetched in the lobby, not in the race */
       people.sort(function (a, b) { return a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1); }); var s = state(), n = people.map(function (p) { return p.id; }).indexOf(me.id); if (n >= RR.MAX && !(s && s.names[me.id])) return quit('full'); emit('people', list());
     });
     RaceNet.on('msg', function (m) { if (!me || !m) return; if (m.type === 'cheer') cheerIn(m); else B.message(m.from, m.type, m.data, m.late); });

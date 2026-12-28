@@ -22,7 +22,7 @@
     '#whoScr *{box-sizing:border-box}#whoScr h2{margin:0;flex:none;font:900 clamp(24px,min(5vw,8vh),54px)/1 Impact,"Arial Black",sans-serif;letter-spacing:.03em;text-align:center;text-shadow:0 3px 24px rgba(80,200,255,.45)}',
     '#whoScr .wh-row{flex:0 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.6vw,20px);width:min(1080px,100%,calc((100dvh - 150px)*2.9))}',
     '#whoScr .wh-c{position:relative;min-width:0;min-height:0;padding:0;aspect-ratio:3/4;border:3px solid rgba(255,255,255,.16);border-radius:clamp(14px,2vw,22px);overflow:hidden;cursor:pointer;background:#1c1444;color:#fff;transition:transform .2s,border-color .2s,box-shadow .2s;touch-action:manipulation}',
-    '#whoScr .wh-c img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#whoScr .wh-c:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.5)}#whoScr .wh-c:active{transform:scale(.98)}#whoScr .wh-c:focus-visible,#whoScr .wh-ok:focus-visible{outline:4px solid #5ee7ff;outline-offset:3px}',
+    '#whoScr .wh-c img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#whoScr .wh-c:active{transform:scale(.98)}#whoScr button{outline:0}#whoScr.wh-keys .wh-c:focus,#whoScr.wh-keys .wh-ok:focus{outline:4px solid #5ee7ff;outline-offset:3px}',
     '#whoScr .wh-c b{position:absolute;left:0;right:0;bottom:0;padding:1.6em .5em .5em;font:900 clamp(15px,min(2.4vw,5vh),28px)/1 Impact,"Arial Black",sans-serif;letter-spacing:.04em;text-align:center;background:linear-gradient(transparent,rgba(8,5,24,.85))}',
     '#whoScr .wh-c.on{border-color:#ffd23e;box-shadow:0 0 0 4px rgba(255,210,62,.28),0 14px 36px rgba(0,0,0,.45)}#whoScr .wh-c.on:before{content:"✓";position:absolute;z-index:2;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:#ffd23e;color:#2a1050;font:900 18px/30px system-ui,sans-serif;text-align:center}',
     '#whoScr .wh-c.wait:after{content:"";position:absolute;left:0;bottom:0;width:40%;height:5px;background:#5ee7ff;animation:whoGo .9s ease-in-out infinite alternate}@keyframes whoGo{to{transform:translateX(150%)}}',
@@ -31,6 +31,7 @@
     '#modeScr .mf-mini #whoBtn{display:inline-flex;align-items:center;gap:8px;padding-left:6px}#whoBtn img,#whoBox img{width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:50% 12%;background:#2b1a63}',
     '#whoBox button{grid-column:2/4;display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:3px 12px 3px 5px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:600 14px system-ui,sans-serif;text-align:left;cursor:pointer;transition:border-color .2s}#whoBox button:hover{border-color:rgba(255,255,255,.3)}#whoBox button:after{content:"›";margin-left:auto;font-size:20px;line-height:1;opacity:.7}',
     '@media (orientation:landscape) and (max-height:560px){html.touch #whoBox{display:none}}', /* no room for a fifth line there; the button on the first screen does it */
+    '@media (hover:hover){#whoScr .wh-c:hover{transform:translateY(-4px)}#whoScr .wh-c:not(.on):hover{border-color:rgba(255,255,255,.5)}}',
     '@media (prefers-reduced-motion:reduce){#whoScr,#whoScr .wh-c.wait:after{animation:none}}'
   ].join('\n'); D.head.appendChild(css);
 
@@ -43,9 +44,9 @@
     if (scr) return; before = D.activeElement; scr = D.createElement('div'); scr.id = 'whoScr'; scr.className = 'race-ui'; scr.setAttribute('role', 'dialog'); scr.setAttribute('aria-modal', 'true'); scr.setAttribute('aria-label', t('wh_title'));
     scr.innerHTML = '<h2>' + t('wh_title') + '</h2><div class="wh-row" role="radiogroup">' + LIST.map(function (l) { return '<button type="button" class="wh-c" role="radio" data-w="' + l[0] + '"><img src="' + pic(l[0]) + '" alt="" draggable="false"><b>' + t(l[1]) + '</b></button>'; }).join('') + '</div><button type="button" class="wh-ok">' + t('wh_ok') + '</button>';
     ['click', 'pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach(function (n) { scr.addEventListener(n, function (e) { e.stopPropagation(); }, { passive: true }); });
-    scr.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.classList.contains('wh-ok')) close(); else pick(b.dataset.w); });
+    scr.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (e.detail) scr.classList.remove('wh-keys'); b.focus({ preventScroll: true }); if (b.classList.contains('wh-ok')) close(); else pick(b.dataset.w); });
     scr.addEventListener('keydown', function (e) { /* nothing typed here reaches the game */
-      e.stopPropagation(); var L = [].slice.call(scr.querySelectorAll('button')), i = L.indexOf(D.activeElement); if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Tab') { e.preventDefault(); L[(i + (e.key === 'ArrowLeft' || e.shiftKey ? L.length - 1 : 1)) % L.length].focus(); }
+      e.stopPropagation(); scr.classList.add('wh-keys'); /* the ring that shows where you are is only for the keyboard */ var L = [].slice.call(scr.querySelectorAll('button')), i = L.indexOf(D.activeElement); if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Tab') { e.preventDefault(); L[(i + (e.key === 'ArrowLeft' || e.shiftKey ? L.length - 1 : 1)) % L.length].focus(); }
     });
     D.body.appendChild(scr); paint(); var on = scr.querySelector('.on') || scr.querySelector('button'); on.focus({ preventScroll: true });
   }

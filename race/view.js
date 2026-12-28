@@ -81,8 +81,9 @@
   /* ---------- the others ---------- */
   var FINE = touch ? 2 : 5; /* a character has four times the triangles of the usual skater: this many of the others ride as theirs, the rest as the usual one */
   function room(who) { if (!who || !window.SkaterWho || !SkaterWho[who]) return ''; var n = 0; riders.forEach(function (e) { if (e.who) n++; }); return n < FINE ? who : ''; }
+  function asks(r) { /* his character, once everything of it is ready (skater.js); until then the usual skater */ if (!r.who || !window.Skater || !Skater.knows) return r.who || ''; if (Skater.knows(r.who)) return r.who; Skater.meet(r.who); return ''; }
   function newcomer(r) {
-    var w = room(r.who), e = { id: r.id, name: null, color: r.color, asked: r.who || '', who: w, sk: skater(r.color, r.id, w), p: new T.Vector3(), raw: new T.Vector3(), v: new T.Vector3(), up: new T.Vector3(0, 1, 0), yaw: r.w || 0, turn: 0, head: r.w || 0, lean: 0, speed: 0, d: 1e9, fade: 0, want: 1, on: false, near: false, fresh: true, idx: -1, seen: 0, wear: null, lab: null, lw: 0, lh: 0, sx: 0, sy: 0, lon: false, hid: false, tick: riders.size };
+    var a = asks(r), w = room(a), e = { id: r.id, name: null, color: r.color, asked: a, who: w, sk: skater(r.color, r.id, w), p: new T.Vector3(), raw: new T.Vector3(), v: new T.Vector3(), up: new T.Vector3(0, 1, 0), yaw: r.w || 0, turn: 0, head: r.w || 0, lean: 0, speed: 0, d: 1e9, fade: 0, want: 1, on: false, near: false, fresh: true, idx: -1, seen: 0, wear: null, lab: null, lw: 0, lh: 0, sx: 0, sy: 0, lon: false, hid: false, tick: riders.size };
     riders.set(r.id, e); order.push(e); return e;
   }
   function gone(e) { riders.delete(e.id); var i = order.indexOf(e); if (i >= 0) order.splice(i, 1); e.sk.root.removeFromParent(); e.sk.dispose(); if (e.lab) e.lab.remove(); if (far) for (i = 0; i < MAX; i++) if (far.who[i] === e) far.who[i] = null; }
@@ -206,7 +207,7 @@
     if (window.Hero && Hero.off) Hero.off(); if (sizeW !== innerWidth || sizeH !== innerHeight) { sizeW = window.__appW ? __appW() : innerWidth; sizeH = window.__appH ? __appH() : innerHeight; }
     /* everybody's place */
     var list = opt.riders ? opt.riders() || [] : [];
-    for (i = 0; i < list.length; i++) { r = list[i]; if (!r || r.id === undefined || (opt.id !== undefined && r.id === opt.id)) continue; e = riders.get(r.id); if (!e) { if (riders.size >= MAX) continue; e = newcomer(r); } e.seen = stamp; if (e.color !== r.color || e.asked !== (r.who || '')) { e.color = r.color; e.asked = r.who || ''; e.who = ''; e.who = room(r.who); e.sk.root.removeFromParent(); e.sk.dispose(); e.sk = skater(r.color, r.id, e.who); e.wear = null; e.name = null; if (far) for (k = 0; k < MAX; k++) if (far.who[k] === e) far.who[k] = null; }
+    for (i = 0; i < list.length; i++) { r = list[i]; if (!r || r.id === undefined || (opt.id !== undefined && r.id === opt.id)) continue; e = riders.get(r.id); if (!e) { if (riders.size >= MAX) continue; e = newcomer(r); } e.seen = stamp; if (e.color !== r.color || e.asked !== asks(r) || (e.asked && !e.who && room(e.asked))) { /* also when somebody has left and there is room for his character now */ e.color = r.color; e.asked = asks(r); e.who = ''; e.who = room(e.asked); e.sk.root.removeFromParent(); e.sk.dispose(); e.sk = skater(r.color, r.id, e.who); e.wear = null; e.name = null; if (far) for (k = 0; k < MAX; k++) if (far.who[k] === e) far.who[k] = null; }
       e.show = r.alive !== false && isFinite(r.x) && isFinite(r.y) && isFinite(r.z) && r.x !== null; e.new = false; if (e.show) glide(e, r, dt); else e.fresh = true; if (!e.sk.bared && dress(e.sk)) { clothes(e, e.sk); } label(e, r); }
     for (i = order.length - 1; i >= 0; i--) if (order[i].seen !== stamp) gone(order[i]);
     /* whom the camera follows */

@@ -122,7 +122,7 @@
   function isQuick() { return !!room && room.code === 'PUBLIC'; }
   function partyId() { var b = null, k, p; if (isQuick()) for (k in players) { p = players[k]; if (p.claim && (!b || p.claim < b.claim || (p.claim === b.claim && p.id < b.id))) b = p; } return b ? b.id : null; }
   function leads() { return isQuick() ? (partyId() || hostId()) === me.id : isHost(); } /* who starts the next round */
-  function myMeta() { var p = players[me.id], m = { name: me.name, t: p.joinedAt }; if (p.claim) m.h = p.claim; return m; }
+  function myMeta() { var p = players[me.id], m = { name: me.name, t: p.joinedAt, c: window.__who || '' }; if (p.claim) m.h = p.claim; return m; }
   function claimParty(on) {
     var p = players[me.id]; if (!isQuick() || !p || (on ? partyId() : !p.claim)) return;
     p.claim = on ? Date.now() : 0; room.ch.track(myMeta()); save(); renderPanel();
@@ -186,7 +186,12 @@
     if (typeof id !== 'string' || id.length > 24) return;
     var p = players[id];
     if (!p) { if (count() >= MAX_PLAYERS) return; p = players[id] = { id: id, name: 'SURFER', joinedAt: Date.now(), best: 0, buf: [], ent: null }; }
-    if (m) { if (typeof m.name === 'string') p.name = cleanName(m.name) || 'SURFER'; if (isFinite(+m.t)) p.joinedAt = +m.t; if (id !== me.id) p.claim = +m.h > 0 ? +m.h : 0; }
+    if (m) { if (typeof m.name === 'string') p.name = cleanName(m.name) || 'SURFER'; if (isFinite(+m.t)) p.joinedAt = +m.t; if (id !== me.id) p.claim = +m.h > 0 ? +m.h : 0; if (id !== me.id && typeof m.c === 'string' && /^[abc]?$/.test(m.c)) dress(p, m.c); }
+  }
+  addEventListener('skysurf:who', function () { if (room && players[me.id]) room.ch.track(myMeta()); }); /* another character was picked while in the room */
+  function dress(p, c) { /* the character he rides as: fetched already in the lobby, and worn once everything is ready, so the race does not stop for it */
+    if (p.whoAsk === c) return; p.whoAsk = c; if (!c || !window.Skater || !Skater.meet) { p.who = ''; return; }
+    Skater.meet(c).then(function (ok) { if (p.whoAsk === c) p.who = ok ? c : ''; });
   }
   function onPresenceState(st) {
     if (!st || typeof st !== 'object') return;
@@ -231,7 +236,7 @@
       pl.buf.push({ t: now, x: x, y: y, z: z, w: w, v: num(p.v, 0, 20000, 0) }); if (pl.buf.length > 24) pl.buf.shift();
       var b = Math.round(num(p.b, 0, 36e6, 0)); if (b && (!pl.best || b < pl.best)) pl.best = b;
       if (typeof p.k === 'string' && p.k.length < 20 && now - (pl.knifeAt || -1e4) > 1000) { var kf = Math.round(num(p.f, 0, 20, 0)); if (pl.knife !== p.k || pl.finish !== kf) { pl.knife = p.k; pl.finish = kf; pl.knifeAt = now; } } /* the knife this player holds; older versions of the game do not send it */
-      if (typeof p.c === 'string' && /^[abc]?$/.test(p.c) && pl.who !== p.c && now - (pl.whoAt || -1e4) > 1000) { pl.who = p.c; pl.whoAt = now; } /* the character this player rides as; older versions of the game do not send it */
+      if (typeof p.c === 'string' && /^[abc]?$/.test(p.c) && pl.whoAsk !== p.c && now - (pl.whoAt || -1e4) > 1000) { pl.whoAt = now; dress(pl, p.c); } /* the character this player rides as; older versions of the game do not send it */
     } else if (ev === 'res') {
       var q = players[from]; if (!q || !R || p.r !== R.rid) return; var rb = Math.round(num(p.b, 0, 36e6, 0)); if (rb && (!q.best || rb < q.best)) q.best = rb; renderHud();
     } else if (ev === 'setup') gotSetup(p);

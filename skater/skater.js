@@ -73,7 +73,26 @@
       if (!s.ready) { requestAnimationFrame(go); return; }
       if (pics.length) { c.renderer.initTexture(D[pics.shift()]); requestAnimationFrame(go); return; } /* one picture at a time onto the graphics card */
       if (!made) { made = true; n = 0; var on = function () { c.scene.add(s.root); go(); }; if (window.__compile) window.__compile(s.root).then(on, on); else on(); return; } /* his shaders are made beside the running game */
-      s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n < 8) requestAnimationFrame(go); else c.scene.remove(s.root);
+      s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n < 8) requestAnimationFrame(go); else { c.scene.remove(s.root); for (var k in met) if (met[k].s && k !== s.whoWas) line.push(k); greet(); }
+    })();
+  }
+  /* The characters of the others (online, family race): Skater.meet('c') as soon as somebody with him is in the room. He is fetched, put onto the graphics card in small steps and shown once, too small to see; only then does knows('c') say yes and somebody
+     rides as him. Doing that when he first appeared made the race stand still for up to half a second. */
+  var met = {}, line = [], greeting = false;
+  function meet(id) {
+    if (!id || !window.SkaterWho || !SkaterWho[id]) return Promise.resolve(false); var m = met[id]; if (m) return m.p;
+    m = met[id] = { s: null, ok: null, done: false, p: null }; m.p = new Promise(function (ok) { m.ok = ok; });
+    fetchWho(id).then(function () { if (!SkaterWho[id].data()) { delete met[id]; m.ok(false); return; } line.push(id); greet(); }, function () { delete met[id]; m.ok(false); }); return m.p;
+  }
+  function greet() { /* one after the other */
+    if (greeting || !line.length) return; var id = line.shift(), m = met[id], n = 0, pics = ['col', 'nor'], made = false; if (!m) { greet(); return; } greeting = true;
+    var end = function () { if (m.s) m.s.root.removeFromParent(); greeting = false; m.done = true; m.ok(true); greet(); };
+    (function go() {
+      var c = window.__ctx; if (n++ > 900) { end(); return; } if (!c || !c.scene || !c.camera) { requestAnimationFrame(go); return; }
+      if (!m.s) { m.s = make({ who: id, knife: window.__knifeId }); m.s.root.scale.setScalar(1e-4); } if (!m.s.ready) { requestAnimationFrame(go); return; }
+      if (pics.length) { c.renderer.initTexture(SkaterWho[id].data()[pics.shift()]); requestAnimationFrame(go); return; }
+      if (!made) { made = true; n = 0; var on = function () { c.scene.add(m.s.root); go(); }; if (window.__compile) window.__compile(m.s.root).then(on, on); else on(); return; }
+      m.s.root.position.copy(c.camera.position).add(c.camera.getWorldDirection(new T.Vector3()).multiplyScalar(60)); if (n < 5) requestAnimationFrame(go); else end();
     })();
   }
   var KIT = { blown: blown, twirl: twirl, stuff: '', tex: function (n, v, srgb) { return new Promise(function (ok, no) { new T.TextureLoader().load(BASE + n + v, function (t) { if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no); }); } }; /* what the other bodies (cloth.js) borrow */
@@ -325,5 +344,5 @@
   }
   /* another character is fetched when he is needed for the first time: Skater.load('c') */
   function fetchWho(id) { var w = id && window.SkaterWho && SkaterWho[id]; return w ? Promise.all([load(), w.load(KIT).catch(function () {})]) : load(); }
-  window.Skater = { make: make, load: function (id) { return fetchWho(id === undefined ? window.__who : id); }, warm: warm, ready: function () { return !!D; }, _ground: ground, _knife: knife, _bare: function () { return D && D.bare; } };
+  window.Skater = { make: make, load: function (id) { return fetchWho(id === undefined ? window.__who : id); }, warm: warm, meet: meet, knows: function (id) { return !!(met[id] && met[id].done); }, ready: function () { return !!D; }, _ground: ground, _knife: knife, _bare: function () { return D && D.bare; } };
 })();
