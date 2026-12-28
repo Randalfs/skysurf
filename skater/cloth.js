@@ -93,5 +93,5 @@
   function ready(S) { ['mesh', 'back', 'edge'].forEach(function (n) { if (S[n]) S[n].updateMorphTargets(); }); }
   return { load: load, data: function () { return D; }, material: material, body: body, prepare: prepare, ready: ready, hold: function () { return D.hold; }, at: function (n) { return D.at[n]; } };
   }
-  window.SkaterWho = window.SkaterWho || {}; ['a'].forEach(function (id) { window.SkaterWho[id] = rider(id); });
+  window.SkaterWho = window.SkaterWho || {}; ['a', 'b', 'c'].forEach(function (id) { window.SkaterWho[id] = rider(id); });
 })();

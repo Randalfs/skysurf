@@ -34,8 +34,8 @@
   function state() { try { return race() && Race.state() || {}; } catch (e) { return {}; } }
   function self() { try { return race() && Race.me() || {}; } catch (e) { return {}; } }
   function person(id) {
-    var n = (state().names || {})[id]; if (n) return { id: id, name: n[0], color: color(n[1]) };
-    var p = []; try { p = Race.people() || []; } catch (e) {} for (var i = 0; i < p.length; i++) if (p[i].id === id) return { id: id, name: p[i].name, color: color(p[i].color) }; return { id: id, name: '', color: 0xffffff };
+    var n = (state().names || {})[id]; var p = []; try { p = Race.people() || []; } catch (e) {} if (n) return { id: id, name: n[0], color: color(n[1]), who: (p.filter(function (q) { return q.id === id; })[0] || {}).who };
+    for (var i = 0; i < p.length; i++) if (p[i].id === id) return { id: id, name: p[i].name, color: color(p[i].color), who: p[i].who }; return { id: id, name: '', color: 0xffffff };
   }
 
   /* ---------- pictures for the buttons ---------- */
@@ -204,7 +204,7 @@
 
     /* ---------- the three skaters ---------- */
     var F = [[.82, .57], [.72, .69], [.93, .36]], who = riders.slice(0, 3).map(function (r, k) {
-      var s = null; try { s = window.Skater && Skater.make({ color: r.color, key: r.id || r.name, solid: true, fog: false, knife: window.__knifeId || (window.KnifePack && KnifePack[0] || {}).id }); } catch (e) {} if (!s) return null;
+      var s = null; try { s = window.Skater && Skater.make({ color: r.color, key: r.id || r.name, who: r.who || undefined, solid: true, fog: false, knife: window.__knifeId || (window.KnifePack && KnifePack[0] || {}).id }); } catch (e) {} if (!s) return null;
       s.root.scale.setScalar(1.200); G.add(s.root); return { s: s, k: k, at: tops[k].clone(), f: new X.Vector3(F[k][0], 0, F[k][1]).normalize(), done: false };
     }).filter(Boolean);
     function dress(w) { /* once he has loaded: no knife (made with one of the game's, he comes without his own; that one is taken off here), our light, our layer */

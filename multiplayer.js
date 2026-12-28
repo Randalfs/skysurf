@@ -231,6 +231,7 @@
       pl.buf.push({ t: now, x: x, y: y, z: z, w: w, v: num(p.v, 0, 20000, 0) }); if (pl.buf.length > 24) pl.buf.shift();
       var b = Math.round(num(p.b, 0, 36e6, 0)); if (b && (!pl.best || b < pl.best)) pl.best = b;
       if (typeof p.k === 'string' && p.k.length < 20 && now - (pl.knifeAt || -1e4) > 1000) { var kf = Math.round(num(p.f, 0, 20, 0)); if (pl.knife !== p.k || pl.finish !== kf) { pl.knife = p.k; pl.finish = kf; pl.knifeAt = now; } } /* the knife this player holds; older versions of the game do not send it */
+      if (typeof p.c === 'string' && /^[abc]?$/.test(p.c) && pl.who !== p.c && now - (pl.whoAt || -1e4) > 1000) { pl.who = p.c; pl.whoAt = now; } /* the character this player rides as; older versions of the game do not send it */
     } else if (ev === 'res') {
       var q = players[from]; if (!q || !R || p.r !== R.rid) return; var rb = Math.round(num(p.b, 0, 36e6, 0)); if (rb && (!q.best || rb < q.best)) q.best = rb; renderHud();
     } else if (ev === 'setup') gotSetup(p);
@@ -281,7 +282,7 @@
     var g = window.__g, ov = $('overlay');
     if (!room || !R || !onMapReady() || phase() === 'lobby') return;
     var st = g.state(), v = g.vel;
-    var ok = room.ch.broadcast('p', { i: me.id, r: R.rid, x: Math.round(g.pos.x), y: Math.round(g.pos.y), z: Math.round(g.pos.z), w: Math.round(st.yaw * 100) / 100, v: Math.round(Math.hypot(v.x, v.z)), b: myBest, k: window.__knifeId || '', f: myFinish() });
+    var ok = room.ch.broadcast('p', { i: me.id, r: R.rid, x: Math.round(g.pos.x), y: Math.round(g.pos.y), z: Math.round(g.pos.z), w: Math.round(st.yaw * 100) / 100, v: Math.round(Math.hypot(v.x, v.z)), b: myBest, k: window.__knifeId || '', f: myFinish(), c: window.__who || '' });
     return ok;
   }
   function pollRun() {
@@ -306,8 +307,8 @@
     sp.renderOrder = 999; return sp;
   }
   function mkRider(p) {
-    var col = colorFor(p.id), root = new THREE.Group(), sk = window.Skater.make({ color: col, key: p.id, knife: p.knife, finish: p.finish }), lab = mkLabel(p.name, '#' + new THREE.Color(col).getHexString());
-    root.userData.noClear = 1; root.add(sk.root); root.add(lab); root.visible = false; return { root: root, sk: sk, lab: lab, name: p.name, knife: p.knife, finish: p.finish };
+    var col = colorFor(p.id), root = new THREE.Group(), sk = window.Skater.make({ color: col, key: p.id, knife: p.knife, finish: p.finish, who: p.who || undefined }), lab = mkLabel(p.name, '#' + new THREE.Color(col).getHexString());
+    root.userData.noClear = 1; root.add(sk.root); root.add(lab); root.visible = false; return { root: root, sk: sk, lab: lab, name: p.name, knife: p.knife, finish: p.finish, who: p.who };
   }
   function disposeEnt(p) {
     var e = p.ent; if (!e) return; if (e.root.parent) e.root.parent.remove(e.root);
@@ -321,7 +322,7 @@
       p = players[k]; if (k === me.id) continue;
       b = p.buf; var last = b[b.length - 1];
       if (!show || !last || performance.now() - last.t > STALE_MS) { if (p.ent) p.ent.root.visible = false; continue; }
-      if (!p.ent || p.ent.name !== p.name || p.ent.knife !== p.knife || p.ent.finish !== p.finish) { disposeEnt(p); p.ent = mkRider(p); }
+      if (!p.ent || p.ent.name !== p.name || p.ent.knife !== p.knife || p.ent.finish !== p.finish || p.ent.who !== p.who) { disposeEnt(p); p.ent = mkRider(p); }
       e = p.ent; if (e.root.parent !== sc) sc.add(e.root);
       a = b[0]; c = b[0];
       for (i = 0; i < b.length; i++) { if (b[i].t <= t) a = b[i]; else { c = b[i]; break; } if (i === b.length - 1) c = b[i]; }

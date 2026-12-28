@@ -43,7 +43,8 @@
     B = new RR.Brain({ id: me.id, now: now, mono: Date.now, up: function () { return net === 'joined'; }, send: function (t, d) { RaceNet.send(t, d); }, people: function () { return people; }, progress: progress, changed: changed, memory: old && old.state, finish: old && old.finish });
     save(); clearInterval(timer); timer = setInterval(beat, 200); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); return w.p;
   }
-  function meta() { return { name: me.name, color: me.color, tut: me.tut }; }
+  function meta() { return { name: me.name, color: me.color, tut: me.tut, who: window.__who || '' }; }
+  addEventListener('skysurf:who', function () { if (!me) return; RaceNet.setMeta(meta()); people = people.map(function (p) { return p.id === me.id ? { id: p.id, meta: meta(), joinedAt: p.joinedAt } : p; }); emit('people', list()); }); /* another character was picked */
   function wire() {
     if (wired) return; wired = true;
     RaceNet.on('status', function (s) { if (!me) return; net = s; emit('net', { status: s }); if (s === 'joined' && !joined) { joined = true; if (waiting) { clearTimeout(waiting.t); var w = waiting; waiting = null; w.ok(self()); } if (state()) { RaceNet.setReferee(state().ref); emit('state', state()); } } });
@@ -132,7 +133,7 @@
     if (rides()) return; var r = watching && table().filter(function (q) { return q.id === watching; })[0]; if (r && r.alive && visible(watching, r.fin ? 1200 : 3000)) return; var l = choices(); if (l.length && l[0].id !== watching) watch(l[0].id);
   }
   function riders() { /* for the picture: everybody of this round who can be seen */
-    var s = state(), l = []; if (!s || !busy(s)) return l; s.alive.concat(s.phase === 'result' ? s.out.filter(function (o) { return o[1] === s.round; }).map(function (o) { return o[0]; }) : []).forEach(function (id) { if (id === me.id) return; var q = RaceNet.sample(id), n = s.names[id]; if (q && q.age < 3000) l.push({ id: id, name: n[0], color: n[1], x: q.x, y: q.y, z: q.z, w: q.w, v: q.v, alive: true }); }); return l;
+    var s = state(), l = []; if (!s || !busy(s)) return l; s.alive.concat(s.phase === 'result' ? s.out.filter(function (o) { return o[1] === s.round; }).map(function (o) { return o[0]; }) : []).forEach(function (id) { if (id === me.id) return; var q = RaceNet.sample(id), n = s.names[id], pp = person(id); if (q && q.age < 3000) l.push({ id: id, who: whoOf(pp && pp.meta), name: n[0], color: n[1], x: q.x, y: q.y, z: q.z, w: q.w, v: q.v, alive: true }); }); return l;
   }
 
   /* ---------- all the time ---------- */
@@ -167,9 +168,10 @@
   }
 
   /* ---------- for the screens ---------- */
+  function whoOf(m) { return m && typeof m.who === 'string' && /^[abc]$/.test(m.who) ? m.who : ''; } /* the character somebody rides as (characters.js) */
   function person(id) { return people.filter(function (p) { return p.id === id; })[0]; }
   function list() {
-    var s = state(), l = people.filter(function (p) { return !s || !has(s.ban, p.id); }).map(function (p) { return { id: p.id, name: RR.cleanName(p.meta.name), color: RR.cleanColor(p.meta.color), tut: p.id === me.id ? me.tut : !!p.meta.tut, online: !(B && B.gone(p.id)), direct: p.id === me.id || !!RaceNet.direct(p.id) }; });
+    var s = state(), l = people.filter(function (p) { return !s || !has(s.ban, p.id); }).map(function (p) { return { id: p.id, name: RR.cleanName(p.meta.name), color: RR.cleanColor(p.meta.color), tut: p.id === me.id ? me.tut : !!p.meta.tut, who: whoOf(p.meta), online: !(B && B.gone(p.id)), direct: p.id === me.id || !!RaceNet.direct(p.id) }; });
     if (s && s.cup) Object.keys(s.names).forEach(function (id) { if (!person(id) && !has(s.ban, id)) l.push({ id: id, name: s.names[id][0], color: s.names[id][1], tut: true, online: false, direct: false }); }); return l;
   }
   function self() {

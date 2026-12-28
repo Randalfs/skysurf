@@ -68,7 +68,8 @@
   function warm() { /* show him once, too small to see and with the knife you picked, so that neither the pause screen nor the first ghost makes the picture stutter. Again after every change of world (curtain.js): another light and another fog need other shaders */
     var n = 0, s = spare, made = false, mine = ++turn, pics = s ? [] : ['col', 'nor', 'mask']; if (D) (function go() {
       var c = window.__ctx; if (mine !== turn) return; if (n++ > 900) { if (s) s.root.removeFromParent(); return; } if (!c || !c.scene || !c.camera) { requestAnimationFrame(go); return; }
-      if (!s) { var fin = 0; try { fin = parseInt(localStorage.getItem('skysurf_skin')) || 0; } catch (e) {} s = spare = make({ ghost: true, knife: window.__knifeId, finish: fin }); s.root.scale.setScalar(1e-4); }
+      if (s && s.whoWas !== (window.__who || '')) { s.root.removeFromParent(); s.dispose(); s = spare = null; made = false; } /* another character was picked */
+      if (!s) { var fin = 0; try { fin = parseInt(localStorage.getItem('skysurf_skin')) || 0; } catch (e) {} s = spare = make({ ghost: true, knife: window.__knifeId, finish: fin, who: window.__who || undefined }); s.whoWas = window.__who || ''; s.root.scale.setScalar(1e-4); }
       if (!s.ready) { requestAnimationFrame(go); return; }
       if (pics.length) { c.renderer.initTexture(D[pics.shift()]); requestAnimationFrame(go); return; } /* one picture at a time onto the graphics card */
       if (!made) { made = true; n = 0; var on = function () { c.scene.add(s.root); go(); }; if (window.__compile) window.__compile(s.root).then(on, on); else on(); return; } /* his shaders are made beside the running game */
@@ -322,5 +323,7 @@
     }).catch(function () {});
     return S;
   }
-  window.Skater = { make: make, load: load, warm: warm, ready: function () { return !!D; }, _ground: ground, _knife: knife, _bare: function () { return D && D.bare; } };
+  /* another character is fetched when he is needed for the first time: Skater.load('c') */
+  function fetchWho(id) { var w = id && window.SkaterWho && SkaterWho[id]; return w ? Promise.all([load(), w.load(KIT).catch(function () {})]) : load(); }
+  window.Skater = { make: make, load: function (id) { return fetchWho(id === undefined ? window.__who : id); }, warm: warm, ready: function () { return !!D; }, _ground: ground, _knife: knife, _bare: function () { return D && D.bare; } };
 })();

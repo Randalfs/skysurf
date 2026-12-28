@@ -87,7 +87,7 @@
       scr.innerHTML = '<h1>SKYSURF</h1><div class="mf-tag">' + T('mf_how') + '</div>' +
         '<button type="button" class="mf-fam" id="famBtn"><img src="' + ART.family + '" alt="" draggable="false"><span><b>' + T('mf_fam') + '</b><small>' + T('mf_fam_s') + '</small></span><i>' + T('mf_fam_go') + '</i></button><div class="mf-row">' +
         Object.keys(MODES).map(function (k) { var M = MODES[k]; return '<button type="button" class="mf-card" data-mode="' + k + '"><img class="mf-art" src="' + ART[k] + '" alt="" draggable="false">' + (k === 'single' && window.MapCount ? '<em class="mf-n">' + T('mg_n', { n: MapCount }) + '</em>' : '') + '<b>' + M.t + '</b><small>' + M.s + '</small></button>'; }).join('') +
-        '</div><div class="mf-mini"><button type="button" id="tutBtn">' + T('mf_learn') + '</button><button type="button" data-cl="lbBtn">' + T('mf_lb') + '</button><button type="button" id="ctlBtn">' + T('mf_ctl') + '</button></div>';
+        '</div><div class="mf-mini"><button type="button" id="tutBtn">' + T('mf_learn') + '</button>' + (window.Characters ? '<button type="button" id="whoBtn"><img class="wh-me" src="' + Characters.pic(Characters.id) + '" alt="">' + T('wh_btn') + '</button>' : '') + '<button type="button" data-cl="lbBtn">' + T('mf_lb') + '</button><button type="button" id="ctlBtn">' + T('mf_ctl') + '</button></div>';
     }
     fill(); addEventListener('skysurf:mapcount', fill); addEventListener('skysurf:lang', function () { fill(); label(); });
     ['click', 'pointerdown', 'mousedown', 'touchstart'].forEach(function (t) { scr.addEventListener(t, function (e) { e.stopPropagation(); }); });
@@ -96,6 +96,7 @@
       if (b.id === 'famBtn') { if (window.RaceUI && RaceUI.open) RaceUI.open(); }
       else if (b.id === 'tutBtn') { if (window.KidsTutorial) KidsTutorial.run({ exit: true }); }
       else if (b.id === 'ctlBtn') controls();
+      else if (b.id === 'whoBtn') Characters.open();
       else if (b.dataset.mode) pick(b.dataset.mode);
       else if (b.dataset.cl) { var el = $(b.dataset.cl); if (el) el.click(); }
     });

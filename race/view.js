@@ -27,9 +27,10 @@
 
   /* ---------- skaters without a knife ---------- */
   function bare(S) { S.mesh.geometry = Skater._bare(); if (S.back) S.back.geometry = S.mesh.geometry; } /* skater.js keeps a copy of his shape that stops before the knife */
-  function skater(color, key) { var S = Skater.make({ color: colorOf(color), key: key }); S.root.visible = false; group.add(S.root); S.bared = false; S.solid = null; return S; }
+  function skater(color, key, who) { var S = Skater.make({ color: colorOf(color), key: key, who: who || undefined }); S.root.visible = false; group.add(S.root); S.bared = false; S.solid = null; return S; }
+  function myself() { var S = skater(opt.color, opt.id || opt.name || 'me', window.__who); S.wants = window.__who || ''; return S; }
   function dress(S) { /* true when he can be shown */
-    if (!S || !S.ready) return false; if (S.bared) return true; S.bared = true; if (!S.keep) bare(S);
+    if (!S || !S.ready) return false; if (S.bared) return true; S.bared = true; if (!S.keep && !S.who) bare(S);
     S.mesh.material.blending = T.CustomBlending; /* mixes exactly like the normal kind, but lets him change between solid and see-through without new shaders */ return true;
   }
   function see(S, a) { /* a = 1 solid (cheaper, and right behind haze), less = see-through */
@@ -64,7 +65,9 @@
     b.instanceMatrix.setUsage(T.DynamicDrawUsage); s.instanceMatrix.setUsage(T.DynamicDrawUsage); b.count = s.count = 0; group.add(b, s); far = { b: b, s: s, at: at, who: new Array(MAX).fill(null), n: 0, ready: false };
     var ok = function () { if (far && far.b === b) far.ready = true; }; if (window.__compile) window.__compile(b).then(ok, ok); else ok(); /* the shaders are made beside the running game */
   }
+  var CLOTHES = { a: [0x79b04a, 0x6f8fb8, 0xe9e4d8], b: [0x9aa0b4, 0x3a3d45, 0x9a6a3c], c: [0xe8cf5a, 0x3a3d45, 0xb9b9b6] }; /* top, jeans, shoes of the three characters (characters.js): far away they are the usual skater in their colours */
   function clothes(e, S) { /* the colours he wears close up, for the far copy */
+    if (S.who) { e.wear = CLOTHES[e.who].map(function (h) { return new T.Color(h).toArray(); }); return; }
     var U = { uniforms: {}, vertexShader: '', fragmentShader: '' }; S.mesh.material.onBeforeCompile(U); var u = U.uniforms, o = u.uOn.value; e.wear = [u.uA.value.toArray(), o.y ? u.uB.value.toArray() : [-1, 0, 0], o.z ? u.uC.value.toArray() : [-1, 0, 0]];
   }
   function crowdAdd(e) {
@@ -76,8 +79,10 @@
   function crowdEnd() { var F = far; F.b.count = F.n; F.s.count = F.sn; F.b.visible = F.n > 0; F.s.visible = F.sn > 0; if (F.n) { F.b.instanceMatrix.needsUpdate = true; F.at.iF.needsUpdate = true; } if (F.sn) F.s.instanceMatrix.needsUpdate = true; if (F.dirty) { F.at.iA.needsUpdate = F.at.iB.needsUpdate = F.at.iC.needsUpdate = true; F.dirty = false; } }
 
   /* ---------- the others ---------- */
+  var FINE = touch ? 2 : 5; /* a character has four times the triangles of the usual skater: this many of the others ride as theirs, the rest as the usual one */
+  function room(who) { if (!who || !window.SkaterWho || !SkaterWho[who]) return ''; var n = 0; riders.forEach(function (e) { if (e.who) n++; }); return n < FINE ? who : ''; }
   function newcomer(r) {
-    var e = { id: r.id, name: null, color: r.color, sk: skater(r.color, r.id), p: new T.Vector3(), raw: new T.Vector3(), v: new T.Vector3(), up: new T.Vector3(0, 1, 0), yaw: r.w || 0, turn: 0, head: r.w || 0, lean: 0, speed: 0, d: 1e9, fade: 0, want: 1, on: false, near: false, fresh: true, idx: -1, seen: 0, wear: null, lab: null, lw: 0, lh: 0, sx: 0, sy: 0, lon: false, hid: false, tick: riders.size };
+    var w = room(r.who), e = { id: r.id, name: null, color: r.color, asked: r.who || '', who: w, sk: skater(r.color, r.id, w), p: new T.Vector3(), raw: new T.Vector3(), v: new T.Vector3(), up: new T.Vector3(0, 1, 0), yaw: r.w || 0, turn: 0, head: r.w || 0, lean: 0, speed: 0, d: 1e9, fade: 0, want: 1, on: false, near: false, fresh: true, idx: -1, seen: 0, wear: null, lab: null, lw: 0, lh: 0, sx: 0, sy: 0, lon: false, hid: false, tick: riders.size };
     riders.set(r.id, e); order.push(e); return e;
   }
   function gone(e) { riders.delete(e.id); var i = order.indexOf(e); if (i >= 0) order.splice(i, 1); e.sk.root.removeFromParent(); e.sk.dispose(); if (e.lab) e.lab.remove(); if (far) for (i = 0; i < MAX; i++) if (far.who[i] === e) far.who[i] = null; }
@@ -201,7 +206,7 @@
     if (window.Hero && Hero.off) Hero.off(); if (sizeW !== innerWidth || sizeH !== innerHeight) { sizeW = window.__appW ? __appW() : innerWidth; sizeH = window.__appH ? __appH() : innerHeight; }
     /* everybody's place */
     var list = opt.riders ? opt.riders() || [] : [];
-    for (i = 0; i < list.length; i++) { r = list[i]; if (!r || r.id === undefined || (opt.id !== undefined && r.id === opt.id)) continue; e = riders.get(r.id); if (!e) { if (riders.size >= MAX) continue; e = newcomer(r); } e.seen = stamp; if (e.color !== r.color) { e.color = r.color; e.sk.root.removeFromParent(); e.sk.dispose(); e.sk = skater(r.color, r.id); e.wear = null; e.name = null; if (far) for (k = 0; k < MAX; k++) if (far.who[k] === e) far.who[k] = null; }
+    for (i = 0; i < list.length; i++) { r = list[i]; if (!r || r.id === undefined || (opt.id !== undefined && r.id === opt.id)) continue; e = riders.get(r.id); if (!e) { if (riders.size >= MAX) continue; e = newcomer(r); } e.seen = stamp; if (e.color !== r.color || e.asked !== (r.who || '')) { e.color = r.color; e.asked = r.who || ''; e.who = ''; e.who = room(r.who); e.sk.root.removeFromParent(); e.sk.dispose(); e.sk = skater(r.color, r.id, e.who); e.wear = null; e.name = null; if (far) for (k = 0; k < MAX; k++) if (far.who[k] === e) far.who[k] = null; }
       e.show = r.alive !== false && isFinite(r.x) && isFinite(r.y) && isFinite(r.z) && r.x !== null; e.new = false; if (e.show) glide(e, r, dt); else e.fresh = true; if (!e.sk.bared && dress(e.sk)) { clothes(e, e.sk); } label(e, r); }
     for (i = order.length - 1; i >= 0; i--) if (order[i].seen !== stamp) gone(order[i]);
     /* whom the camera follows */
@@ -216,7 +221,7 @@
     if (far) { far.n = far.sn = 0; } var whole = 0;
     for (i = 0; i < order.length; i++) {
       e = order[i]; var S = e.sk; if (!e.show || !S.bared) { S.root.visible = false; e.near = false; continue; } v1.copy(e.p).applyMatrix4(cam.matrixWorldInverse); var back = v1.z > 160; if (e === C.w) { e.fade = 1; e.new = false; } else through(e, cam, dt);
-      var near = e === C.w || !far || !far.ready || (whole < WHOLE + (e.near ? 1 : 0) + (e.fade < .97 ? 4 : 0) && e.d < (e.near ? 1500 : 1300) && !back); if (near && !back) whole++; e.near = near;
+      var near = e === C.w || !far || !far.ready || (whole < WHOLE + (e.near ? 1 : 0) + (e.fade < .97 ? 4 : 0) && e.d < (e.near ? 1500 : 1300) * (e.who ? 2 : 1) && !back); if (near && !back) whole++; e.near = near;
       if (near) { S.root.visible = e.fade > .02; if (e.new) S.lt = -1; see(S, e.fade); S.turn += e.turn * .8 * ease(5, dt); S.ride(e.p.x, e.p.y, e.p.z, e.yaw, time, null); e.up.copy(S.up); } else { S.root.visible = false; ground(e, dt); if (!back && e.fade > .03) crowdAdd(e); }
     }
     if (far) crowdEnd(); else if (own.bared && frameNo > 3 && !opt.look) { var t = skaterForCrowd(); if (t) crowd(t); }
@@ -232,9 +237,9 @@
   function newTrack() { cut = true; C.idx = -1; riders.forEach(function (e) { e.fresh = true; e.idx = -1; if (e.gn) e.gn.copy(Y); }); if (far && window.__compile) window.__compile(far.b).catch(function () {}); }
   var RaceView = window.RaceView = {
     on: function (o) {
-      o = o || {}; if (on && opt.look && !o.look) RaceView.off(); /* the race takes over from the normal game */ if (on) { var c = opt.color; opt = Object.assign({}, opt, o); if (opt.color !== c) { own.root.removeFromParent(); own.dispose(); own = skater(opt.color, opt.id || opt.name || 'me'); } return; }
+      o = o || {}; if (on && opt.look && !o.look) RaceView.off(); /* the race takes over from the normal game */ if (on) { var c = opt.color; opt = Object.assign({}, opt, o); if (opt.color !== c || (own.wants || '') !== (window.__who || '')) { own.root.removeFromParent(); own.dispose(); own = myself(); } return; }
       if (!window.Skater || !window.__g || !window.__ctx) return; on = true; opt = Object.assign({}, o); watch = null; cut = true; oops = 0; frameNo = 0; C.w = null; filmWas = !!window.__film; group = flag(new T.Group()); group.name = 'family race'; window.__ctx.scene.add(group);
-      if (opt.look) { own = Skater.make(opt.look); own.keep = true; own.root.visible = false; group.add(own.root); own.bared = false; own.solid = null; } else own = skater(opt.color, opt.id || opt.name || 'me'); own.yw = 0; screen0(); lines(); stepWas = window.__onStep || null; window.__onStep = onStep; step.copy(g().pos); addEventListener('skysurf:map', newTrack); window.__film = true; window.__camHook = hook; requestAnimationFrame(guard);
+      if (opt.look) { own = Skater.make(opt.look); own.keep = true; own.root.visible = false; group.add(own.root); own.bared = false; own.solid = null; } else own = myself(); own.yw = 0; screen0(); lines(); stepWas = window.__onStep || null; window.__onStep = onStep; step.copy(g().pos); addEventListener('skysurf:map', newTrack); window.__film = true; window.__camHook = hook; requestAnimationFrame(guard);
     },
     off: function () {
       if (!on) return; on = false; removeEventListener('skysurf:map', newTrack); if (window.__camHook === hook) window.__camHook = null; window.__film = filmWas; if (window.__onStep === onStep) window.__onStep = stepWas; stepWas = null;

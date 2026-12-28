@@ -75,9 +75,9 @@
   function dot() { /* soft round sparks from the wheels */
     if (DOT) return DOT; var c = document.createElement('canvas'), x = c.getContext('2d'), g; c.width = c.height = 32; g = x.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); DOT = new THREE.CanvasTexture(c); return DOT;
   }
-  function mkGhost(data, color, label) {
+  function mkGhost(data, color, label, rider) {
     var cc = new THREE.Color(color), i, root = new THREE.Group(); root.userData.noClear = 1;
-    var who = window.Skater.make({ color: color, key: label || color, ghost: true }); root.add(who.root);   /* skater/skater.js */
+    var who = window.Skater.make({ color: color, key: label || color, ghost: true, who: rider || undefined }); root.add(who.root);   /* skater/skater.js */
     var tp = new Float32Array(TRAIL * 3), tc = new Float32Array(TRAIL * 3), tg = new THREE.BufferGeometry();
     for (i = 0; i < TRAIL; i++) { var f = (1 - i / TRAIL) * .5; tc[i * 3] = cc.r * f; tc[i * 3 + 1] = cc.g * f; tc[i * 3 + 2] = cc.b * f; }
     tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3)); tg.setDrawRange(0, 0);
@@ -145,8 +145,9 @@
   function loadPB() {
     disposeGhost(pb); pb = null; if (!mapId) return;
     var s = lsGet('skysurf_ghost_' + mapId); if (!s) return;
-    var d = decode(s); if (d) pb = mkGhost(d, 0x33e6ff, 'PB ' + fmtT(d.ms));
+    var d = decode(s); if (d) pb = mkGhost(d, 0x33e6ff, 'PB ' + fmtT(d.ms), window.__who); /* your own ghost is your character; the others keep the usual skater */
   }
+  addEventListener('skysurf:who', function () { if (pb) loadPB(); });
   function loadWorld() {
     if (!window.Leaderboard || !Leaderboard.fetchGhost || !mapId) return;
     var id = mapId;
