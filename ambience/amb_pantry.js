@@ -1,7 +1,7 @@
 /* Dark kitchen pantry at night, heard from cockroach height (fully synthesised, Web Audio only).
    Beds: room tone, fridge compressor hum (cycles), draughty window wind, low dread drone.
    One-shots: slow tap drips with echo, wooden creaks, roach skitter runs, distant wall clock,
-   rare far-off footsteps then a door, and a sparse low minor motif through a long reverb. */
+   a rare far-off door, and a sparse low minor motif through a long reverb. */
 (function () {
   var stops = [], nodes = [], alive = false, fridgeH = null;
 
@@ -152,20 +152,9 @@
       }
       stops.push(U.every(.98, 1.02, tick));
 
-      /* ---- rare event: far-off muffled footsteps, then a door ---- */
-      function footstepsAndDoor() {
-        var t0 = ac.currentTime + .2, n = 4 + Math.floor(Math.random() * 2), k;
-        var mf = filt('lowpass', 340, .6), mpan = pan(rnd(-.4, .4)), mg = gain(1);
-        mf.connect(mg); mg.connect(mpan); mpan.connect(out); mpan.connect(revIn);
-        for (k = 0; k < n; k++) {
-          var tt = t0 + k * rnd(.5, .62), s = ac.createBufferSource(), g = ac.createGain();
-          s.buffer = U.noise(ac, 'brown', 1); s.playbackRate.value = rnd(.9, 1.1);
-          g.gain.setValueAtTime(0, tt); g.gain.linearRampToValueAtTime(rnd(.05, .08), tt + .01); g.gain.exponentialRampToValueAtTime(.0001, tt + .14);
-          s.connect(g); g.connect(mf);
-          s.start(tt, Math.random() * .5); s.stop(tt + .16);
-          freeOnEnd(s, [g]);
-        }
-        var td = t0 + n * .56 + 1.4;
+      /* ---- rare event: a door, far off ---- */
+      function door() {
+        var td = ac.currentTime + .2;
         var ds = ac.createBufferSource(), dbp = ac.createBiquadFilter(), dg = ac.createGain(), dp = pan(rnd(-.5, .5));
         ds.buffer = U.noise(ac, 'pink', 2);
         dbp.type = 'bandpass'; dbp.frequency.value = 420; dbp.Q.value = 1.6;
@@ -174,9 +163,8 @@
         ds.start(td, Math.random()); ds.stop(td + 1);
         freeOnEnd(ds, [dbp, dg, dp]);
         blip(82, 48, td, .45, .05, dp.pan.value, out);
-        setTimeout(function () { [mf, mg, mpan].forEach(function (n) { try { n.disconnect(); } catch (e) {} }); }, (n * .6 + 2.5) * 1000);
       }
-      stops.push(U.every(55, 120, footstepsAndDoor));
+      stops.push(U.every(55, 120, door));
 
       /* ---- sparse musical motif: low, minor, very far and very wet ---- */
       function motif() {

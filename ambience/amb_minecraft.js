@@ -1,6 +1,6 @@
 /* Minecraft-style calm blocky meadow soundscape (fully synthesised, no files).
    Beds: wind through grass, leaves, cave air drone, a slow stream.
-   One-shots: birdsong chirps, cave drips, distant cave rumble, far footstep thuds, leaf flutter, gusts.
+   One-shots: birdsong chirps, cave drips, distant cave rumble, leaf flutter, gusts.
    Music: sparse felt-piano pentatonic motifs through a long reverb. */
 (function () {
   'use strict';
@@ -100,27 +100,6 @@
     oneShot(src, [lp, g, p, sg]); oneShot(o, [og]);
   }
 
-  /* one far-away soft footstep: noise thump plus a falling body sine */
-  function thud(t, pk, pan) {
-    var ac = S.ac, src = ac.createBufferSource(); src.buffer = S.U.noise(ac, 'brown', 1);
-    var lp = filt(ac, 'lowpass', rnd(240, 340), .7), g = gainN(ac, 0), p = panN(ac, pan), sg = gainN(ac, .3);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
-    src.connect(lp); lp.connect(g); g.connect(p); p.connect(S.mg); p.connect(sg); sg.connect(S.rvIn);
-    src.start(t, rnd(0, .6), .25);
-    var o = ac.createOscillator(); o.type = 'sine';
-    var f = rnd(55, 72); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .6, t + .16);
-    var og = gainN(ac, 0);
-    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(pk * .8, t + .008); og.gain.exponentialRampToValueAtTime(.0001, t + .18);
-    o.connect(og); og.connect(p); o.start(t); o.stop(t + .22);
-    oneShot(src, [lp, g, p, sg]); oneShot(o, [og]);
-  }
-
-  function steps() {
-    var ac = S.ac, t0 = ac.currentTime + .05, n = 2 + (Math.random() < .5 ? 2 : 0);
-    var pan = rnd(-.5, .5), stride = rnd(.46, .56), pk = rnd(.05, .085);
-    for (var k = 0; k < n; k++) thud(t0 + k * stride, pk * (k % 2 ? .85 : 1), pan + (k % 2 ? .1 : -.1));
-  }
-
   /* leaf flutter: short bandpassed white-noise rustle */
   function flutter() {
     var ac = S.ac, t = ac.currentTime + .02, d = rnd(.12, .3), src = ac.createBufferSource();
@@ -182,7 +161,6 @@
       stops.push(U.every(3, 10, drip));
       stops.push(U.every(1.5, 4.5, plip));
       stops.push(U.every(40, 90, rumble));
-      stops.push(U.every(14, 32, steps));
       stops.push(U.every(2, 6, flutter));
       stops.push(U.every(20, 40, gust));
       stops.push(U.every(10, 25, motif));

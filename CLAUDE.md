@@ -47,7 +47,7 @@ Every tool tests the copy it is in, on its own port, cut off from the internet. 
 | Maps (the track) | `pipe`, `sunset` and `neon` are in `game.js`; the rest have one file each in `maps/` and add themselves to `window.SkyMaps`. `random.js` makes random tracks, `random_preview.js` shows them. `surf_a.js`, `surf_b.js` and `surf_c.js` are the CS-style maps, which have their own look and ignore the chosen world |
 | Worlds (how it looks), 28 | `theme_NAME.js` and its layers `theme_NAME_l1.js` and up, `theme_NAME_arena.js`; each world adds `{id, name, apply(ctx)}` to `window.ThemePack`. `skate/` and `galaxy/` belong to one world each. Shared: `nature/` (packed models), `props/`, `floors/` (close-up ramp detail), `themes*.js`. Menu picture: `thumbs/ID.jpg`, 416 x 234 |
 | Hands and knives | `hands*.js`, `hand2/` to `hand5/`, `weapons.js`, `knives_*.js` |
-| Sound | Music: `music.js`, `music_race.js`, `audio/`. Effects: `sfx.js`. Footsteps: `stepfx.js`, `steps/`. Background: `ambience_hub.js`, `ambience/`. Riding: `loco_hub.js`, `loco/` |
+| Sound | Music: `music.js`, `music_race.js`, `audio/`. Effects: `sfx.js`. Background: `ambience_hub.js`, `ambience/`. Riding: `loco_hub.js`, `loco/` |
 | Your own skater on film | `hero.js`: the pause screen (circles him, then replays the last seconds). It also puts him in the intro flight and the finish of `cinematic.js` |
 | 3D view in the normal game | `view3d.js`: your skater from behind, off by default (C, the 3D button on a phone). It borrows the camera of `race/view.js`, so test a family race too after changing either |
 | Menu and screens | `menu.js`, `mapgrid.js` (the maps with their pictures, `img/maps/ID.jpg`, 416 x 234), `modeflow.js` (one player, online, hot seat), `buttons.*`, `results.*`, `leaderboard.js`, `tutorial.*` |
@@ -89,7 +89,7 @@ Several sessions may work on the game at the same time. These rules keep them ou
 - Worlds look finished: a few things that belong together, not many random ones. For anything big and visual, show a picture early and agree on it.
 - Everything is original. No logos, characters or copies from real brands, films or games.
 - New players start in the world `skysurf`. Skate City becomes the main world only when the owner says so.
-- The wood footsteps of the Pirates world (`wood` in `stepfx.js`, `steps/step_wood.js`) stay exactly as they are.
+- No footsteps, in no world: the owner had them all removed on 2026-12-28.
 - Removed on purpose, do not bring back: the parkour map, the running circuit, and the worlds Dust Wasteland and Grand Prix.
 - Ask before downloading anything. Use only free material: CC0, or CC BY with a credit in `README.md`.
 - Every new map gets its own `seed`; it decides where clouds and islands go.
@@ -105,4 +105,4 @@ Several sessions may work on the game at the same time. These rules keep them ou
 ### Adding a map or a world
 
 - **Map:** use `maps/serpent.js` as the example, add its line next to the other maps in `index.html`, before `game.js`, and a picture in `img/maps/`.
-- **World:** use `theme_coast.js` as the example. It needs its line in `index.html`, a picture in `thumbs/`, a song in `music.js` and a step sound in `stepfx.js`.
+- **World:** use `theme_coast.js` as the example. It needs its line in `index.html`, a picture in `thumbs/` and a song in `music.js`.

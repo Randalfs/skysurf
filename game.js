@@ -735,7 +735,7 @@ if (localStorage.getItem('skysurf_vol_v') !== '2') { VOL.music = Math.min(VOL.mu
 let muted = localStorage.getItem('skysurf_mute') === '1';
 function MV() { return muted ? 0 : VOL.master; }
 function setMuted(m) { muted = m; localStorage.setItem('skysurf_mute', m ? '1' : '0'); const b = document.getElementById('muteBtn'); if (b) { b.textContent = m ? '\u{1F507}' : '\u{1F50A}'; b.title = m ? 'Unmute (N / End)' : 'Mute (N / End)'; b.classList.toggle('off', m); } try { applyVol(); } catch (e) {} if (actx && actx.state === 'running' && m) { /* graph gains are 0 */ } }
-let stepBus = null, voiceBus = null, bobOn = localStorage.getItem('skysurf_bob') !== '0';
+let stepBus = null /* the riding sound (loco_hub.js), its volume is VOL.steps. There are no step sounds: the owner had them all removed */, voiceBus = null, bobOn = localStorage.getItem('skysurf_bob') !== '0';
 function applyVol() { localStorage.setItem('skysurf_vol', JSON.stringify(VOL)); if (sfxBus) sfxBus.gain.value = MV() * VOL.sfx; if (stepBus) stepBus.gain.value = MV() * VOL.steps; if (voiceBus) voiceBus.gain.value = MV() * VOL.voice; if (window.ThemeMusic) ThemeMusic.setVol(MV() * VOL.music); if (window.BayouAudio) BayouAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.AndesAudio) AndesAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.Ambience) Ambience.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.SkySfx) SkySfx.setVolume(VOL, muted); }
 function swish(f0, f1, len, vol) {
   if (!actx || !sfxBus) return;
@@ -754,7 +754,7 @@ function initAudio() {
     const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
     windFilt = actx.createBiquadFilter(); windFilt.type = 'lowpass'; windFilt.frequency.value = 400;
     windGain = actx.createGain(); windGain.gain.value = 0;
-    sfxBus = actx.createGain(); sfxBus.connect(actx.destination); if (window.SkySfx) SkySfx.attach(actx); if (window.StepFx) StepFx.prime(actx); stepBus = actx.createGain(); stepBus.connect(actx.destination); if (window.Loco) Loco.init(actx, stepBus); voiceBus = actx.createGain(); voiceBus.connect(actx.destination);
+    sfxBus = actx.createGain(); sfxBus.connect(actx.destination); if (window.SkySfx) SkySfx.attach(actx); stepBus = actx.createGain(); stepBus.connect(actx.destination); if (window.Loco) Loco.init(actx, stepBus); voiceBus = actx.createGain(); voiceBus.connect(actx.destination);
     src.connect(windFilt); windFilt.connect(windGain); windGain.connect(actx.destination); src.start(); applyVol();
   } catch (e) { }
 }
@@ -1106,13 +1106,8 @@ function stepUpdate(dt, hs) {
   stp.turn += ((Math.max(-1, Math.min(1, -dy / Math.max(dt, 1e-3) / 3.5))) - stp.turn) * Math.min(1, dt * 6);
   if (contact) { if (window.SkySfx && stp.air > .35 && !loco) SkySfx.play(stp.air > 1.2 ? 'hard_land' : 'land', .55); if (stp.air > .22 && loco) Loco.land(Math.min(1, .25 + stp.air * .7)); stp.air = 0; } else if (playing) stp.air += dt;
   if (loco) Loco.update(dt, Math.min(1, hs / 2400), stp.w, stp.air, stp.turn);
-  const cam = loco ? Loco.cam() : null, cadf = 2.1 + sp * 2.0; /* steps per second */
-  if (contact) {
-    const prev = Math.floor(stp.ph); stp.ph += dt * (loco ? 1.3 + sp * 2.2 : cadf);
-    if (!loco && Math.floor(stp.ph) !== prev) {
-      if (actx && stepBus && window.StepFx && VOL.steps > 0.01) StepFx.step(actx, stepBus, themeId, { t: actx.currentTime + .005, foot: Math.floor(stp.ph) & 1, speed: sp, vol: .55 + .45 * sp });
-    }
-  }
+  const cam = loco ? Loco.cam() : null;
+  if (contact) stp.ph += dt * (loco ? 1.3 + sp * 2.2 : 2.1 + sp * 2.0); /* how fast the head moves up and down. It makes no sound */
   const foot = Math.sin(stp.ph * Math.PI);                 /* one cycle = two steps */
   const amp = bobOn ? stp.w * (.6 + .4 * sp) : 0;
   const dip = Math.abs(Math.sin(stp.ph * Math.PI)), kb = cam ? cam.bob : 1, kr = cam ? cam.roll : 1;
