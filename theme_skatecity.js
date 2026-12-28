@@ -3,7 +3,7 @@
    This file: light, sky, haze, ground (skate/river.js), ramp structure and tiles. Scenery layers add themselves through SkateCity.layer(). */
 (function () {
   'use strict';
-  var DIR = 'skate/', V = '?v=3', PI = Math.PI;
+  var DIR = 'skate/', V = '?v=4', PI = Math.PI;
   /* tile name, roughness (1 matt .. 0 wet), how often */
   var TILES = [['river_chrome', .82, 1], ['road', .94, 1.1], ['road_tar', .92, 1], ['crosswalk', .94, .9], ['plywood', .62, 1], ['skatepark', .55, 1.3], ['brick_blue', .82, .9], ['tagwall', .88, 1], ['buffed', .9, .9], ['green_court', .66, 1], ['pool', .4, 1], ['steel', .45, .8], ['shutter', .58, .9], ['freight', .6, 1], ['granite', .4, .9], ['sidewalk', .92, 1], ['burner', .66, .9], ['parking', .94, .9], ['cream_brick', .82, .9], ['broken', .95, 1]];
   var phone = function () { try { return matchMedia('(pointer: coarse)').matches || /touch=1/.test(location.search); } catch (e) { return false; } };
