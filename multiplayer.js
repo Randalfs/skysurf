@@ -151,7 +151,7 @@
   function save() { if (room) ssSet({ code: room.code, name: me.name, id: me.id, prevMap: prevMapKeep, prevTheme: prevThemeKeep, round: R, best: myBest, joinedAt: players[me.id] ? players[me.id].joinedAt : Date.now(), claim: players[me.id] ? players[me.id].claim || 0 : 0 }); else ssSet(null); }
 
   function toast(t) {
-    if (!toastEl) { toastEl = document.createElement('div'); toastEl.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:99998;padding:7px 16px;background:rgba(18,18,21,.88);color:#fff;font:600 13px system-ui,sans-serif;border:1px solid rgba(255,255,255,.16);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
+    if (!toastEl) { toastEl = document.createElement('div'); toastEl.id = 'mpToast'; toastEl.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:99998;padding:7px 16px;background:rgba(18,18,21,.88);color:#fff;font:600 13px system-ui,sans-serif;border:1px solid rgba(255,255,255,.16);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
     toastEl.textContent = t; toastEl.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { toastEl.style.opacity = 0; }, 2200);
   }
 

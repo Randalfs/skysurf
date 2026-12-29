@@ -26,11 +26,12 @@
   ].join('\n');
   document.head.appendChild(css);
   var DC = { Beginner: '#7fc79a', Medium: '#e8c65a', Hard: '#e08d4f', Expert: '#db5a63', Random: '#c9ced6' };
+  var ES = { Beginner: 'Fácil', Medium: 'Medio', Hard: 'Difícil', Expert: 'Experto', Random: 'Aleatorio' }; /* lang_es.js may have been here first */
   function init() {
     var maps = document.getElementById('maps'); if (!maps) return;
     var cards = [].filter.call(maps.children, function (b) { return b.dataset.map && b.classList.contains('map'); }), head = document.createElement('div'); head.className = 'mg-head'; maps.parentNode.insertBefore(head, maps);
     cards.forEach(function (b) {
-      var s = b.querySelector('small'), d = ORDER.filter(function (x) { return s && s.textContent.indexOf(x) === 0; })[0] || 'Medium', src = 'img/maps/' + b.dataset.map + '.jpg?v=1', im = new Image();
+      var s = b.querySelector('small'), d = ORDER.filter(function (x) { return s && (s.textContent.indexOf(x) === 0 || s.textContent.indexOf(ES[x]) === 0); })[0] || 'Medium', src = 'img/maps/' + b.dataset.map + '.jpg?v=1', im = new Image();
       b.style.order = ORDER.indexOf(d); b.style.setProperty('--dc', DC[d]); if (d === 'Random') b.classList.add('mg-wide');
       im.onload = function () { b.style.setProperty('--pic', 'url("' + src + '")'); b.classList.add('mg-pic'); }; im.src = src;
     });

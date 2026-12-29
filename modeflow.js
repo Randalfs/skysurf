@@ -108,11 +108,11 @@
     // PLAY becomes CONTINUE for multiplayer / hot seat
     go.addEventListener('click', function (e) {
       if (MODE === 'multi' && !(window.Multiplayer && Multiplayer.racing && Multiplayer.racing())) { e.stopImmediatePropagation(); e.preventDefault(); var b = $('mpBtn'); if (b) b.click(); }
-      else if (MODE === 'hot') { e.stopImmediatePropagation(); e.preventDefault(); if (window.HotSeat) HotSeat.open(); }
+      else if (MODE === 'hot' && !(window.HotSeat && HotSeat.starting)) { /* not when a turn itself presses PLAY */ e.stopImmediatePropagation(); e.preventDefault(); if (window.HotSeat) HotSeat.open(); }
     }, true);
 
     // phone bar: hide the old Online / Hot seat shortcuts
-    function hideIcons() { document.querySelectorAll('.pm-ic').forEach(function (b) { var t = (b.textContent || '').trim(); if (t === 'Online' || t === 'Hot seat') b.classList.add('mf-hide'); }); }
+    function hideIcons() { document.querySelectorAll('.pm-ic').forEach(function (b) { var t = (b.textContent || '').trim(); if (t === 'Online' || t === 'Hot seat' || t === 'Por turnos') b.classList.add('mf-hide'); }); }
     hideIcons(); setTimeout(hideIcons, 500); setTimeout(hideIcons, 2000);
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', init); else init();

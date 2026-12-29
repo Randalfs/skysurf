@@ -1,6 +1,7 @@
 /* TWO LANGUAGES. T('key', {n: 3}) gives the word in the language the player picked; every part adds its own words with Lang.add({ key: ['español', 'english'] }).
    Lang.get() 'es' | 'en' | null (nothing picked yet) · Lang.set('es') · event 'skysurf:lang' {detail:{lang}} when it changes.
-   Lang.dom('#root', { English: 'Español' }) translates a screen that some other file builds in English: whole pieces of text, also those that appear later.
+   Lang.dom('#root', { English: 'Español' }, [[/^Lap (\d+)$/, 'Vuelta $1']]) translates a screen that some other file builds in English: whole pieces of text, also those
+   that appear later, and what stands in placeholder, title and aria-label. The list at the end is for texts with a number or a name in them. Most of it is in lang_es.js.
    Without a choice the first thing anybody sees is "Español / English". Loaded before game.js. */
 (function () {
   'use strict';
@@ -17,18 +18,25 @@
   var prev = ls('skysurf_kid_prev'); if (prev) { prev = prev.split('|'); if (prev[0]) ls('skysurf_map', prev[0]); if (prev[1]) ls('skysurf_theme', prev[1]); ls('skysurf_kid_prev', null); }
 
   /* ---------- screens built in English by other files ---------- */
-  var ROOTS = [], was = new WeakMap(), quiet = false;
-  function word(n, dict) { /* one piece of text; what stood there in English is remembered */
-    var now = n.nodeValue, m = was.get(n), en = m && m.shown === now ? m.en : now, k = en.trim(); if (!k || !Object.prototype.hasOwnProperty.call(dict, k)) return;
-    var out = use() === 'es' ? en.replace(k, function () { return dict[k]; }) : en; if (out !== now) n.nodeValue = out; was.set(n, { en: en, shown: out });
+  var ROOTS = [], was = new WeakMap();
+  function spanish(k, R) { /* undefined: not a text we know */
+    if (Object.prototype.hasOwnProperty.call(R.dict, k)) return R.dict[k];
+    for (var i = 0; i < R.rules.length; i++) if (R.rules[i][0].test(k)) return k.replace(R.rules[i][0], R.rules[i][1]);
   }
-  function walk(root, dict) { var w = D.createTreeWalker(root, NodeFilter.SHOW_TEXT), n; while ((n = w.nextNode())) if (!/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) word(n, dict); }
+  function swap(now, m, R) { /* one piece of text; what stood there in English is remembered */
+    var en = m && m.shown === now ? m.en : now, k = en.trim(), es = k ? spanish(k, R) : undefined; if (es === undefined) return null;
+    return { en: en, shown: use() === 'es' ? en.replace(k, function () { return es; }) : en };
+  }
+  function word(n, R) { var now = n.nodeValue, r = swap(now, was.get(n), R); if (!r) return; if (r.shown !== now) n.nodeValue = r.shown; was.set(n, r); }
+  var ATTR = ['placeholder', 'title', 'aria-label'];
+  function attrs(e, R) { var m = was.get(e) || {}; ATTR.forEach(function (a) { var now = e.getAttribute(a), r = now ? swap(now, m[a], R) : null; if (!r) return; if (r.shown !== now) e.setAttribute(a, r.shown); m[a] = r; was.set(e, m); }); }
+  function walk(root, R) { var w = D.createTreeWalker(root, NodeFilter.SHOW_TEXT), n; while ((n = w.nextNode())) if (!/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) word(n, R); attrs(root, R); root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function (e) { attrs(e, R); }); }
   function hook(R) {
-    var e = D.querySelector(R.sel); if (!e || R.el === e) return; R.el = e; walk(e, R.dict); if (R.ob) R.ob.disconnect();
-    R.ob = new MutationObserver(function () { if (!quiet) { walk(e, R.dict); R.ob.takeRecords(); } }); R.ob.observe(e, { childList: true, characterData: true, subtree: true });
+    var e = D.querySelector(R.sel); if (!e || R.el === e) return; R.el = e; walk(e, R); if (R.ob) R.ob.disconnect();
+    R.ob = new MutationObserver(function () { walk(e, R); R.ob.takeRecords(); }); R.ob.observe(e, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ATTR });
   }
-  function dom(sel, dict) { var R = { sel: sel, dict: dict, el: null, ob: null }; ROOTS.push(R); hook(R); }
-  function paint() { ROOTS.forEach(function (R) { if (R.el) { walk(R.el, R.dict); if (R.ob) R.ob.takeRecords(); } }); }
+  function dom(sel, dict, rules) { var R = { sel: sel, dict: dict, rules: rules || [], el: null, ob: null }; ROOTS.push(R); hook(R); }
+  function paint() { ROOTS.forEach(function (R) { if (R.el) { walk(R.el, R); if (R.ob) R.ob.takeRecords(); } }); }
   function watch() { ROOTS.forEach(hook); new MutationObserver(function () { ROOTS.forEach(hook); }).observe(D.body, { childList: true }); }
   if (D.body) watch(); else addEventListener('DOMContentLoaded', watch);
 

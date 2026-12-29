@@ -70,11 +70,13 @@
      Your bank only drains while you drive. Your turn ends the instant you log a time that gets you out of last place;
      then the new slowest player takes over. Game ends when only the leader has time left (or nobody does). */
   var setup = { names: ['PLAYER 1', 'PLAYER 2'], bank: 180 };
+  function seat(n) { return (window.Lang && document.documentElement.lang === 'es' ? 'JUGADOR ' : 'PLAYER ') + n; }
   function seg(name, opts, val) {
     return '<div class="hs-seg" data-k="' + name + '">' + opts.map(function (o) { return '<button type="button" data-v="' + o[0] + '"' + (o[0] === val ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
   }
   function renderSetup() {
     var prev = load(); if (prev && prev.players) setup.names = prev.players.map(function (p) { return p.name; });
+    setup.names = setup.names.map(function (n) { var m = /^(?:PLAYER|JUGADOR) (\d+)$/.exec(n); return m ? seat(m[1]) : n; }); /* names nobody typed follow the language */
     var ps = setup.names.map(function (n, i) {
       return '<div class="hs-p"><i class="hs-dot" style="background:' + COLORS[i] + '"></i><input maxlength="12" data-i="' + i + '" value="' + esc(n) + '">' + (setup.names.length > 2 ? '<button class="hs-x" data-rm="' + i + '" type="button">×</button>' : '') + '</div>';
     }).join('');
@@ -85,7 +87,7 @@
       '<div class="hs-btns"><button class="hs-ghost" type="button" data-close>Back</button><button class="hs-go" type="button" data-start>Start</button></div>');
     card.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', function () { setup.names[+inp.dataset.i] = inp.value.toUpperCase().slice(0, 12); }); });
     card.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { setup.names.splice(+b.dataset.rm, 1); saveNames(); renderSetup(); }; });
-    var add = card.querySelector('[data-add]'); if (add) add.onclick = function () { setup.names.push('PLAYER ' + (setup.names.length + 1)); saveNames(); renderSetup(); };
+    var add = card.querySelector('[data-add]'); if (add) add.onclick = function () { setup.names.push(seat(setup.names.length + 1)); saveNames(); renderSetup(); };
     card.querySelectorAll('.hs-seg').forEach(function (sg) { sg.querySelectorAll('button').forEach(function (b) { b.onclick = function () { setup[sg.dataset.k] = +b.dataset.v; renderSetup(); }; }); });
     card.querySelector('[data-close]').onclick = hide;
     card.querySelector('[data-start]').onclick = begin;
@@ -93,7 +95,7 @@
   function saveNames() { var p = load() || {}; p.players = setup.names.map(function (n) { return { name: n }; }); try { localStorage.setItem('skysurf_hs', JSON.stringify(p)); } catch (e) {} }
 
   function begin() {
-    var names = setup.names.map(function (n, i) { return (n || '').trim() || ('PLAYER ' + (i + 1)); });
+    var names = setup.names.map(function (n, i) { return (n || '').trim() || seat(i + 1); });
     S = { active: true, bank: setup.bank, players: names.map(function (n, i) { return { name: n, color: COLORS[i], best: null, left: setup.bank }; }) };
     S.cur = slowest(); save(); turnCard();
   }
@@ -129,7 +131,7 @@
   }
   function startTurn() {
     hide(); S.lastFin = false; S.lastRun = false; window.__noRestart = null; document.documentElement.classList.add('hs-on'); S.left0 = S.players[S.cur].left; window.__cinManual = true;
-    var go = $('go'); if (go) go.click();
+    var go = $('go'); if (go) { HotSeat.starting = true; try { go.click(); } finally { HotSeat.starting = false; } }
     setTimeout(function () { try { g().restartRun(); } catch (e) {} }, 60);
     syncGhosts(); clearInterval(pollT);
     var p = S.players[S.cur], first = S.players.every(function (q) { return q.best == null; }) && !S.introDone;

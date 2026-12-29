@@ -56,7 +56,7 @@
   var prevRun = false, prevFin = false, prevRT = 0, scene = null, toastEl = null, toastT = 0;
 
   function toast(t) {
-    if (!toastEl) { toastEl = document.createElement('div'); toastEl.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:99998;padding:6px 14px;background:rgba(18,18,21,.86);color:#fff;font:600 13px system-ui,sans-serif;border:1px solid rgba(255,255,255,.16);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
+    if (!toastEl) { toastEl = document.createElement('div'); toastEl.id = 'ghToast'; toastEl.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:99998;padding:6px 14px;background:rgba(18,18,21,.86);color:#fff;font:600 13px system-ui,sans-serif;border:1px solid rgba(255,255,255,.16);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
     toastEl.textContent = t; toastEl.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { toastEl.style.opacity = 0; }, 1500);
   }
 
