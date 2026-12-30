@@ -1,10 +1,9 @@
 /* Neon night highway soundscape (fully synthesised, Web Audio only, no files). Registers Ambience.mods.synthwave.
-   Beds: detuned saw pad with drifting filter and tape warble, light rain hiss, neon buzz with tremolo.
-   One-shots: distant car doppler whooshes, reverb-soaked minor arpeggio plucks, gated snare ghosts, neon sign ticks. */
+   Beds: light rain hiss, neon buzz with tremolo. One-shots: distant car doppler whooshes, neon sign ticks.
+   No notes and no drums in here: the world has a song (audio/race/16_dash), and two kinds of music at once sound wrong. */
 (function () {
   var stops = [], nodes = [], ac = null, out = null, U = null;
-  var verb = null, verbOut = null, gateIn = null, gateVerb = null, gateG = null;
-  var CH = [[0, 3, 7], [-4, 0, 3], [-9, -5, -2], [-2, 2, 5]]; /* Am, F, C, G as semitones over A3 */
+  var verb = null, verbOut = null;
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function gain(v) { var g = ac.createGain(); g.gain.value = v; return g; }
@@ -21,18 +20,6 @@
   }
 
   /* ------------------------------------------------------------ beds */
-  function pad() {
-    var bus = track(gain(1)), lp = track(filt('lowpass', 520, 0.7)), dl = track(ac.createDelay(0.1)), vs = track(gain(0.6));
-    dl.delayTime.value = 0.025;
-    lfo(0.6, 0.0025, dl.delayTime);  /* tape wow: slow pitch wobble through a modulated delay */
-    lfo(0.07, 240, lp.frequency);    /* drifting filter */
-    var voices = [[55, -9, 0.012], [55, 9, 0.012], [82.41, -5, 0.009], [82.41, 6, 0.009]];
-    voices.forEach(function (v) {
-      var o = osc('sawtooth', v[0]), g = track(gain(v[2]));
-      o.detune.value = v[1]; o.connect(g); g.connect(lp); o.start();
-    });
-    lp.connect(dl); dl.connect(bus); bus.connect(out); bus.connect(vs); vs.connect(verb);
-  }
   function rain() {
     var src = track(U.loopNoise(ac, 'white', 3)), hp = track(filt('highpass', 3200, 0.5)),
         lp = track(filt('lowpass', 9000, 0.5)), g = track(gain(0.03));
@@ -62,40 +49,6 @@
     track(src); freeOnEnd(src, [bp, g, p, sg]);
     src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
   }
-  function arp() {
-    var t0 = ac.currentTime + 0.05, ch = CH[(Math.random() * CH.length) | 0], step = rnd(0.2, 0.3), root = 220;
-    var seq = [ch[0], ch[1], ch[2], ch[1] + 12, ch[2] + 12, ch[1] + 12];
-    var lp = filt('lowpass', 2600, 0.5), p = pan(rnd(-0.35, 0.35)), sd = gain(0.9);
-    lp.connect(p); p.connect(out); p.connect(sd); sd.connect(verb);
-    seq.forEach(function (s, i) {
-      var t = t0 + i * step, o = ac.createOscillator(), g = gain(0);
-      o.type = 'triangle'; o.frequency.value = root * Math.pow(2, s / 12);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(rnd(0.035, 0.05), t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-      o.connect(g); g.connect(lp); track(o);
-      o.onended = function () { untrack(o); try { g.disconnect(); } catch (e) {} };
-      o.start(t); o.stop(t + 1.7);
-    });
-    /* shared chain goes after the reverb tail */
-    setTimeout(function () { [lp, p, sd].forEach(function (n) { try { n.disconnect(); } catch (e) {} }); }, (seq.length * step + 4) * 1000);
-  }
-  function ghost() {
-    var t0 = ac.currentTime + 0.02, n = 2 + ((Math.random() * 3) | 0), gap = rnd(0.11, 0.16), dur = (n - 1) * gap + 0.22;
-    /* gate opens for the whole burst so the reverb return is chopped when it shuts */
-    gateG.gain.setValueAtTime(1, t0);
-    gateG.gain.setValueAtTime(1, t0 + dur - 0.04);
-    gateG.gain.linearRampToValueAtTime(0, t0 + dur);
-    for (var i = 0; i < n; i++) {
-      var a = t0 + i * gap;
-      var src = ac.createBufferSource(); src.buffer = U.noise(ac, 'white', 1);
-      var bp = filt('bandpass', rnd(1500, 2100), 1.4), g = gain(0), p = pan(rnd(-0.3, 0.3)),
-          peak = rnd(0.035, 0.05) * (i === 0 ? 1 : 0.7);
-      g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(peak, a + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, a + 0.09);
-      src.connect(bp); bp.connect(g); g.connect(p); p.connect(out); p.connect(gateIn);
-      track(src); freeOnEnd(src, [bp, g, p]);
-      src.start(a, rnd(0, 0.4)); src.stop(a + 0.14);
-    }
-  }
   function tick() {
     var t = ac.currentTime + 0.01, src = ac.createBufferSource(); src.buffer = U.noise(ac, 'white', 1);
     var hp = filt('highpass', 5200, 0.8), g = gain(0), p = pan(rnd(-0.9, 0.9)), pk = rnd(0.012, 0.02);
@@ -113,12 +66,8 @@
     start: function (ac_, out_, U_) {
       ac = ac_; out = out_; U = U_; stops = []; nodes = [];
       verb = track(U.reverb(ac, 4.5, 2.8)); verbOut = track(gain(0.45)); verb.connect(verbOut); verbOut.connect(out);
-      gateIn = track(gain(1)); gateVerb = track(U.reverb(ac, 1.4, 3.2)); gateG = track(gain(0.8));
-      gateIn.connect(gateVerb); gateVerb.connect(gateG); gateG.connect(out);
-      pad(); rain(); buzz();
+      rain(); buzz();
       stops.push(U.every(6, 13, car));
-      stops.push(U.every(10, 25, arp));
-      stops.push(U.every(7, 16, ghost));
       stops.push(U.every(3, 9, tick));
     },
     stop: function () {
