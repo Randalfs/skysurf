@@ -737,7 +737,7 @@ let muted = localStorage.getItem('skysurf_mute') === '1';
 function MV() { return muted ? 0 : VOL.master; }
 function setMuted(m) { muted = m; localStorage.setItem('skysurf_mute', m ? '1' : '0'); const b = document.getElementById('muteBtn'); if (b) { b.textContent = m ? '\u{1F507}' : '\u{1F50A}'; b.title = m ? 'Unmute (N / End)' : 'Mute (N / End)'; b.classList.toggle('off', m); } try { applyVol(); } catch (e) {} if (actx && actx.state === 'running' && m) { /* graph gains are 0 */ } }
 let stepBus = null /* the riding sound (loco_hub.js), its volume is VOL.steps. There are no step sounds: the owner had them all removed */, voiceBus = null, bobOn = localStorage.getItem('skysurf_bob') !== '0';
-function applyVol() { localStorage.setItem('skysurf_vol', JSON.stringify(VOL)); if (sfxBus) sfxBus.gain.value = MV() * VOL.sfx; if (stepBus) stepBus.gain.value = MV() * VOL.steps; if (voiceBus) voiceBus.gain.value = MV() * VOL.voice; if (window.ThemeMusic) ThemeMusic.setVol(MV() * VOL.music); if (window.BayouAudio) BayouAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.AndesAudio) AndesAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.Ambience) Ambience.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.SkySfx) SkySfx.setVolume(VOL, muted); }
+function applyVol() { localStorage.setItem('skysurf_vol', JSON.stringify(VOL)); if (sfxBus) sfxBus.gain.value = MV() * VOL.sfx; if (stepBus) stepBus.gain.value = MV() * VOL.steps * 1.3; if (voiceBus) voiceBus.gain.value = MV() * VOL.voice; if (window.ThemeMusic) ThemeMusic.setVol(MV() * VOL.music); if (window.BayouAudio) BayouAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.AndesAudio) AndesAudio.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.Ambience) Ambience.setLevels(MV() * VOL.music, MV() * VOL.sfx); if (window.SkySfx) SkySfx.setVolume(VOL, muted); }
 function swish(f0, f1, len, vol) {
   if (!actx || !sfxBus) return;
   const n = Math.floor(actx.sampleRate * len), b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0);
@@ -943,7 +943,7 @@ function renderFrame(now) {
   const st = grounded ? 'On ground' : surfing ? 'Surfing' : 'Airborne';
   hudSet('state', 'textContent', st); hudSet('state', 'className', grounded ? 'g' : surfing ? 's' : '');
   hudSet('sync', 'width', (sync * 100).toFixed(0) + '%');
-  if (windGain) { const s = Math.min(1, hs / 2200); windGain.gain.value = s * s * .6 * MV() * VOL.wind * 1.4; windFilt.frequency.value = 300 + s * 2200; }
+  if (windGain) { const s = Math.min(1, hs / 2200); windGain.gain.value = s * s * .6 * MV() * VOL.wind * 1.12; windFilt.frequency.value = 300 + s * 2200; }
   updateWeapon(dt, hs);
   castCd -= dt; updateSpellFx(dt, now / 1000);
   animCbs.forEach(f => f(now / 1000, dt));
