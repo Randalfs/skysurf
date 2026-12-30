@@ -363,6 +363,7 @@
     'html.touch #mpPanel .mp-q{margin:0;gap:7px}html.touch #mpPanel .mp-q-t,html.touch #mpPanel .mp-q-s{font-size:12.5px;line-height:1.3}html.touch #mpPanel .mp-qm{font-size:19px}@media (orientation:landscape){html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-q{grid-row:4/8}}';
   document.head.appendChild(css);
 
+  css.textContent += '.mp-box input:focus{outline:2px solid #fff;outline-offset:1px}.mp-tell{font-size:13px;line-height:1.35;color:#ffb4a8;text-align:center}.mp-tell:not(:empty){margin:6px 0}';
   var panel = document.createElement('div'); panel.id = 'mpPanel';
   var hud = document.createElement('div'); hud.id = 'mpHud';
   var big = document.createElement('div'); big.id = 'mpBig';
@@ -387,6 +388,12 @@
     else { try { if (window.__lock) window.__lock(); } catch (e) {} }
   }
   function statusText() { var s = room && room.status; return s === 'joined' ? 'Connected' : s === 'error' ? 'Connection refused, retrying…' : s === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'; }
+  /* a word under the buttons when a press cannot do anything yet */
+  function tell(id, t) { var i = $(id), n = $('mpTell'); if (n) n.textContent = t; if (i) i.focus(); }
+  function lineNote() { /* no line for a while, or nobody else behind this code */
+    if (room.status === 'reconnecting' || room.status === 'error') return 'No connection. Still trying.';
+    return room.byCode && room.status === 'joined' && count() < 2 && !R ? 'Nobody else is in this room yet. Is the code right?' : '';
+  }
   /* the middle of the panel in a quick match */
   function quickBody(live) {
     var pid = partyId(), mine = pid === me.id, on = room.status === 'joined', n = count(), h = '<div class="mp-q">', o = function (v, t) { return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; };
@@ -414,11 +421,11 @@
     if (!room) {
       h += '<div class="mp-row"><input id="mpName" type="text" maxlength="14" placeholder="YOUR NAME" value="' + esc(lsGet('skysurf_name') || '') + '"></div>' +
         '<div class="mp-row"><button class="mp-btn go" id="mpCreate">Create room</button><button class="mp-btn go" id="mpQuick">Quick match</button></div>' +
-        '<div class="mp-row"><input id="mpJoinCode" type="text" maxlength="8" placeholder="ROOM CODE"><button class="mp-btn" id="mpJoin">Join</button></div>' +
+        '<div class="mp-row"><input id="mpJoinCode" type="text" maxlength="8" placeholder="ROOM CODE"><button class="mp-btn" id="mpJoin">Join</button></div><div class="mp-tell" id="mpTell"></div>' +
         '<div class="mp-note"><b>Quick match:</b> starts from 2 players, always on a random track. <b>Room:</b> everyone races the same track (the host\'s menu map and theme, or a generated one if the host picked Random) for a timed round (4 min by default). Restart as often as you like, your best time counts. A new track starts automatically after results.</div>';
     } else {
       var quick = isQuick(), hid = quick ? partyId() : hostId(), live = racing(), list = R ? standings() : Object.keys(players).map(function (k) { return players[k]; }).sort(function (a, b) { return a.joinedAt - b.joinedAt; });
-      h += '<div class="mp-code">' + (isQuick() ? '<span class="mp-qm">QUICK MATCH</span>' : esc(room.code)) + '</div><div class="mp-st">' + statusText() + ' · ' + list.length + ' player' + (list.length === 1 ? '' : 's') + (isQuick() ? '' : ' · share this code') + '</div><div class="mp-list">';
+      h += '<div class="mp-code">' + (isQuick() ? '<span class="mp-qm">QUICK MATCH</span>' : esc(room.code)) + '</div><div class="mp-st">' + statusText() + ' · ' + list.length + ' player' + (list.length === 1 ? '' : 's') + (isQuick() ? '' : ' · share this code') + '</div>' + (lineNote() ? '<div class="mp-tell">' + lineNote() + '</div>' : '') + '<div class="mp-list">';
       list.forEach(function (p) { h += '<div class="mp-p"><b>' + esc(p.name) + (p.id === me.id ? ' (you)' : '') + '</b>' + (p.id === hid ? '<i>' + (isQuick() ? '&#9733; HOST' : 'HOST') + '</i>' : '') + (R && p.best ? '<em>' + fmt(p.best) + '</em>' : '') + '</div>'; });
       h += '</div>';
       if (quick) h += quickBody(live);
@@ -439,9 +446,9 @@
     h += '</div>'; panel.innerHTML = h;
     var q = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
     q('mpClose', backToRace); q('mpClaim', function () { claimParty(true); }); q('mpUnclaim', function () { claimParty(false); }); q('mpBegin', startSetup); q('mpGo', function () { if (partyId() === me.id) hostStartRound(); }); q('mpLeave', function () { leaveRoom(); });
-    q('mpCreate', function () { var n = cleanName($('mpName').value); if (!n) { $('mpName').focus(); return; } joinRoom(rid4(), n); });
-    q('mpQuick', function () { var n = cleanName($('mpName').value); if (!n) { $('mpName').focus(); return; } joinRoom('PUBLIC', n); });
-    q('mpJoin', function () { var n = cleanName($('mpName').value), c = cleanCode($('mpJoinCode').value); if (!n) { $('mpName').focus(); return; } if (c.length < 4) { $('mpJoinCode').focus(); return; } joinRoom(c, n); });
+    q('mpCreate', function () { var n = cleanName($('mpName').value); if (!n) { tell('mpName', 'Type your name first.'); return; } joinRoom(rid4(), n); });
+    q('mpQuick', function () { var n = cleanName($('mpName').value); if (!n) { tell('mpName', 'Type your name first.'); return; } joinRoom('PUBLIC', n); });
+    q('mpJoin', function () { var n = cleanName($('mpName').value), c = cleanCode($('mpJoinCode').value); if (!n) { tell('mpName', 'Type your name first.'); return; } if (c.length < 4) { tell('mpJoinCode', 'A room code has at least 4 letters.'); return; } joinRoom(c, n); if (room) { room.byCode = true; renderPanel(); } });
     q('mpStart', function () {
       var b = $('mpStart');
       if (racing() && b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Restart for all?'; setTimeout(function () { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'New round'; } }, 3000); return; }

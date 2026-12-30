@@ -22,6 +22,7 @@
     'html.touch .mg-head{min-height:22px;align-items:center}html.touch .mg-head b{font-size:18px}html.touch .mg-head span{font-size:12px}',
     'html.touch #overlay #maps{grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr);gap:6px!important;padding:0;flex:1 1 0!important}html.touch #overlay #maps .map{font-size:13px!important;padding:5px 7px!important}',
     'html.touch .mg-world{display:flex;align-items:center;gap:9px;flex:none;min-width:0}html.touch .mg-world>b{flex:none;font:800 12px/1 system-ui,sans-serif;color:#cfd8f5}html.touch .mg-world .pm-theme{width:auto;flex:1 1 0;min-width:0}',
+    '@media (orientation:landscape) and (max-height:380px){html.touch #overlay #maps .map{font-size:11px!important;line-height:1!important;padding:3px 6px!important;gap:1px}html.touch #overlay #maps .map small{font-size:10px!important;line-height:1.15!important}}',
     '@media (orientation:portrait){html.touch #overlay #maps{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:minmax(0,120px)}html.touch .mg-head b{font-size:22px}}'
   ].join('\n');
   document.head.appendChild(css);

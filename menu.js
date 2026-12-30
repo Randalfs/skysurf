@@ -60,8 +60,9 @@
       var n = sel.options.length; if (!n) return; i = (i + n) % n;
       sel.selectedIndex = i; sync(false);
       /* build the world a moment later so the card animation starts first; then re-centre (the build can stall a frame) */
-      clearTimeout(pick.t); pick.t = setTimeout(function () { sel.dispatchEvent(new Event('change')); requestAnimationFrame(function () { sync(false); }); }, 180);
+      clearTimeout(pick.t); pick.go = function () { clearTimeout(pick.t); pick.go = null; sel.dispatchEvent(new Event('change')); requestAnimationFrame(function () { sync(false); }); }; pick.t = setTimeout(pick.go, 180);
     }
+    window.__pickNow = function () { if (pick.go) pick.go(); }; /* PLAY right after a pick */
     $('mwPrev').addEventListener('click', function (e) { e.stopPropagation(); pick(sel.selectedIndex - 1); });
     $('mwNext').addEventListener('click', function (e) { e.stopPropagation(); pick(sel.selectedIndex + 1); });
     strip.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { pick(sel.selectedIndex + 1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { pick(sel.selectedIndex - 1); e.preventDefault(); } });

@@ -159,6 +159,11 @@ html:not(.touch) #maps{flex:0 1 auto;min-height:150px;overflow-y:auto;overscroll
 html:not(.touch) #maps .map{flex:none}
 @media (max-width:1500px){html:not(.touch) #inpSw{left:auto!important;right:12px!important}}
 @media (max-height:760px){html:not(.touch) .mn-logo h1{font-size:54px}html:not(.touch) .mn-left{gap:9px}}
+html.no-gloves #handBox,html.no-gloves .mn-glove{display:none}
+@media (max-width:1020px){html:not(.touch) #help{display:none}} /* no room next to the speed; Controls says the same */
+/* big screens: the page with the maps grows with them */
+@media (min-width:1800px) and (min-height:950px){html:not(.touch) .mn-shell{zoom:1.25;max-height:75vh}html:not(.touch) .mn-left{max-height:75vh}html:not(.touch) .mn-right{max-height:72vh}}
+@media (min-width:2400px) and (min-height:1250px){html:not(.touch) .mn-shell{zoom:1.6;max-height:58vh}html:not(.touch) .mn-left{max-height:58vh}html:not(.touch) .mn-right{max-height:56vh}}
 @media (max-width:820px){.mn-shell{grid-template-columns:1fr;overflow:auto}.mn-right{min-height:0}}
 
 </style>
@@ -203,7 +208,7 @@ html:not(.touch) #maps .map{flex:none}
   <div id="wname"></div>
   <div id="state">AIRBORNE</div>
   <div id="bar"><i id="prog"></i></div><div id="syncw" style="bottom:22px"><div id="sync"></div></div>
-  <div id="help">MOUSE aim &amp; steer · SPACE restart · R checkpoint<br>ESC pause · 1-9 knife · V finish · B gloves<br>F inspect · CLICK slash · M A/D keys · G theme · C 3D view</div>
+  <div id="help">MOUSE aim &amp; steer · SPACE restart · R checkpoint<br>ESC pause · 1-9 knife · V finish<br>F inspect · CLICK slash · M A/D keys · G theme · C 3D view</div>
 </div>
 <div id="fin"><h2>FINISH!</h2><div id="ft"></div><p id="fb"></p><p>Press SPACE to run again</p></div>
 <div id="overlay">
@@ -212,7 +217,7 @@ html:not(.touch) #maps .map{flex:none}
       <div class="mn-logo"><h1><svg class="sk-logo sk-wide" viewBox="0 0 1736.5 519" role="img" aria-label="SKYSURF"><use href="#skWide"/></svg></h1><span class="mn-tag">Browser surf, mouse only</span></div>
       <div class="mn-label">Select map</div>
       <div id="maps"></div>
-      <div id="go"><span>Play</span><small>Esc to pause</small></div>
+      <div id="go"><span>Play</span></div>
       <div class="mn-row"><button class="mn-ghost" id="lbBtn">Leaderboard</button><button class="mn-ghost" id="howBtn">How to surf</button></div>
       <div class="mn-row"><button class="mn-ghost" id="mpBtn">Multiplayer</button></div>
     </section>
@@ -251,7 +256,7 @@ html:not(.touch) #maps .map{flex:none}
         <div class="mn-field" id="sens"><span>Sensitivity</span><input id="sensr" type="range" min="0.3" max="8" step="0.1" value="6.1"><output id="sensv">6.1</output></div>
         <div class="mn-keys">
           <div><kbd>Mouse</kbd>aim &amp; steer</div><div><kbd>Space</kbd>restart run</div><div><kbd>M</kbd>A/D strafing mode</div><div><kbd>1-9</kbd><kbd>Wheel</kbd>switch knife</div>
-          <div><kbd>F</kbd>inspect</div><div><kbd>V</kbd>next finish</div><div><kbd>B</kbd>next glove skin</div><div><kbd>Click</kbd>slash / stab</div><div><kbd>G</kbd>next theme</div>
+          <div><kbd>F</kbd>inspect</div><div><kbd>V</kbd>next finish</div><div class="mn-glove"><kbd>B</kbd>next glove skin</div><div><kbd>Click</kbd>slash / stab</div><div><kbd>G</kbd>next theme</div>
           <div><kbd>R</kbd>back to checkpoint</div><div><kbd>N</kbd>/<kbd>End</kbd> mute all</div><div><kbd>H</kbd>ghosts</div><div><kbd>J</kbd>minimap</div><div><kbd>C</kbd>3D view</div><div><kbd>Esc</kbd>pause</div><div><kbd>O</kbd>full screen</div>
         </div>
       </div>

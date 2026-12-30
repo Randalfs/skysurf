@@ -10,7 +10,7 @@
     mf_hot: ['Por turnos', 'Local multiplayer'], mf_hot_s: ['Un solo móvil, de mano en mano', 'One device · pass it around · slowest drives'], mf_hot_go: ['Elegir jugadores', 'Choose players'],
     mf_mode: ['Modo', 'Mode'], mf_learn: ['Aprender', 'Learn to surf'], mf_lb: ['Récords', 'Leaderboard'], mf_ctl: ['Controles', 'Controls'], mf_ok: ['Vale', 'Got it'],
     mc_slide: ['Desliza el dedo', 'Slide your finger'], mc_slide_s: ['para girar', 'to steer'], mc_mouse: ['Mueve el ratón', 'Move the mouse'], mc_back: ['Volver', 'Respawn'], mc_back_s: ['si te caes', 'if you fall off'], mc_re: ['Reiniciar', 'Restart'], mc_re_s: ['desde el principio', 'from the start'],
-    mc_pause: ['Pausa', 'Pause'], mc_pause_s: ['parar y ver el menú', 'stop and see the menu'], mc_speed: ['Giro', 'Steering'], mc_speed_s: ['más lento o más rápido', 'slower or faster'], mc_space: ['Espacio', 'Space'], mc_full: ['pantalla completa', 'full screen'], mc_mute: ['sonido sí / no', 'sound on / off'], mc_backpc: ['volver a la rampa', 'back on the ramp'], mc_pausepc: ['pausa', 'pause']
+    mc_pause: ['Pausa', 'Pause'], mc_pause_s: ['parar y ver el menú', 'stop and see the menu'], mc_speed: ['Giro', 'Steering'], mc_speed_s: ['más lento o más rápido', 'slower or faster'], mc_space: ['Espacio', 'Space'], mc_full: ['pantalla completa', 'full screen'], mc_mute: ['sonido sí / no', 'sound on / off'], mc_backpc: ['volver al último control', 'back to the last checkpoint'], mc_pausepc: ['pausa', 'pause']
   });
   var MODES = {}; ['single', 'multi', 'hot'].forEach(function (k) { MODES[k] = { get t() { return T('mf_' + k); }, get s() { return T('mf_' + k + '_s'); }, get go() { return T('mf_' + k + '_go'); } }; });
   var css = document.createElement('style');
@@ -35,7 +35,7 @@
     'html.mf-flow .mn-row:has(#mpBtn):not(:has(button:not(#mpBtn):not(#hsBtn))){display:none}',
     /* the family race: what everybody has come for, so nobody has to look for it */
     '#modeScr .mf-fam{position:relative;flex:none;width:min(980px,100%);height:clamp(118px,34vh,290px);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 clamp(16px,3vw,38px);border:1px solid rgba(255,255,255,.2);border-radius:10px;overflow:hidden;cursor:pointer;color:#fff;text-align:left;background:#0e0e10;transition:border-color .15s}',
-    '#modeScr .mf-fam:hover{border-color:#fff}#modeScr .mf-fam:active{transform:scale(.985)}#modeScr .mf-fam:focus-visible,#modeScr .mf-mini button:focus-visible{outline:2px solid #fff;outline-offset:3px}',
+    '#modeScr .mf-fam:hover{border-color:#fff}#modeScr .mf-fam:active{transform:scale(.985)}#modeScr .mf-fam:focus-visible,#modeScr .mf-card:focus-visible,.mf-back:focus-visible,#modeScr .mf-mini button:focus-visible{outline:2px solid #fff;outline-offset:3px}',
     '#modeScr .mf-fam img{position:absolute;top:0;right:0;width:84%;height:100%;object-fit:cover;object-position:60% 40%;z-index:0}#modeScr .mf-fam:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgb(14,14,16) 0%,rgb(14,14,16) 17%,rgba(14,14,16,.78) 38%,rgba(14,14,16,0) 66%)}',
     '#modeScr .mf-fam>span{position:relative;z-index:2;min-width:0}#modeScr .mf-fam b{display:block;font:800 calc((clamp(30px,min(5.6vw,12vh),68px))*0.8)/.98 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.03em}#modeScr .mf-fam small{display:block;margin-top:6px;font:500 clamp(13px,1.5vw,18px)/1.25 system-ui,sans-serif;color:rgba(255,255,255,.72)}',
     '#modeScr .mf-fam i{position:relative;z-index:2;flex:none;font:700 clamp(17px,min(1.9vw,5.4vh),24px)/1 system-ui,sans-serif;font-style:normal;letter-spacing:-.01em;color:#0e0e10;padding:.85em 2.1em;border-radius:6px;background:#fff}',
@@ -115,5 +115,10 @@
     function hideIcons() { document.querySelectorAll('.pm-ic').forEach(function (b) { var t = (b.textContent || '').trim(); if (t === 'Online' || t === 'Hot seat' || t === 'Por turnos') b.classList.add('mf-hide'); }); }
     hideIcons(); setTimeout(hideIcons, 500); setTimeout(hideIcons, 2000);
   }
+  /* Esc on the page with the maps goes back to the start menu. What was on screen is looked up before anybody reacts to the key: the Esc that pauses a ride must not do this too */
+  var atMaps = false;
+  addEventListener('keydown', function (e) { if (e.code !== 'Escape') return; var ov = $('overlay'); atMaps = !e.repeat && !!MODE && !!ov && getComputedStyle(ov).display !== 'none' && !html.classList.contains('ps-on') && !html.classList.contains('ps-out') && !html.classList.contains('mp-live') && !html.classList.contains('pm-sheet') && !/^(SELECT|INPUT)$/.test(e.target.tagName || ''); }, true);
+  addEventListener('keydown', function (e) { if (e.code === 'Escape' && atMaps && !e.defaultPrevented) { atMaps = false; toPick(); } });
+
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', init); else init();
 })();

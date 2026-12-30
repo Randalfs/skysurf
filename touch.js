@@ -60,7 +60,7 @@
     if (!window.__g || !__g.playing || !__g.playing()) return;
     if (e.target.closest && e.target.closest('#mpPanel,.tut-ui,.race-ui')) return;   /* room panel over a live race: its buttons need the tap */
     for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; if (t.target.closest && t.target.closest('#tc .b')) continue; looks[t.identifier] = { x: t.clientX, y: t.clientY }; }
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
   }, { passive: false });
   addEventListener('touchmove', function (e) {
     var used = false;
@@ -68,10 +68,18 @@
       var t = e.changedTouches[i], l = looks[t.identifier]; if (!l) continue;
       var k = 0.0075 * TS / (window.__race ? Math.max(1, Object.keys(looks).length) : 1); /* family race: a second finger or a palm does not steer twice as hard */ if (__g.lookRad) __g.lookRad((t.clientX - l.x) * k, (t.clientY - l.y) * k * 0.6); else __g.look((t.clientX - l.x) * 2.2, (t.clientY - l.y) * 2.2); l.x = t.clientX; l.y = t.clientY; used = true;
     }
-    if (used) e.preventDefault();
+    if (used && e.cancelable) e.preventDefault();
   }, { passive: false });
   function end(e) { for (var i = 0; i < e.changedTouches.length; i++) delete looks[e.changedTouches[i].identifier]; }
   addEventListener('touchend', end); addEventListener('touchcancel', end);
+
+  /* while the screen asks to turn the phone, the ride waits. A family race and the lessons keep their own clock */
+  var held = false;
+  function hold() {
+    var up = !window.__race && !document.documentElement.classList.contains('kt') && !document.documentElement.classList.contains('cin-on') && window.__g && __g.playing() && getComputedStyle(rot).display !== 'none';
+    if (up && !held && !window.__freeze) { held = window.__freeze = true; } else if (!up && held) { held = window.__freeze = false; }
+  }
+  addEventListener('resize', hold);
 
   /* show controls only while racing; fullscreen + landscape on PLAY */
   var hintT = 0;
@@ -80,6 +88,7 @@
     tc.classList.toggle('on', on); document.documentElement.classList.toggle('ingame', on);
     if (on && !hintT) { hintT = setTimeout(function () { var h = tc.querySelector('.hint'); if (h) h.style.opacity = 0; }, 6000); }
     if (!on) looks = {};
+    hold();
   }, 200);
   var go = document.getElementById('go');
   if (go) go.addEventListener('click', function () {

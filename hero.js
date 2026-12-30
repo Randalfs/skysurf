@@ -148,6 +148,9 @@
   function again() { if (!on || stage === 'out') return; close(); count = 0; g().restartRun(); go(); }
   q('.ps-re').addEventListener('click', again);
   /* Space and T: from the start again. Enter and Esc: go on. Esc only if the game itself let go of the mouse: if the browser did, it wants a click or another key before it hands the mouse back */
+  addEventListener('keydown', function (e) { /* Esc once more while the ride is only just coming back: he wants the pause after all */
+    if (!on || stage !== 'out' || e.repeat || e.code !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); var t0 = performance.now(); (function stop() { if (g().playing() && !on) g().pause(); else if (performance.now() - t0 < 2500) setTimeout(stop, 30); })();
+  }, true);
   addEventListener('keydown', function (e) {
     var c = e.code, a = document.activeElement, start = c === 'Space' || c === 'KeyT'; if (!on || stage === 'out' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !(start || c === 'Enter' || c === 'Escape')) return;
     if ((c === 'Space' || c === 'Enter') && a && a !== q('.ps-go') && box.contains(a) && a.tagName === 'BUTTON') return; /* somebody walks through the buttons with Tab */

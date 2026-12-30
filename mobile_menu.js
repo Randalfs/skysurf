@@ -25,7 +25,7 @@
     }
     function clickId(id) { var el = document.getElementById(id); if (el) el.click(); }
     ic('trophy', 'Top 10', function () { clickId('lbBtn'); });
-    ic('help', 'Help', function () { clickId('howBtn'); });
+    ic('help', 'Help', function () { if (window.ModeFlow) ModeFlow.controls(); else clickId('howBtn'); });
     ic('people', 'Online', function () { clickId('mpBtn'); });
     ic('seat', 'Hot seat', function () { if (window.HotSeat) HotSeat.open(); });
     ic('gear', 'Loadout', function () { html.classList.add('pm-sheet'); });

@@ -393,7 +393,8 @@ float puddle=0.;if(uWet>0.){puddle=uWet*smoothstep(.5,.62,fbm(vWP.xz*.0045+7.));
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 if(uTileOn>0.)roughnessFactor=clamp(vTile.z+(.5-tileH)*.25,.08,1.);roughnessFactor=mix(roughnessFactor,.05,puddle);roughnessFactor=mix(roughnessFactor,.95,dust*.7);roughnessFactor=mix(roughnessFactor,roughnessFactor*.55,wear);`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if(uDetail>0.&&uTileOn<.5){float hh=rampH(vWP)*(1.-puddle)*(1.-uTileOn*.8)+(dl-.5)*uDetOn*dnear*2.2*(1.-uTileOn*.72);vec2 dH=vec2(dFdx(hh),dFdy(hh))*uDetail*38./(1.+length(vViewPosition)*.0012);vec3 sp=-vViewPosition;vec3 sX=normalize(dFdx(sp)),sY=normalize(dFdy(sp));vec3 R1=cross(sY,normal),R2=cross(normal,sX);float fD=dot(sX,R1)*faceDirection;vec3 vG=sign(fD)*(dH.x*R1+dH.y*R2);normal=normalize(abs(fD)*normal-vG);}
+/* relief: the slope is measured on the ramp itself, not per pixel, and fades out where one pixel covers more than the pattern. Otherwise the ramp crawls with dots */
+if(uDetail>0.&&uTileOn<.5){float hh=rampH(vWP)*(1.-puddle)*(1.-uTileOn*.8)+(dl-.5)*uDetOn*dnear*.7;vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition);float far=1.-smoothstep(.5,2.6,max(length(sX),length(sY)));vec2 dH=vec2(dFdx(hh),dFdy(hh))*uDetail*5.*far;vec3 R1=cross(sY,normal),R2=cross(normal,sX);float fD=dot(sX,R1)*faceDirection;vec3 vG=sign(fD)*(dH.x*R1+dH.y*R2)/max(abs(fD),1e-6);normal=normalize(normal-vG*min(1.,.6/max(length(vG),1e-4)));}
 if(uTileOn>0.){vec3 px=dFdx(vWP),py=dFdy(vWP);vec2 ux=vec2(dFdx(vTile.y),-dFdx(vRU.x)),uy=vec2(dFdy(vTile.y),-dFdy(vRU.x));float dt=ux.x*uy.y-ux.y*uy.x;if(abs(dt)>1e-12){vec3 tT=normalize((px*uy.y-py*ux.y)/dt),tB=normalize((py*ux.x-px*uy.x)/dt);float fade=uTileRel*(1.-smoothstep(900.,4200.,length(vViewPosition)));vec3 wn=-(tT*tileD.x+tB*tileD.y)*fade*4.5;normal=normalize(normal+(viewMatrix*vec4(wn,0.)).xyz*1.);}}`);
   };
   }
@@ -779,7 +780,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyR' && !finished) respawn();
   if (e.code === 'KeyF') startAnim('inspect');
   if (e.code === 'KeyV') { wSkin++; buildKnife(); }
-  if (e.code === 'KeyB' && HL.length) { hSkin++; buildKnife(); }
+  if (e.code === 'KeyB' && HL.length && handModel !== 'real') { hSkin++; buildKnife(); }
   if (e.code === 'KeyG' && TL().length && !e.repeat) { const L = TL(), i = L.findIndex(t => t.id === themeId); changeWorld(L[(i + 1) % L.length].id); toast('THEME: ' + L[(i + 1) % L.length].name.toUpperCase()); }
   if (/^Digit[1-9]$/.test(e.code)) { const n = +e.code.slice(5) - 1; if (n < WL.length) { wIdx = n; wSkin = 0; buildKnife(); } }
   if (e.code === 'KeyM') { mouseMode = !mouseMode; toast(mouseMode ? 'MOUSE-ONLY CONTROLS' : 'KEYBOARD STRAFE (A/D)'); }
@@ -1065,7 +1066,7 @@ const vm = new THREE.Group(); vm.scale.setScalar(0.55); weaponScene.add(vm);
 var curModel = null, anim = { type: 'draw', t: 0 }, vmT = 0, sway = 0, lean = 0;
 /* hand model: 'real' = artist-made rigged arms (hand5), 'h4' = Blender-posed grip (hand4), 'classic' = procedural rig */
 var handModel = localStorage.getItem('skysurf_handModel') || 'real';
-function applyHandModel() { window.__hand4 = handModel !== 'classic'; }
+function applyHandModel() { window.__hand4 = handModel !== 'classic'; document.documentElement.classList.toggle('no-gloves', handModel === 'real'); } /* the realistic arms wear no gloves: the menu and the key hints leave them out */
 applyHandModel();
 function oldHands() { const p = window.Packs && handModel !== 'real' && Packs.hands(); if (p) p.then(buildKnife); else buildKnife(); } /* their files only come when somebody wants them (packs.js) */
 function buildKnife() {
@@ -1200,7 +1201,7 @@ const ctx = {
   rnd: () => (tseed = (tseed * 16807) % 2147483647) / 2147483647,
   add(o) { scene.add(o); decor.push(o); return o; },
   setSky(top, mid, bot, glow = 1) { uSky.top.value.set(...top); uSky.mid.value.set(...mid); uSky.bot.value.set(...bot); uSky.glow.value = glow; scene.fog.color.setRGB(mid[0], mid[1], mid[2], THREE.SRGBColorSpace); updateEnv(); },
-  setRampTexture(src) { const t = src && src.isTexture ? src : new THREE.CanvasTexture(src); if (!(src && src.isTexture)) ownTex.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; rampMat.map = t; rampMat.needsUpdate = true; },
+  setRampTexture(src) { const t = src && src.isTexture ? src : new THREE.CanvasTexture(src); if (!(src && src.isTexture)) ownTex.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; rampMat.map = t; rampMat.needsUpdate = true; },
   recolorRamps(hexArr, im = 0.7, om = 1.15) { const a = rampGeo.attributes.color.array, c = new THREE.Color(); for (let i = 0; i < rampK.length; i++) { c.set(hexArr[rampK[i] % hexArr.length]); const m = rampT[i] ? om : im; a[i * 3] = c.r * m; a[i * 3 + 1] = c.g * m; a[i * 3 + 2] = c.b * m; } rampGeo.attributes.color.needsUpdate = true; },
   rimColor(hex) { const a = rimGeo.attributes.color.array; if (hex == null) a.set(defRim); else { const c = new THREE.Color(hex); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } } rimGeo.attributes.color.needsUpdate = true; },
   replaceClouds(fn) { cloudsGroup.children.forEach(g => { if (!g.userData.orig) g.userData.orig = g.children.slice(); g.clear(); const n = fn(THREE, ctx.rnd); if (n) g.add(n); }); },
@@ -1398,15 +1399,20 @@ function swapMap(id, world) {
 }
 /* Both resolve when the new map or world is there. curtain.js keeps the picture alive meanwhile; without it, it just happens.
    o: { theme: also change the world, cover: hide everything behind the loading screen, title, sub: what it says } */
-let changing = null;
+let changing = null, unseen = false, holding = false; /* unseen: another map or world came, and its pictures may still be on their way */
 function change(o, work) {
   if (changing) return changing.then(() => change(o, work));
   const to = MAPS.find(m => m.id === (o.map || MAP.id)) || MAP, files = window.Packs && !to.ownLook ? Packs.need(o.theme || themeId) : null;
   const go = async () => { if (files) await files; const r = await work(), more = window.Packs && Packs.lacking(themeId); if (more) { await more; setTheme(themeId); } return r; };
+  unseen = true;
   return changing = Promise.resolve(window.Curtain ? Curtain.run(o, go) : go()).catch(e => console.error(e)).finally(() => { changing = null; });
 }
-addEventListener('click', e => { /* PLAY while the new world is still on its way: the ride begins when it stands */
-  if (!changing || !e.target.closest || !e.target.closest('#go')) return; e.stopImmediatePropagation(); e.preventDefault(); changing.then(() => $('go').click());
+addEventListener('click', e => { /* PLAY while the new world is still on its way: the loading screen, and the ride begins when the world stands with all its pictures */
+  if (!e.target.closest || !e.target.closest('#go')) return; const stop = () => { e.stopImmediatePropagation(); e.preventDefault(); };
+  if (holding) { stop(); return; } if (window.__pickNow) __pickNow(); if (!changing && unseen && !loading) unseen = false; if (!changing && !unseen) return; const m = window.ModeFlow && ModeFlow.mode();
+  if (!window.Curtain || !e.isTrusted || m && m !== 'single') { if (changing) { stop(); changing.then(() => $('go').click()); } return; }
+  stop(); holding = true; const id = $('themeSel').value, th = TL().find(t => t.id === id), t0 = performance.now(), more = async () => { while (changing) await changing; while (loading && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 60)); };
+  Curtain.hold({ slow: true, theme: id, title: MAP.name, sub: MAP.ownLook || !th ? '' : th.name.replace(/\s*\(.*\)/, '') }, more).catch(x => console.error(x)).then(() => { unseen = holding = false; $('go').click(); });
 }, true);
 function changeMap(id, o) {
   o = Object.assign({ map: id }, o); mapCards.forEach(b => b.classList.toggle('sel', b.dataset.map === id));

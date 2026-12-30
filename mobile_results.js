@@ -18,6 +18,9 @@
     if (lastFire[key] && now - lastFire[key] < 400) return;
     lastFire[key] = now;
     fn();
+    /* the button is gone now, and the click that belongs to this tap would land on whatever was under it: it goes nowhere */
+    var stop = function (e) { if (e.isTrusted) { e.stopImmediatePropagation(); e.preventDefault(); } };
+    ['mousedown', 'mouseup', 'click'].forEach(function (t) { addEventListener(t, stop, true); setTimeout(function () { removeEventListener(t, stop, true); }, 380); });
   }
 
   function restart() {

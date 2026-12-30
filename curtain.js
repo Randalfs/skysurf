@@ -52,13 +52,14 @@
   function say(title, sub, tip) { cu.classList.toggle('logo', !title); cu.querySelectorAll('b s,b i').forEach(function (e) { if (title) e.textContent = title; else e.innerHTML = skLogo(); }); /* no title: the logo */ $('em').textContent = sub || ''; $('.cu-tip').textContent = tip || ''; }
   async function cover(o, work) {
     if (fly) { fly.cancel(); fly = null; H.classList.remove('arrive', 'here'); } var t0 = now(), img = $('img'), src = shown = photoOf(o.theme || world(), o.map || map()); cu.classList.remove('pic', 'late');
-    photo(src).then(function (pic) { if (pic && shown === src) { img.src = pic.src; cu.classList.toggle('late', cu.classList.contains('on')); cu.classList.add('pic'); } }); await Promise.race([photo(src), wait(150)]); /* a late photo fades in */
-    say(o.title === 'SKYSURF' ? '' : o.title, o.sub, __cu.tip()); __cu.fill(0, 0); cu.classList.remove('first', 'leave'); cu.classList.add('on'); await wait(280); __cu.fill(70, 1400, 'cubic-bezier(.2,.6,.4,1)'); await painted(); C.dark = true;
+    photo(src).then(function (pic) { if (pic && shown === src) { if (img !== pic) img.replaceWith(pic); /* the loaded picture itself: asking for the same address again can mean waiting for it a second time */ cu.classList.toggle('late', cu.classList.contains('on')); cu.classList.add('pic'); } }); await Promise.race([photo(src), wait(150)]); /* a late photo fades in */
+    say(o.title === 'SKYSURF' ? '' : o.title, o.sub, __cu.tip()); __cu.fill(0, 0); cu.classList.remove('first', 'leave'); cu.classList.add('on'); await wait(280); __cu.fill(o.slow ? 94 : 70, o.slow ? 9000 : 1400, o.slow ? 'cubic-bezier(.1,.6,.4,1)' : 'cubic-bezier(.2,.6,.4,1)'); await painted(); C.dark = true;
     try { var r = await work(); await ready(2500); __cu.fill(100, 240); await wait(Math.max(260, 900 - (now() - t0))); return r; } finally { C.dark = false; H.classList.add('cu-go'); cu.classList.remove('on'); t0 = now(); (function look() { if ((window.__g && __g.playing()) || now() - t0 > 900) H.classList.remove('cu-go'); else setTimeout(look, 30); })(); } /* the menu must not flash up before the ride begins */
   }
   C.run = async function (o, work) { /* in the middle of a ride (key G) nothing may cover the view: it just happens */
     if (starting) await starting; if (window.__g && __g.playing() && !o.cover) return work(); C.busy = true; try { return await (o.cover ? cover(o, work) : melt(o, work)); } finally { C.busy = false; }
   };
+  C.hold = async function (o, work) { if (starting) await starting; return cover(o, work); }; /* the loading screen over something that is already on its way */
 
   /* ---------- the first start ---------- */
   async function first() {

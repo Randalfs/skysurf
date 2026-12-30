@@ -18,7 +18,7 @@
     ui_in: ['¡Pasas!', 'You’re in!'], ui_win: ['¡Has ganado!', 'You win!'], ui_late: ['¡Corres en la próxima!', 'You race in the next one!'],
     ui_out: ['¡Casi!', 'So close!'], ui_cheer: ['Ahora, ¡a animar!', 'Now cheer them on!'], ui_see: ['¡A animar!', 'Cheer them on!'], ui_next: ['Siguiente', 'Up next'], ui_podium: ['El podio', 'The podium'], ui_paused: ['Pausa', 'Paused'], ui_pause: ['Pausa', 'Pause'], ui_resume: ['Seguir', 'Go on'], ui_wins: ['¡Gana {name}!', '{name} wins!'],
     ui_leaveq: ['¿Salir de la carrera?', 'Leave the race?'], ui_stay: ['Seguir', 'Keep going'], ui_leave: ['Salir', 'Leave'], ui_stop: ['Parar la copa', 'End the cup'], ui_stopq: ['¿Parar la copa?', 'End the cup?'], ui_stopp: ['Se acaba para todos.', 'It ends for everybody.'],
-    ui_net: ['Conectando…', 'Reconnecting…'], ui_lost: ['Sin conexión', 'No connection'], ui_lostp: ['Mira si tienes internet.', 'Check your internet.'], ui_retry: ['Otra vez', 'Try again'], ui_removed: ['Has salido de la sala', 'You left the room'], ui_removedp: ['Pregunta al anfitrión.', 'Ask the host.'],
+    ui_name1: ['Escribe tu nombre', 'Type your name first'], ui_net: ['Conectando…', 'Reconnecting…'], ui_lost: ['Sin conexión', 'No connection'], ui_lostp: ['Mira si tienes internet.', 'Check your internet.'], ui_retry: ['Otra vez', 'Try again'], ui_removed: ['Has salido de la sala', 'You left the room'], ui_removedp: ['Pregunta al anfitrión.', 'Ask the host.'],
     ui_stopped: ['La copa se ha parado', 'The cup was stopped'], ui_stoppedp: ['Pronto habrá otra.', 'There will be another one soon.'], ui_ok: ['Vale', 'OK'], ui_full: ['La sala está llena', 'The room is full'], ui_fullp: ['Prueba en un ratito.', 'Try again in a moment.'], ui_menu: ['Al menú', 'To the menu'],
     ui_turn: ['Gira el móvil', 'Turn your phone'], ui_turnp: ['¿No gira? Quita el bloqueo de rotación.', 'Not turning? Switch off the rotation lock.'], ui_host: ['Anfitrión', 'Host'],
     ui_w_skysurf: ['Skysurf', 'Skysurf'], ui_w_fortnite: ['Isla de Colores', 'Colour Island'], ui_w_minecraft: ['Mundo de Bloques', 'Block World'], ui_w_skatecity: ['Skate City', 'Skate City']
@@ -119,10 +119,10 @@
     var s = st(), h = me().host && riding(s); ask({ kind: 'leave', title: S('ui_leaveq'), yes: [I.play, S('ui_stay')], no: [I.door, S('ui_leave'), leave, 'red'], extra: [h ? [I.stop, S('ui_stop'), stopAsk, 'red'] : null] });
   }
   function stopAsk() { ask({ kind: 'stop', art: I.stop, title: S('ui_stopq'), html: '<p>' + esc(S('ui_stopp')) + '</p>', yes: [I.play, S('ui_stay')], no: [I.stop, S('ui_stop'), function () { R('stop'); }, 'red'] }); }
-  function message(art, t, p, btn, f) { ask({ kind: 'msg', art: art, title: S(t), html: '<p>' + esc(S(p)) + '</p>', yes: ['', S(btn), f] }); }
+  function message(art, t, p, btn, f, no) { ask({ kind: 'msg', art: art, title: S(t), html: '<p>' + esc(S(p)) + '</p>', yes: ['', S(btn), f], no: no && ['', S(no)] }); }
   function trouble(why) {
     why = String(why || ''); var full = /full|lleno/i.test(why), kick = /kick|remov/i.test(why); clearWatch(); joined = joining = false; H.classList.remove('rc-on'); el.over.innerHTML = ''; netOk(); nameScreen();
-    if (full) message(I.people, 'ui_full', 'ui_fullp', 'ui_retry', enter); else if (kick) message(I.door, 'ui_removed', 'ui_removedp', 'ui_ok'); else message(I.wifi, 'ui_lost', 'ui_lostp', 'ui_retry', enter);
+    if (full) message(I.people, 'ui_full', 'ui_fullp', 'ui_retry', enter); else if (kick) message(I.door, 'ui_removed', 'ui_removedp', 'ui_ok'); else message(I.wifi, 'ui_lost', 'ui_lostp', 'ui_retry', enter, 'ui_back');
   }
 
   /* ---------- 1 who are you ---------- */
@@ -144,7 +144,7 @@
     if (!H.classList.contains('touch') || D.fullscreenElement || !H.requestFullscreen) return; try { H.requestFullscreen().then(function () { try { screen.orientation.lock('landscape').catch(function () {}); } catch (e) {} }, function () {}); } catch (e) {}
   }
   function enter() {
-    if (joining || scr !== 'name') return; var f = D.getElementById('rcName'), n = clean(f.value).trim(); if (!n) { again(f.parentNode, 'no'); f.focus(); return; } f.blur(); fullscreen(); ls('skysurf_cup_name', n); ls('skysurf_cup_color', pick); if (!window.Race || !Race.join) { trouble('none'); return; }
+    if (joining || scr !== 'name') return; var f = D.getElementById('rcName'), n = clean(f.value).trim(); if (!n) { f.placeholder = S('ui_name1'); again(f.parentNode, 'no'); f.focus(); return; } f.blur(); fullscreen(); ls('skysurf_cup_name', n); ls('skysurf_cup_color', pick); if (!window.Race || !Race.join) { trouble('none'); return; }
     joining = true; tried = true; enterBtn(); var done = false, my = ++enter.no, end = function (why) { if (done || my !== enter.no) return; done = true; clearTimeout(t); if (why !== undefined) { R('leave'); trouble(why); return; } joining = false; joined = true; listen(); school(false); }, t = later(20000, function () { end('slow'); });
     var j; try { j = Race.join({ name: n, color: pick }); } catch (e) { j = Promise.reject(e); } Promise.resolve(j).then(function (r) { end(r === false ? 'no' : undefined); }, function (e) { end(e && (e.why || e.message) || e || 'no'); });
   }

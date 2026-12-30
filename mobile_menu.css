@@ -75,3 +75,9 @@ html.touch .pm-theme button.on { color: #eef3ff; border-color: rgba(255,255,255,
   html.touch .pm-theme button { height: 34px; }
   html.touch .pm-theme button img { width: 26px; height: 26px; }
 }
+
+/* the row of worlds in the loadout sheet: the names under the pictures stay whole */
+html.touch .mn-right #mwStrip { max-height: none; }
+html.touch .mn-right .mw-card { flex-basis: 132px; }
+html.touch .mn-right #mwStrip img { max-height: 14vh; }
+html.touch .mn-right .mw-card i { padding: 5px 7px 6px; line-height: 1.2; }

@@ -158,6 +158,8 @@
     g.fillStyle = gr; g.fillRect(0, 0, 256, 64);
     var rnd = prng(9);
     for (var i = 0; i < 26; i++) { var x = rnd() * 256, w = 24 + rnd() * 60, rg = g.createRadialGradient(x, 34, 2, x, 34, w); rg.addColorStop(0, 'rgba(255,255,255,0.3)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(x - w, 0, w * 2, 64); }
+    /* nothing may be left at the upper and lower edge, or the haze ends in a straight line across the sky */
+    var fade = g.createLinearGradient(0, 0, 0, 64); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.5, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)'); g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade; g.fillRect(0, 0, 256, 64);
     return o;
   }
   /* ------------------------------------------------------------ geometry */
@@ -380,10 +382,12 @@
     /* ---------- low heat-haze bands near the horizon */
     var ft = fogTexture();
     if (ft) {
-      var fogs = [], fg = keep(new T.PlaneGeometry(1, 1)), f;
+      var fogs = [], fg = keep(new T.PlaneGeometry(1, 1, 24, 1)), f, fp = fg.attributes.position, fc = [];
+      for (f = 0; f < fp.count; f++) { var fk = Math.max(0, 1 - Math.abs(fp.getX(f)) * 2.05); fk = fk * fk * (3 - 2 * fk); fc.push(fk, fk, fk); } /* black at both ends: added light that ends softly */
+      fg.setAttribute('color', new T.Float32BufferAttribute(fc, 3));
       for (f = 0; f < 5; f++) {
         var ftx = keep(tex(ft)); ftx.repeat.set(2 + f % 2, 1);
-        var fm2 = keep(new T.MeshBasicMaterial({ map: ftx, color: new T.Color(1.0, 0.42 + f * 0.04, 0.12), transparent: true, opacity: 0.1 - f * 0.012, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide }));
+        var fm2 = keep(new T.MeshBasicMaterial({ map: ftx, vertexColors: true, color: new T.Color(1.0, 0.42 + f * 0.04, 0.12), transparent: true, opacity: 0.1 - f * 0.012, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide }));
         var mesh = new T.Mesh(fg, fm2); mesh.scale.set(60000, 2600 + f * 500, 1); mesh.renderOrder = -4; mesh.frustumCulled = false;
         fogs.push({ m: mesh, tx: ftx, y: 200 + f * 330, sp: 0.004 + f * 0.002 }); addMesh(ctx, mesh);
       }
