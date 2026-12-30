@@ -9,7 +9,7 @@
   var SB_HOST = 'lmfshkxknilusbnjstfz.supabase.co';
   var SB_KEY = 'sb_publishable_Y2we6jkDgTuaLyLCXbM47g_n3QTKsdK';
   var HB_MS = 25000, SEND_MS = 100, BUFFER_MS = 150, STALE_MS = 3000;
-  var COUNTDOWN_MS = 8000, RESULTS_MS = 15000, SETUP_MS = 40000, DEFAULT_DUR = 240000;
+  var COUNTDOWN_MS = 8000, RESULTS_MS = 15000, SETUP_MS = 40000, OVER_MS = 180000, STILL_MS = 30000, DEFAULT_DUR = 240000;
   var MAX_PLAYERS = 16;
 
   /* ---------- tiny Phoenix channel client (works in browsers and node >= 22 for tests) ---------- */
@@ -89,7 +89,8 @@
   var me = { id: null, name: '' };
   var room = null;            /* {code, ch, status} */
   var players = {};           /* id -> {id,name,joinedAt,best, buf:[], ent} */
-  var R = null;               /* round {rid,seed,len,diff,dur,startAt,endAt} (local clock) */
+  var R = null;               /* round {rid,seed,len,diff,dur,startAt,endAt,over} (local clock). over: when somebody was last seen finishing his ride after the end */
+  var run = null;             /* my ride: {t, i, at}. Whoever is on the way when the time is up may finish, and it counts */
   var S = null;               /* quick match, after Start: {id, until} while the party host picks the settings */
   var myBest = 0, prevFin = false, sentRes = false, lastAutoRid = null, lastSync = {}, enteredOnce = false;
   var prevMapKeep = '', prevThemeKeep = '', lastSend = 0, panelOpen = false, toastEl = null, toastT = 0, resultsRid = null;
@@ -111,7 +112,17 @@
     return { map: m, theme: t };
   }
   function curMap() { return R && R.map && R.map !== 'random' ? R.map : 'random'; }
-  function phase() { if (!R) return 'lobby'; var n = Date.now(); return n < R.startAt ? 'countdown' : n < R.endAt ? 'racing' : 'results'; }
+  function phase() { if (!R) return 'lobby'; var n = Date.now(); return n < R.startAt ? 'countdown' : n < R.endAt || run ? 'racing' : 'results'; }
+  function onWay() { /* the others who are still finishing their ride after the end */ var t = performance.now(); return !R || Date.now() < R.endAt || Date.now() > R.endAt + OVER_MS + 3000 ? [] : Object.keys(players).map(function (k) { return players[k]; }).filter(function (p) { return p.id !== me.id && p.wayAt && t - p.wayAt < 4000; }); }
+  function nextAt() { return Math.max(R.endAt, R.over || 0) + RESULTS_MS; }
+  function trackRun() { /* ten times a second */
+    if (!R) { run = null; return; } var g = window.__g, now = Date.now(), t = performance.now(), st = g && onMapReady() && now >= R.startAt ? g.state() : null, late = now >= R.endAt, going = !!st && st.running && !st.finished;
+    if (!late) { if (!going || !g.playing()) run = null; else if (!run || st.runTime < run.t || st.curIdx > run.i) run = { t: st.runTime, i: st.curIdx, at: t }; else run.t = st.runTime; }
+    else if (run) { /* only the ride that had begun in time: a new one does not count, and standing around does not keep the others waiting */
+      if (!going || st.runTime < run.t || t - run.at > STILL_MS || now > R.endAt + OVER_MS) run = null; else { run.t = st.runTime; if (st.curIdx > run.i) { run.i = st.curIdx; run.at = t; } }
+    }
+    if (late && (run || onWay().length)) R.over = now;
+  }
   function hostId() {
     var best = null, k, p;
     for (k in players) { p = players[k]; if (!best || p.joinedAt < best.joinedAt || (p.joinedAt === best.joinedAt && p.id < best.id)) best = p; }
@@ -128,7 +139,7 @@
     p.claim = on ? Date.now() : 0; room.ch.track(myMeta()); save(); renderPanel();
   }
   function startSetup() {
-    if (!isQuick() || S || racing() || count() < 2 || room.status !== 'joined') return;
+    if (!isQuick() || S || racing() || onWay().length || count() < 2 || room.status !== 'joined') return;
     openSetup(rnd(6), SETUP_MS); sendSetup();
   }
   function sendSetup() { room.ch.broadcast('setup', { i: me.id, q: S.id, n: Math.round(S.until - Date.now()) }); }
@@ -234,7 +245,7 @@
       var x = +p.x, y = +p.y, z = +p.z, w = +p.w;
       if (!isFinite(x) || !isFinite(y) || !isFinite(z) || !isFinite(w) || Math.abs(x) > 1e7 || Math.abs(y) > 1e7 || Math.abs(z) > 1e7) return;
       pl.buf.push({ t: now, x: x, y: y, z: z, w: w, v: num(p.v, 0, 20000, 0) }); if (pl.buf.length > 24) pl.buf.shift();
-      var b = Math.round(num(p.b, 0, 36e6, 0)); if (b && (!pl.best || b < pl.best)) pl.best = b;
+      var b = Math.round(num(p.b, 0, 36e6, 0)); pl.wayAt = p.o ? now : 0; if (b && (!pl.best || b < pl.best)) pl.best = b;
       if (typeof p.k === 'string' && p.k.length < 20 && now - (pl.knifeAt || -1e4) > 1000) { var kf = Math.round(num(p.f, 0, 20, 0)); if (pl.knife !== p.k || pl.finish !== kf) { pl.knife = p.k; pl.finish = kf; pl.knifeAt = now; } } /* the knife this player holds; older versions of the game do not send it */
       if (typeof p.c === 'string' && /^[abc]?$/.test(p.c) && pl.whoAsk !== p.c && now - (pl.whoAt || -1e4) > 1000) { pl.whoAt = now; dress(pl, p.c); } /* the character this player rides as; older versions of the game do not send it */
     } else if (ev === 'res') {
@@ -263,7 +274,7 @@
     if (!c.rid || (R && R.rid === c.rid)) return;
     var now = Date.now(); S = null; closePanel(); enteredOnce = false;
     R = { rid: c.rid, seed: c.seed, len: c.len, diff: c.diff, dur: c.dur, map: c.map || 'random', theme: c.theme || '', startAt: now + c.startIn, endAt: now + c.startIn + c.dur };
-    myBest = 0; sentRes = false; resultsRid = null; prevFin = false; for (var k in players) { players[k].best = 0; players[k].buf = []; }
+    run = null; myBest = 0; sentRes = false; resultsRid = null; prevFin = false; for (var k in players) { players[k].best = 0; players[k].wayAt = 0; players[k].buf = []; }
     if (!prevMapKeep) prevMapKeep = lsGet('skysurf_map') || (window.__mapInfo ? window.__mapInfo().id : 'random');
     if (!prevThemeKeep) prevThemeKeep = lsGet('skysurf_theme') || 'skysurf';
     if (R.map === 'random') { lsSet('skysurf_seed', String(c.seed)); lsSet('skysurf_len', c.len); lsSet('skysurf_diff', c.diff); }
@@ -287,7 +298,7 @@
     var g = window.__g, ov = $('overlay');
     if (!room || !R || !onMapReady() || phase() === 'lobby') return;
     var st = g.state(), v = g.vel;
-    var ok = room.ch.broadcast('p', { i: me.id, r: R.rid, x: Math.round(g.pos.x), y: Math.round(g.pos.y), z: Math.round(g.pos.z), w: Math.round(st.yaw * 100) / 100, v: Math.round(Math.hypot(v.x, v.z)), b: myBest, k: window.__knifeId || '', f: myFinish(), c: window.__who || '' });
+    var ok = room.ch.broadcast('p', { i: me.id, r: R.rid, x: Math.round(g.pos.x), y: Math.round(g.pos.y), z: Math.round(g.pos.z), w: Math.round(st.yaw * 100) / 100, v: Math.round(Math.hypot(v.x, v.z)), b: myBest, o: run && Date.now() >= R.endAt ? 1 : 0, k: window.__knifeId || '', f: myFinish(), c: window.__who || '' });
     return ok;
   }
   function pollRun() {
@@ -357,6 +368,7 @@
     '#mpBig .n{font-size:min(25vw,210px);line-height:1;letter-spacing:-.05em;color:#fff}#mpBig .s{font:700 18px system-ui,sans-serif;margin-top:10px}' +
     '#mpEnter{position:fixed;inset:0;z-index:36;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.55);cursor:pointer;font:700 22px system-ui,sans-serif;color:#fff;text-align:center}#mpEnter small{display:block;margin-top:8px;font-size:13px;opacity:.7}' +
     '#mpRes{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.55);pointer-events:none;font-family:system-ui,sans-serif;color:#eef0f6}#mpRes .box{min-width:min(420px,92vw);padding:20px 26px;border-radius:10px;background:rgba(20,20,23,.94);border:1px solid rgba(255,255,255,.16)}' +
+    'html.ps-on #mpRes{visibility:hidden}html:not(.touch) #mpHud{left:14px;top:206px;transform:none}' + /* never over the pause screen, and on a computer below the little map: in the middle it covered the clock of the ride */
     '#mpRes h2{margin:0 0 10px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:800;font-size:30px;letter-spacing:-.025em;color:#fff}#mpRes .r{display:flex;justify-content:space-between;padding:6px 4px;font:600 15px system-ui,sans-serif;font-variant-numeric:tabular-nums;border-bottom:1px solid rgba(255,255,255,.08)}#mpRes .me{color:#8fd6ae}#mpRes .f{margin-top:12px;font-size:12px;color:rgba(238,240,246,.6);text-align:center}';
   css.textContent += 'html.touch.mp-live #modeScr h1,html.touch.mp-live #modeScr .mf-tag{visibility:hidden}#mpBack{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:75;display:none;min-height:44px;padding:0 26px;border:0;border-radius:6px;background:var(--mA,#fff);color:#0e0e10;font:700 15px system-ui,sans-serif;cursor:pointer}.mp-p em{font-style:normal;font-variant-numeric:tabular-nums;color:#8fd6ae;margin-left:auto;padding-left:8px}.mp-p i{margin-left:8px}';
   css.textContent += '.mp-qm{font:800 25px system-ui,-apple-system,sans-serif;letter-spacing:-.025em}.mp-q{display:grid;gap:8px;margin:10px 0}.mp-q>*{width:100%;box-sizing:border-box}.mp-q-t,.mp-q-s{text-align:center;font-size:14px;line-height:1.4;overflow:hidden;text-overflow:ellipsis}.mp-q-t{color:#fff;font-weight:700;white-space:nowrap}.mp-q-s{color:rgba(238,240,246,.8)}.mp-q4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}' +
@@ -407,7 +419,7 @@
     } else {
       h += '<div class="mp-q-s">' + (n < 2 ? 'Waiting for one more player…' : mine ? 'You are the party host. You pick the settings after Start.' : pid ? '<b>' + esc(players[pid].name) + '</b> picks the settings after Start.' : 'The party host picks the settings after Start.') + '</div>';
       h += mine ? '<button class="mp-btn" id="mpUnclaim">Give up party host</button>' : pid ? '' : claim;
-      h += '<button class="mp-btn go" id="mpBegin"' + (on && n > 1 ? '' : ' disabled') + '>' + (n > 1 ? 'Start' : 'Start (2 players needed)') + '</button>';
+      h += '<button class="mp-btn go" id="mpBegin"' + (on && n > 1 && !onWay().length ? '' : ' disabled') + '>' + (n > 1 ? 'Start' : 'Start (2 players needed)') + '</button>';
     }
     return h + '</div>';
   }
@@ -451,7 +463,7 @@
     q('mpJoin', function () { var n = cleanName($('mpName').value), c = cleanCode($('mpJoinCode').value); if (!n) { tell('mpName', 'Type your name first.'); return; } if (c.length < 4) { tell('mpJoinCode', 'A room code has at least 4 letters.'); return; } joinRoom(c, n); if (room) { room.byCode = true; renderPanel(); } });
     q('mpStart', function () {
       var b = $('mpStart');
-      if (racing() && b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Restart for all?'; setTimeout(function () { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'New round'; } }, 3000); return; }
+      if ((racing() || onWay().length) && b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Restart for all?'; setTimeout(function () { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'New round'; } }, 3000); return; }
       hostStartRound(); closePanel();
     });
     [['mpLen', 'len', 'skysurf_mp_len'], ['mpDiff', 'diff', 'skysurf_mp_diff'], ['mpDur', 'dur', 'skysurf_mp_dur'], ['mpWorld', 'world', 'skysurf_mp_world']].forEach(function (a) {
@@ -469,7 +481,7 @@
     if (ph === 'racing' || ph === 'countdown') {
       hud.style.display = 'block'; resEl.style.display = 'none';
       var left = ph === 'racing' ? R.endAt - now : R.dur;
-      h += '<div class="t">' + fmtClock(left) + '</div><div class="l">' + (ph === 'racing' ? 'Round time left · room ' + esc(room.code) : 'Get ready') + '</div>';
+      h += '<div class="t">' + fmtClock(left) + '</div><div class="l">' + (left <= 0 ? 'Time is up · finish this run' : ph === 'racing' ? 'Round time left · room ' + esc(room.code) : 'Get ready') + '</div>';
       st.slice(0, 5).forEach(function (p, n) { h += '<div class="r' + (p.id === me.id ? ' me' : '') + '"><span>' + (n + 1) + '. ' + esc(p.name) + '</span><span>' + fmt(p.best) + '</span></div>'; });
       var mi = st.findIndex(function (p) { return p.id === me.id; });
       if (mi >= 5) h += '<div class="r me"><span>' + (mi + 1) + '. ' + esc(me.name) + '</span><span>' + fmt(myBest) + '</span></div>';
@@ -477,10 +489,10 @@
       hud.innerHTML = h;
     } else {
       hud.style.display = 'none'; resEl.style.display = 'flex';
-      var nxt = Math.max(0, R.endAt + RESULTS_MS - now);
+      var nxt = Math.max(0, nextAt() - now), way = onWay();
       h = '<div class="box"><h2>RESULTS</h2>';
       st.forEach(function (p, n) { h += '<div class="r' + (p.id === me.id ? ' me' : '') + '"><span>' + (n + 1) + '. ' + esc(p.name) + '</span><span>' + fmt(p.best) + '</span></div>'; });
-      h += '<div class="f">' + (S ? 'The party host picks the next track' : nxt > 0 ? 'Next track in ' + Math.ceil(nxt / 1000) + 's' : 'Next track starting…') + ' · Esc menu → Multiplayer to leave</div></div>';
+      h += '<div class="f">' + (way.length ? (way.length === 1 ? esc(way[0].name) + ' is finishing the last run' : way.length + ' players are finishing their last run') : S ? 'The party host picks the next track' : nxt > 0 ? 'Next track in ' + Math.ceil(nxt / 1000) + 's' : 'Next track starting…') + ' · Esc menu → Multiplayer to leave</div></div>';
       resEl.innerHTML = h;
     }
     renderBig();
@@ -509,10 +521,10 @@
       if (ph === 'racing' && window.__g && onMapReady()) { try { window.__g.restartRun(); } catch (e) {} }
       wasPhase = ph; renderPanel();
     }
-    pollRun(); quickLogic(now); if (!room) return;
+    pollRun(); trackRun(); quickLogic(now); if (!room) return;
     if (now - lastSend >= SEND_MS) { lastSend = now; var ov = $('overlay'); if (!ov || ov.style.display === 'none') sendPos(); }
     if (leads() && room.status === 'joined') {
-      if (ph === 'results' && !S && lastAutoRid !== R.rid && now >= R.endAt + RESULTS_MS) { lastAutoRid = R.rid; hostStartRound(); }
+      if (ph === 'results' && !S && lastAutoRid !== R.rid && now >= nextAt() && !onWay().length) { lastAutoRid = R.rid; hostStartRound(); }
     }
     renderHud();
   }
@@ -534,7 +546,7 @@
   var st0 = ssGet();
   if (st0 && st0.code && st0.name && st0.id) {
     var rr = st0.round; me.id = st0.id;
-    R = rr && rr.rid && isFinite(+rr.startAt) && isFinite(+rr.endAt) ? { rid: String(rr.rid), seed: rr.seed, len: rr.len, diff: rr.diff, dur: +rr.dur || DEFAULT_DUR, map: typeof rr.map === 'string' && validMap(rr.map) ? rr.map : 'random', theme: typeof rr.theme === 'string' ? rr.theme : '', startAt: +rr.startAt, endAt: +rr.endAt } : null;
+    R = rr && rr.rid && isFinite(+rr.startAt) && isFinite(+rr.endAt) ? { rid: String(rr.rid), seed: rr.seed, len: rr.len, diff: rr.diff, dur: +rr.dur || DEFAULT_DUR, map: typeof rr.map === 'string' && validMap(rr.map) ? rr.map : 'random', theme: typeof rr.theme === 'string' ? rr.theme : '', startAt: +rr.startAt, endAt: +rr.endAt, over: Date.now() > +rr.endAt ? Date.now() - RESULTS_MS + 4000 : 0 } : null; /* the first seconds show who is still on the way */
     var keepR = R, keepB = +st0.best || 0; prevMapKeep = st0.prevMap || ''; prevThemeKeep = st0.prevTheme || '';
     joinRoom(st0.code, st0.name, +st0.joinedAt || 0, +st0.claim || 0);   /* resets round state, so restore it afterwards */
     R = keepR; myBest = keepB; wasPhase = phase(); if (R && myBest) players[me.id].best = myBest; save();

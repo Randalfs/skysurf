@@ -9,7 +9,7 @@
   var COLORS = [0xff3b30, 0x1e88ff, 0x2ecc40, 0xffd60a, 0xff8c1a, 0xa347ff, 0x19d3e0, 0xff6ec7, 0x8b5a2b, 0xffffff, 0x2b2d42, 0xb4f000];
   var MAX = 24;
   /* all in milliseconds */
-  var T = { load: 12000, loadMin: 1500, count: 4000, limit: 120000, result: 15000, grace: 1500, gone: 20000, pause: 300000, min: 12000, late: 30000,
+  var T = { load: 12000, loadMin: 1500, count: 4000, limit: 120000, result: 15000, grace: 1500, over: 120000, still: 30000, gone: 20000, pause: 300000, min: 12000, late: 30000,
     beat: 3000, silent: 4000, dead: 7000, turn: 1500, stall: 3000, again: 2500, gap: 1200, ask: 10000 };
   var ID = /^[a-z0-9]{8}$/, PHASES = ['lobby', 'load', 'count', 'race', 'result', 'podium'];
 
@@ -58,6 +58,7 @@
     if (s.phase === 'result' || last(s) || s.alive.length > s.places) return s;
     return s.phase === 'race' ? close(s, now, prog) : begin(s, s.round, now);
   }
+  function waits(s, still) { return !!still && s.alive.some(function (id) { return has(still, id) && !finished(s, id); }); } /* whoever is still on the way may finish, also when the time is up or all places are taken */
   function step(s, now) { return s && s.phase === 'count' && now >= s.startAt ? Object.assign({}, s, { phase: 'race' }) : s; } /* every phone does this by its own clock, without a message */
 
   function reduce(s, e) {
@@ -72,9 +73,9 @@
         return begin(Object.assign(lobby(s), { cup: String(e.cup), alive: n, names: ids, ban: [] }), 0, now);
       case 'fin':
         if (s.phase !== 'race' || e.cup !== s.cup || e.round !== s.round || !has(s.alive, e.id) || finished(s, e.id)) return s;
-        if (typeof e.ms !== 'number' || !(e.ms >= T.min && e.ms <= T.limit)) return s; n = now - s.startAt; if (e.ms > n + 1500 || e.ms < n - T.late) return s;
+        if (typeof e.ms !== 'number' || !(e.ms >= T.min && e.ms <= T.limit + T.over)) return s; n = now - s.startAt; if (e.ms > n + 1500 || e.ms < n - T.late) return s;
         ids = s.fin.concat([[e.id, Math.round(e.ms)]]); ids = ids.map(function (f, i) { return [f, i]; }).sort(function (a, b) { return a[0][1] - b[0][1] || a[1] - b[1]; }).map(function (q) { return q[0]; });
-        n = put(s, { fin: ids }); if (ids.length === s.places) n.next = now + T.grace; return n; /* the last place is taken: a moment longer for better times on their way */
+        n = put(s, { fin: ids }); if (ids.length === s.places || ids.length === s.alive.length) n.next = now + T.grace; return n; /* the last place is taken: a moment longer for better times on their way */
       case 'pause': if (!riding(s) || !!e.on === s.paused) return s;
         return put(s, { paused: !!e.on, next: s.phase !== 'result' ? s.next : e.on ? now + T.pause : now + 5000 });
       case 'stop': return s.phase === 'lobby' ? s : lobby(s);
@@ -85,7 +86,7 @@
         if (s.host && has(ids, s.host)) n = reduce(n, { t: 'unclaim', now: now });
         if (riding(n)) { ids.forEach(function (id) { n = drop(n, id); }); if (n.alive.length !== s.alive.length) n = settle(n, now, e.prog); }
         if (n.phase === 'load') { if (now >= n.next || now >= n.next - T.load + T.loadMin && e.ready) n = put(n, { phase: 'count', startAt: now + T.count, endAt: now + T.count + T.limit, next: 0 }); }
-        else if (n.phase === 'race') { if (n.fin.length >= n.places ? now >= n.next : now >= n.endAt + T.grace) n = close(n, now, e.prog); }
+        else if (n.phase === 'race') { if ((n.fin.length >= n.places ? now >= n.next : now >= n.endAt + T.grace) && (now >= n.endAt + T.over || !waits(n, e.still))) n = close(n, now, e.prog); }
         else if (n.phase === 'result' && now >= n.next) n = begin(put(n, { paused: false }), n.round + 1, now);
         return n;
     }
@@ -104,7 +105,7 @@
       if (!s || typeof s !== 'object' || PHASES.indexOf(s.phase) < 0) return null; k = Object.keys(s.names); if (k.length > MAX) return null; k.forEach(function (i) { names[id(i)] = [cleanName(s.names[i][0]), cleanColor(s.names[i][1])]; });
       var known = function (i) { if (!names[id(i)]) throw 0; return i; };
       o = { v: int(s.v, 0, 1e9), t: int(s.t, 1, 1e9), ref: id(s.ref), cup: s.cup === null ? null : typeof s.cup === 'string' && /^[a-z0-9]{1,16}$/.test(s.cup) ? s.cup : num(NaN), host: orNull(s.host), phase: s.phase, round: int(s.round, 0, 3), rounds: int(s.rounds, 0, 4), map: null, world: null,
-        startAt: time(s.startAt), endAt: time(s.endAt), places: int(s.places, 0, MAX), alive: once(list(s.alive, known)), fin: list(s.fin, function (f) { return [known(f[0]), int(f[1], 0, T.limit)]; }), out: list(s.out, function (q) { return [known(q[0]), int(q[1], 0, 3), int(q[2], 1, MAX)]; }),
+        startAt: time(s.startAt), endAt: time(s.endAt), places: int(s.places, 0, MAX), alive: once(list(s.alive, known)), fin: list(s.fin, function (f) { return [known(f[0]), int(f[1], 0, T.limit + T.over)]; }), out: list(s.out, function (q) { return [known(q[0]), int(q[1], 0, 3), int(q[2], 1, MAX)]; }),
         ranks: once(list(s.ranks, known)), paused: s.paused === true, next: time(s.next), names: names, ban: list(s.ban, id) };
       once(o.fin.map(function (f) { return f[0]; })); once(o.out.map(function (q) { return q[0]; }).concat(o.alive));
       if (o.phase === 'lobby') return o; var w = ROUNDS.filter(function (r) { return r.map === s.map && r.world === s.world; })[0];
@@ -120,7 +121,7 @@
      Messages: st (the state), hb (referee: I am here, term and version), need (tell me the state), old (to a new referee: this is what you missed), fin, claim, free, cmd (host), bye, ask + prog (progress, when no positions arrive) */
   function Brain(o) {
     var B = this, s = null, none = [], rnd = o.random || Math.random, me = o.id;
-    var t0 = o.mono(), lastTick = t0, woke = -1e9, heard = t0, due = 0, seen = {}, sign = {}, prog = {}, progKey = '', fins = {}, sentSt = -1e9, sentHb = -1e9, dirty = false, sentPhase = '', needAt = 0, needed = -1e9, asked = '', answer = 0, mine = null, mineAt = -1e9, wish = [], known = {}, handed = null, blank = false, odd = 0, behind = false, led = -1e9, better = null, votes = {}, doubt = {}, gave = null, gaveAt = 0;
+    var t0 = o.mono(), lastTick = t0, woke = -1e9, heard = t0, due = 0, seen = {}, sign = {}, prog = {}, moved = {}, askAt = -1e9, progKey = '', fins = {}, sentSt = -1e9, sentHb = -1e9, dirty = false, sentPhase = '', needAt = 0, needed = -1e9, asked = '', answer = 0, mine = null, mineAt = -1e9, wish = [], known = {}, handed = null, blank = false, odd = 0, behind = false, led = -1e9, better = null, votes = {}, doubt = {}, gave = null, gaveAt = 0;
     if (o.memory && (s = clean(o.memory, o.now()))) { woke = t0; if (o.finish && o.finish.key === key(s)) mine = o.finish.ms; progKey = key(s); } /* the page was loaded again: like a phone that slept */
     var gotPs = null, gotBan = null, ps0 = [], line0 = null, lineOf = ''; /* worked out again only when somebody comes or goes */
     function people() { var b = s ? s.ban : none, a = o.people(); if (a !== gotPs || b !== gotBan) { gotPs = a; gotBan = b; line0 = null; ps0 = a.filter(function (p) { return !has(b, p.id); }); } return ps0; }
@@ -132,7 +133,7 @@
     function ref() { return !!s && s.ref === me; }
     function key(q) { return q.cup + ':' + q.round; }
     function become(n) { /* the one place where the state changes */
-      if (n === s) return; var old = s; s = n; due = 0; if (key(s) !== progKey) { progKey = key(s); prog = {}; fins = {}; asked = ''; answer = 0; mine = null; mineAt = -1e9; } o.changed(s, old);
+      if (n === s) return; var old = s; s = n; due = 0; if (key(s) !== progKey) { progKey = key(s); prog = {}; moved = {}; fins = {}; asked = ''; answer = 0; mine = null; mineAt = -1e9; } o.changed(s, old);
     }
     function tell() { if (!ref()) return; dirty = false; sentSt = sentHb = o.mono(); sentPhase = s.phase; o.send('st', s); }
     function act(n) { if (n === s) return; var loud = n.phase !== s.phase || n.host !== s.host || n.paused !== s.paused || n.ban.length !== s.ban.length || n.round !== s.round || n.cup !== s.cup; become(n); dirty = true; if (loud) tell(); }
@@ -144,7 +145,7 @@
     }
     function awake(m) { /* true: this phone slept or had no connection. What it knows is old, so it listens first */
       var gap = m - lastTick; lastTick = m; if (gap >= 0 && gap < T.stall && o.up()) return m - woke < 1500;
-      woke = m; heard = m; due = 0; doubt = {}; Object.keys(seen).forEach(function (id) { if (seen[id] > -1e9) seen[id] = m; }); return true;
+      woke = m; heard = m; due = 0; doubt = {}; moved = {}; Object.keys(seen).forEach(function (id) { if (seen[id] > -1e9) seen[id] = m; }); return true;
     }
     function further(a, b) { /* a knows more about the race than b */ return a.cup !== b.cup ? a.v >= b.v : a.round !== b.round ? a.round > b.round : PHASES.indexOf(a.phase) > PHASES.indexOf(b.phase); }
     function hear(q, m) { behind = q.t > s.t || q.t === s.t && q.v > s.v; if (q.t > s.t || q.t === s.t && q.v >= s.v) { heard = m; odd = 0; } else if (++odd > 1) heard = m - T.dead; } /* the referee talks about an older state, twice: he has lost his memory */
@@ -209,9 +210,10 @@
       if (!s) { l = line(); k = l.indexOf(me); if (k < 0) return; if (l.length < 2 ? m - t0 > 600 : m - t0 > 2500 + k * T.turn) lead(); else if (!needAt) needAt = Math.max(m, needed) + 600 + rnd() * 1500; return; }
       become(step(s, now)); if (riding(s)) s.alive.concat(s.host || []).forEach(function (id) { if (seen[id] === undefined) seen[id] = m; }); else if (s.host && seen[s.host] === undefined) seen[s.host] = m;
       if (s.phase === 'race' || s.phase === 'count') s.alive.forEach(function (id) { var q = o.progress(id); if (q && q.age < Math.max(0, now - s.startAt)) prog[id] = Math.max(prog[id] || 0, q.p); });
+      if (s.phase === 'race') s.alive.forEach(function (id) { var p = prog[id] || 0, w = moved[id]; if (!w || p > w.p + .002) moved[id] = { p: p, at: m }; }); /* who still gets ahead; standing around or falling in the same place does not count */
       if (mine && s.phase === 'race' && !finished(s, me) && has(s.alive, me)) { if (ref()) act(reduce(s, { t: 'fin', id: me, cup: s.cup, round: s.round, ms: mine, now: now })); else if (m - mineAt > T.again) { mineAt = m; o.send('fin', { c: s.cup, r: s.round, ms: mine }); } }
       if (better && m >= better.at) { if (!further(better.s, s) || ref()) better = null; else { o.send('old', better.s); better.at = m + 2500; if (++better.k > 3) better = null; } }
-      if (answer && m >= answer) { answer = 1e15; if (s.phase === 'race' && prog[me]) o.send('prog', { c: s.cup, r: s.round, p: prog[me] }); }
+      if (answer && m >= answer) { answer = 0; if (s.phase === 'race' && prog[me]) o.send('prog', { c: s.cup, r: s.round, p: prog[me] }); }
       wish = wish.filter(function (w) { /* granted for 10 seconds: then it is safe. Two referees for a moment could still forget it */
         if (w.done(s)) { w.since = w.since || m; return m - w.since < 10000; } w.since = 0; if (w.n > 12) return false; if (sleepy || m - w.at < 1500) return true;
         w.at = m; w.n++; if (ref()) mind(w); else o.send(w.type, w.d); return true;
@@ -220,11 +222,12 @@
       if (sleepy) { if (ref() && m - sentHb > 1000) { sentHb = m; o.send('hb', { t: s.t, v: s.v }); } else if (!ref()) need(m); return; }
 
       e = { t: 'tick', now: now, prog: prog, gone: Object.keys(seen).filter(function (id) { return id !== me && m - seen[id] > T.gone; }) };
+      if (s.phase === 'race') e.still = s.alive.filter(function (id) { return moved[id] && m - moved[id].at < T.still; });
       if (s.phase === 'load') e.ready = s.alive.every(function (id) { var q = o.progress(id); return m - (seen[id] || 0) > 1000 && id !== me || q && q.start && q.age < now - (s.next - T.load); });
       n = reduce(s, e);
       if (ref()) {
         act(n); if (fresh) dirty = true;
-        if (s.phase === 'race' && now > s.endAt - T.ask && asked !== key(s)) { asked = key(s); k = s.alive.filter(function (id) { var q = o.progress(id); return id !== me && !finished(s, id) && (!q || q.age > 4000); }); if (k.length) o.send('ask', { ids: k }); }
+        if (s.phase === 'race' && (now > s.endAt - T.ask || s.fin.length >= s.places) && (asked !== key(s) || m - askAt > T.ask)) { asked = key(s); askAt = m; k = s.alive.filter(function (id) { var q = o.progress(id); return id !== me && !finished(s, id) && (!q || q.age > 4000); }); if (k.length) o.send('ask', { ids: k }); }
         if (dirty && m - sentSt > T.gap) tell(); else if (m - sentHb > T.beat) { sentHb = m; o.send('hb', { t: s.t, v: s.v }); } return;
       }
       if (n === s) due = 0; else due = due || m;

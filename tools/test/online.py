@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Do quick matches work? Three pretend players meet in a pretend online service inside this computer; nothing reaches the real one.
-  python3 tools/test/online.py [part ...]        parts: round, roles, rooms; without anything all three
+  python3 tools/test/online.py [part ...]        parts: round, roles, rooms, late; without anything all four
 It checks: start from two players, the party host role, the settings after Start, the same random track for everybody, somebody who joins
 late, nobody answering, and private rooms. Pictures go to shots/. Takes about a minute and a half."""
 import json, sys, time
@@ -41,7 +41,7 @@ import re
 from playwright._impl import _network
 def closed(self, e, old=_network.WebSocketRoute._channel_close_page): old(self, {'code': None, 'reason': None, **e}) # a page that loads again closes without a code, and Playwright trips over that
 _network.WebSocketRoute._channel_close_page = closed
-parts = sys.argv[1:] or ['round', 'roles', 'rooms']
+parts = sys.argv[1:] or ['round', 'roles', 'rooms', 'late']
 re_any = re.compile(r'^wss?://.*realtime.*'); bad = []
 def ok(what, yes, more=''):
     print(('ok     ' if yes else 'WRONG  ') + what, more if not yes else '', flush=True); yes or bad.append(what)
@@ -113,5 +113,23 @@ with sync_playwright() as p:
             # private rooms stay as they were
             enter(A, 'ANA', 'TEST'); enter(B, 'BEN', 'TEST'); ok('private room: the first one is host and starts', has(A, 'mpStart') and not has(B, 'mpStart') and not has(A, 'mpClaim')); fits(A, 'room'); fits(B, 'room_phone')
             tap(A, 'mpStart'); until(lambda: st(B)['round'] and st(A)['round'] and st(A)['round']['rid'] == st(B)['round']['rid'] and B.js('__mapInfo().id') == A.js('__mapInfo().id') == 'sunset', 'private room: the map from the menu, for both')
+        if 'late' in parts:
+            # the time runs out while A is on the way: A may finish, it counts, and the others wait for it
+            for g, n in all3: g.js("Multiplayer.leave()"); wait(300)
+            for g, n in all3: g.js("()=>{window.__off=0;const d=Date.now;Date.now=()=>d()+window.__off}")
+            enter(A, 'ANA', 'LATE'); enter(B, 'BEN', 'LATE'); tap(A, 'mpStart'); until(lambda: st(A)['round'] and st(B)['round'] and all(g.js("__mapInfo().id==='sunset'") for g in (A, B)), 'late: the round starts')
+            for g in (A, B): g.js("document.getElementById('overlay').style.display='none';__g.start()")
+            until(lambda: st(A)['phase'] == st(B)['phase'] == 'racing', 'late: both ride'); wait(1500); B.js("__g.pause()"); wait(500)
+            for g in (A, B): g.js("window.__off=Multiplayer.state().round.endAt-Date.now()+300")
+            wait(1500); rid = st(A)['round']['rid']; hud = A.js("document.getElementById('mpHud').innerText"); res = B.js("document.getElementById('mpRes').innerText"); A.picture('online_late_rider'); B.picture('online_late_waiting')
+            ok('late: who rides goes on after the time', st(A)['phase'] == 'racing' and 'finish this run' in hud.lower(), (st(A)['phase'], hud)); ok('late: who does not ride sees the results and who is missing', st(B)['phase'] == 'results' and 'ANA is finishing' in res, res)
+            for k in range(3): # 18 seconds more: longer than the results stay
+                for g in (A, B): g.js("window.__off+=6000")
+                A.js("__g.spawnAt(__g.state().curIdx+12,-1)"); wait(900)
+            ok('late: no new round meanwhile', st(A)['round']['rid'] == rid and st(B)['round']['rid'] == rid and st(A)['phase'] == 'racing', st(A))
+            A.js("(()=>{const f=__g.state().FINISH0;__g.spawnAt(f-14,-1,null,1200);__g.pos.y+=60;__g.sync()})()"); until(lambda: st(A)['myBest'] > 0, 'late: the finish after the time counts', 12); wait(800)
+            b = st(A)['myBest']; ok('late: the others see it', B.js("b=>document.getElementById('mpRes').innerText.includes('ANA')&&!document.getElementById('mpRes').innerText.includes('finishing')", b) and st(A)['phase'] == 'results', B.js("document.getElementById('mpRes').innerText")); B.picture('online_late_results')
+            A.js("__g.restartRun()"); wait(600); ok('late: a new ride after the time does not count', st(A)['phase'] == 'results')
+            until(lambda: st(A)['round']['rid'] != rid and st(B)['round']['rid'] == st(A)['round']['rid'], 'late: then the next round, for both', 30)
         for g, n in all3: ok('no errors for ' + n, not g.errors, g.errors)
 print('all together:', f'{len(bad)} WRONG' if bad else 'everything works'); sys.exit(1 if bad else 0)

@@ -91,7 +91,7 @@ def main():
                         if r == 0: bots[3].context.set_offline(True) if False else bots[3].close(); bots.pop(3); bots.append(newbot(17, 'Tarde')); note('one closes the game, one arrives late')
                         if r == 1: B.js('Race.leave()'); host_gone = True; note('the host leaves'); A.page.wait_for_timeout(1500); ok('the flag is free again', not state(A.page)['host'])
                         if r == 1: bots[1].evaluate("Race.leave()"); note('one more leaves')
-                    until(A, "r=>{const s=Race.state();return s.phase==='podium'||s.phase==='result'||s.round>r}", 135, f'round {r + 1} ends', r); A.page.wait_for_timeout(1800); s = state(A.page)
+                    until(A, "r=>{const s=Race.state();return s.phase==='podium'||s.phase==='result'||s.round>r}", 260, f'round {r + 1} ends', r); A.page.wait_for_timeout(1800); s = state(A.page)
                     if MODE == 'trouble' and r == 0: ok('who arrives late watches', state(bots[-1])['role'] == 'late', state(bots[-1])['role'])
                     if cup == 0: pic(A, f'12_result{r + 1}'); pic(B, f'12_result{r + 1}_computer')
                     if cup == 0 and s['phase'] == 'result' and not host_gone: chip(f'result {r + 1}')

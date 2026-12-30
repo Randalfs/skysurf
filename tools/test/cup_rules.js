@@ -18,7 +18,15 @@ for (let n = 2; n <= 24; n++) { const p = [n, ...R.places(n)]; ok('somebody goes
   same('better times on their way count, 14 go through', [c.s.phase, c.s.alive.length, c.s.alive.slice(12)], ['result', 14, [pid(12), pid(16)]]); same('places of those who are out', c.s.out, [[pid(17), 0, 18], [pid(15), 0, 17], [pid(13), 0, 16], [pid(14), 0, 15]]);
   c = run(4); c.go(); c.tick(30000); c.fin(2, 29000); c.fin(1, 29000); c.tick(T.grace); same('exactly the same time: one winner, all ranked', [c.s.phase, c.s.ranks[0], c.s.ranks.length], ['podium', pid(2), 4]);
   c = run(18, Object.fromEntries(folk(18).map((p, i) => [p.id, i / 20]))); c.go(); c.tick(T.limit); ok('waits a moment at the end', c.s.phase === 'race'); c.tick(T.grace); same('nobody finishes: the furthest go through', c.s.alive, folk(18).slice(4).map(p => p.id).reverse());
-  c = run(18); c.go(); c.tick(30000); for (const [ms, why] of [[5000, 'too fast'], [50000, 'later than now'], [NaN, 'no number'], ['29000', 'a word'], [T.limit + 1, 'too late']]) { c.fin(1, ms); ok('no finish: ' + why, !c.s.fin.length); } c.tick(60000); c.fin(1, 20000); ok('no finish: reported a minute late', !c.s.fin.length);
+  c = run(18); c.go(); c.tick(30000); for (const [ms, why] of [[5000, 'too fast'], [50000, 'later than now'], [NaN, 'no number'], ['29000', 'a word'], [T.limit + T.over + 1, 'too late']]) { c.fin(1, ms); ok('no finish: ' + why, !c.s.fin.length); } c.tick(60000); c.fin(1, 20000); ok('no finish: reported a minute late', !c.s.fin.length);
+  { /* whoever is on the way may finish, also when the time is up or all places are taken */
+    const wait = (c, d, ids) => { c.s = R.reduce(c.s, { t: 'tick', now: c.now + d, still: ids.map(pid) }); };
+    c = run(6); c.go(); c.tick(T.limit - 1000); c.fin(0, 90000); c.fin(1, 91000); c.tick(1000 + T.grace - 1); wait(c, 1, [4, 5]); ok('time is up: open while somebody rides', c.s.phase === 'race');
+    c.s = R.reduce(c.s, { t: 'tick', now: c.now + 20000, still: [pid(4), pid(5)] }); c.s = R.reduce(c.s, { t: 'fin', id: pid(5), cup: 'c1', round: 0, ms: T.limit + 21000, now: c.now + 20000 }); ok('a finish after the time counts', c.s.fin.length === 3 && c.s.fin[2][0] === pid(5)); ok('and passes the check of the others', !!R.clean(Object.assign({}, c.s, { ref: pid(0) }), c.now));
+    wait(c, 21000, [5]); ok('nobody on the way any more: closed', c.s.phase === 'result' && c.s.alive.includes(pid(5)));
+    c = run(6); c.go(); c.tick(50000); for (let i = 0; i < 4; i++) c.fin(i, 48000 + i); wait(c, T.grace, [4, 5]); ok('all places taken: the others still finish', c.s.phase === 'race'); wait(c, T.grace, []); same('and only as many as places go through', [c.s.phase, c.s.alive.length], ['result', 4]);
+    c = run(6); c.go(); wait(c, T.limit + T.over, [0]); ok('but not for ever', c.s.phase === 'result');
+  }
   c = run(9); c.go(); c.s = R.reduce(c.s, { t: 'pause', on: true, now: c.now }); c.tick(T.limit + T.grace); ok('paused after the round', c.s.phase === 'result' && c.s.paused); c.tick(T.result * 2); ok('stays paused', c.s.phase === 'result'); c.tick(T.pause); ok('but not for ever', c.s.phase === 'load' && !c.s.paused);
   c = run(3); c.go(); c.s = R.reduce(c.s, { t: 'tick', now: c.now + 1, gone: [pid(0), pid(2)] }); same('the last one there wins', [c.s.phase, c.s.ranks[0]], ['podium', pid(1)]);
   c = run(2); c.s = R.reduce(c.s, { t: 'tick', now: c.now, gone: [pid(0), pid(1)] }); ok('even if everybody leaves there is a winner', c.s.phase === 'podium' && c.s.ranks.length === 2);
@@ -47,7 +55,7 @@ function cup(seed) {
   function ride(p) { /* what race.js does: load the track, ride, report the finish */
     const s = p.B.state(); if (!s) return; const k = s.cup + ':' + s.round; if (s.phase === 'lobby' || s.phase === 'podium' || !s.alive.includes(p.id)) { p.key = p.key && ''; return; } if (s.phase === 'result') return;
     if (p.want !== k) { p.want = k; p.key = ''; p.i = 0; p.loaded = now + (r() < .03 ? 1e9 : 1000 + r() * (r() < .1 ? 25000 : 8000)); p.need = r() < .05 ? 1e9 : 35000 + r() * 70000; p.done = 0; } if (now < p.loaded) return; p.key = k; p.at = p.done && now > p.done + 1500 ? p.at : now;
-    if (s.phase === 'race' && !p.done) { const from = Math.max(s.startAt, p.loaded); p.i = Math.max(0, Math.min(1, (now - from) / p.need)); if (p.i >= 1 && now - s.startAt <= T.limit) { p.done = now; p.B.finish(now + p.skew - s.startAt); } }
+    if (s.phase === 'race' && !p.done) { const from = Math.max(s.startAt, p.loaded); p.i = Math.max(0, Math.min(1, (now - from) / p.need)); if (p.i >= 1 && now - s.startAt <= T.limit + T.over) { p.done = now; p.B.finish(now + p.skew - s.startAt); } }
   }
   function advance(ms) {
     for (const end = now + ms; now < end;) {
@@ -69,7 +77,7 @@ function cup(seed) {
   const h = ph.find(p => p.id === p.B.state().host); if (!h) fail('nobody became host'); if (second !== h && second.B.claim()) fail('two hosts');
   if (forger) { F = phone(FORGER); F.tut = false; F.off = true; advance(1500); }
   const members = ph.filter(p => p.on && p.id !== FORGER).length; h.B.command({ do: 'start' }); const t0 = now; let left = 0;
-  let limit = 4 * (T.load + T.count + T.limit + T.grace + T.result) + 90000; let done = false, trouble = calm ? 1e15 : now + r() * 60000, kicked = false, hurt = false;
+  let limit = 4 * (T.load + T.count + T.limit + T.over + T.grace + T.result) + 90000; let done = false, trouble = calm ? 1e15 : now + r() * 60000, kicked = false, hurt = false;
   while (!done) {
     advance(1000); const w = awake(); done = w.length > 0 && w.every(p => { const s = p.B.state(); return s && s.phase === 'podium'; }) && agree();
     if (now - t0 > limit) fail('no winner after ' + (now - t0) / 1000 + ' s');
@@ -84,7 +92,7 @@ function cup(seed) {
     if (!awake().length) { const p = ph.find(q => !q.off && q.id !== FORGER); if (!p) return; if (!p.froze) { p.until = p.until || now + 1; } }
   }
   /* who was away comes back and has to end up with the same podium */
-  for (const p of ph) if (!p.off) { p.froze = Math.min(p.froze, now); if (!p.on) { p.on = true; if (p.again) { p.again = false; boot(p); } } p.until = 0; } const t1 = now; for (let k = 0; k < 120 && !(agree() && awake().every(p => p.B.state().phase === 'podium')); k++) advance(500); if (!agree()) fail('not the same end for everybody'); worst.settle = Math.max(worst.settle, now - t1);
+  for (const p of ph) if (!p.off) { p.froze = Math.min(p.froze, now); if (!p.on) { p.on = true; if (p.again) { p.again = false; boot(p); } } p.until = 0; } const t1 = now; for (let k = 0; k < (T.limit + T.over) / 500 + 120 && !(agree() && awake().every(p => p.B.state().phase === 'podium')); k++) advance(500); if (!agree()) fail('not the same end for everybody'); worst.settle = Math.max(worst.settle, now - t1);
   const s = awake()[0].B.state(), ids = Object.keys(s.names); if (s.phase !== 'podium') fail('no podium'); if (new Set(s.ranks).size !== ids.length || s.ranks.length !== ids.length || s.ranks[0] !== s.alive[0] || s.alive.length !== 1) fail('ranks are wrong'); if (s.host === FORGER && !hurt || ids.includes(FORGER)) /* once the real host has gone, the flag is free for everybody, for him too */ fail('the forger got in'); if (awake().some(p => JSON.stringify(p.B.state().ranks) !== JSON.stringify(s.ranks))) fail('different ranks');
   if (s.out.map(o => o[2]).sort((a, b) => a - b).some((q, i) => q !== i + 2)) fail('a place is missing or there twice');
   if (calm) { if (ids.length !== members) fail('somebody was left out'); const plan = R.places(members); plan.forEach((q, i) => { const c = s.out.filter(o => o[1] === i).length, was = i ? plan[i - 1] : members; if (c !== was - q) fail(`round ${i + 1}: ${c} out instead of ${was - q}`); }); }

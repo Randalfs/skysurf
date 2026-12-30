@@ -15,6 +15,7 @@
     ui_kickq: ['¿Quitar a {name}?', 'Remove {name}?'], ui_kick: ['Quitar', 'Remove'], ui_no: ['No', 'No'], ui_drop: ['Ceder el mando', 'Hand over'], ui_dropq: ['¿Ceder el mando?', 'Hand over the controls?'], ui_yes: ['Sí', 'Yes'],
     ui_round: ['Ronda {n}', 'Round {n}'], ui_final: ['¡Final!', 'Final!'], ui_pass: ['Pasan {n}', '{n} go through'], ui_one: ['Solo gana uno', 'Only one wins'], ui_ya: ['¡YA!', 'GO!'],
     ui_free: ['Quedan {n} plazas', '{n} places left'], ui_free1: ['¡Queda 1 plaza!', '1 place left!'], ui_freen: ['¡Quedan {n} plazas!', '{n} places left!'],
+    ui_end: ['Termina tu carrera', 'Finish your ride'], ui_rest: ['Faltan por llegar: {n}', 'Still riding: {n}'],
     ui_in: ['¡Pasas!', 'You’re in!'], ui_win: ['¡Has ganado!', 'You win!'], ui_late: ['¡Corres en la próxima!', 'You race in the next one!'],
     ui_out: ['¡Casi!', 'So close!'], ui_cheer: ['Ahora, ¡a animar!', 'Now cheer them on!'], ui_see: ['¡A animar!', 'Cheer them on!'], ui_next: ['Siguiente', 'Up next'], ui_podium: ['El podio', 'The podium'], ui_paused: ['Pausa', 'Paused'], ui_pause: ['Pausa', 'Pause'], ui_resume: ['Seguir', 'Go on'], ui_wins: ['¡Gana {name}!', '{name} wins!'],
     ui_leaveq: ['¿Salir de la carrera?', 'Leave the race?'], ui_stay: ['Seguir', 'Keep going'], ui_leave: ['Salir', 'Leave'], ui_stop: ['Parar la copa', 'End the cup'], ui_stopq: ['¿Parar la copa?', 'End the cup?'], ui_stopp: ['Se acaba para todos.', 'It ends for everybody.'],
@@ -206,7 +207,7 @@
   function hud(s) {
     var f = fact(s), m = me(), in_ = (s.alive || []).indexOf(m.id) >= 0 && m.role !== 'late' && m.role !== 'out', sig = s.cup + '|' + s.round + '|' + in_ + '|' + es(); backdrop(''); H.classList.add('rc-on');
     if (scr !== 'hud' || hud.sig !== sig) {
-      hud.sig = sig; place = cand = 0; hud.free = -1; put('hud', 'rc-hud', '<div class="rc-me">' + (in_ ? '<div class="rc-pos"></div>' : '') + '<div class="rc-free" hidden></div></div>' + (in_ ? '' : '<button type="button" class="rc-b ic rc-x" data-a="ask" aria-label="' + esc(S('ui_leave')) + '">' + I.door + '</button>')); /* whoever rides sees the place and the free places, nothing else (SPEC.md, 3.5) */
+      hud.sig = sig; place = cand = 0; hud.free = -1; hud.say = null; put('hud', 'rc-hud', '<div class="rc-me">' + (in_ ? '<div class="rc-pos"></div>' : '') + '<div class="rc-free" hidden></div></div>' + (in_ ? '' : '<button type="button" class="rc-b ic rc-x" data-a="ask" aria-label="' + esc(S('ui_leave')) + '">' + I.door + '</button>')); /* whoever rides sees the place and the free places, nothing else (SPEC.md, 3.5) */
     }
     hudAt = 0;
   }
@@ -216,6 +217,10 @@
       var p = mine.place; if (p !== cand) { cand = p; candAt = t; } if (p !== place && (!place || mine.fin || t - candAt > 350)) { pos.innerHTML = nth(p); if (place) { pos.classList.remove('up', 'dn'); again(pos, p < place ? 'up' : 'dn'); } place = p; }
     }
     var free = Math.max(0, f.places - (s.fin || []).length), q = box.querySelector('.rc-free'); if (free !== hud.free) { var before = hud.free; hud.free = free; free3(q, free, f); if (before > free && free && free < 4) snd('countdown', .4, 1.25); }
+    if (!free && s.phase === 'race') { /* all places are taken, and whoever is on the way still finishes */
+      var ix = finIx(s, m.id), left = (s.alive || []).length - (s.fin || []).length, say = pos && ix < 0 ? S('ui_end') : left > 0 ? S('ui_rest', { n: left }) : ''; if (hud.say !== say) { hud.say = say; q.hidden = !say; q.className = 'rc-free'; q.innerHTML = I.flag + '<span>' + esc(say) + '</span>'; }
+      if (ix === f.places - 1 && passed !== s.cup + '|' + s.round && now() > s.next + 300) go();
+    } else hud.say = null;
   }
   function free3(q, n, f) {
     q.hidden = !n; if (!n) return; if (f.places === 1) { q.className = 'rc-free last'; q.innerHTML = I.crown + '<span>' + esc(S('ui_free1')) + '</span>'; return; } var s = ''; if (n < 4) for (var i = 0; i < n; i++) s += '<i></i>';
@@ -264,7 +269,7 @@
     else if (ph === 'count' || ph === 'race') {
       if (scr === 'load' && window.Curtain && Curtain.busy) { later(120, go); return; } /* this phone still builds the track: the picture stays, the numbers go over it */
       hud(s); var out = m.role === 'out' || m.role === 'late' || (s.alive && s.alive.indexOf(m.id) < 0); setWatch(out || ix >= 0);
-      var k = s.cup + '|' + s.round; if (ix >= 0 && passed !== k && !out && (ix < f.places - 1 || f.places === 1)) { passed = k; if (el.dlg.kind === 'leave') shut(); moment(f.last ? 'win' : 'pass'); } /* the very last place is only sure with the result: somebody faster may still be on the way */
+      var k = s.cup + '|' + s.round; if (ix >= 0 && passed !== k && !out && (ix < f.places - 1 || ix === f.places - 1 && (f.places === 1 || s.fin.length >= f.places && now() > s.next + 300))) { passed = k; if (el.dlg.kind === 'leave') shut(); moment(f.last ? 'win' : 'pass'); } /* the very last place is only sure with the result: somebody faster may still be on the way */
       if (m.role === 'late' && lateSaid !== s.cup) { lateSaid = s.cup; if (now() > s.startAt || !s.startAt) moment('late'); }
     } else if (ph === 'result') result(s);
     else if (ph === 'podium') { if (window.RaceShow && RaceShow.podium) { shut(); el.over.innerHTML = ''; put('', '', ''); backdrop(''); H.classList.add('rc-on'); setPodium(true); } else plainPodium(s); }
