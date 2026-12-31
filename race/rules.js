@@ -9,7 +9,7 @@
   var COLORS = [0xff3b30, 0x1e88ff, 0x2ecc40, 0xffd60a, 0xff8c1a, 0xa347ff, 0x19d3e0, 0xff6ec7, 0x8b5a2b, 0xffffff, 0x2b2d42, 0xb4f000];
   var MAX = 24;
   /* all in milliseconds */
-  var T = { load: 12000, loadMin: 1500, count: 4000, limit: 120000, result: 15000, grace: 1500, over: 120000, still: 30000, gone: 20000, pause: 300000, min: 12000, late: 30000,
+  var T = { load: 12000, loadMin: 1500, count: 4000, limit: 120000, result: 15000, ready: 3000, grace: 1500, over: 120000, still: 30000, gone: 20000, pause: 300000, min: 12000, late: 30000,
     beat: 3000, silent: 4000, dead: 7000, turn: 1500, stall: 3000, again: 2500, gap: 1200, ask: 10000 };
   var ID = /^[a-z0-9]{8}$/, PHASES = ['lobby', 'load', 'count', 'race', 'result', 'podium'];
 
@@ -18,10 +18,11 @@
     if (n <= 4) return [1]; if (n === 5 || n === 6) return [4, 2, 1]; if (n === 7) return [5, 3, 1];
     return [Math.round(n * 14 / 18), Math.round(n / 2), Math.round(n * 4 / 18), 1];
   }
+  function enough(n) { return Math.max(2, Math.ceil(n * 4 / 5)); } /* nobody has to start a cup: it begins when 80 % of everybody in the room is ready, and at least two */
   function tracks(k) { return k === 1 ? [3] : k === 3 ? [0, 2, 3] : [0, 1, 2, 3]; } /* which of the four tracks a cup with k rounds uses; the last is always the final */
 
   /* ---------- state ---------- */
-  function lobby(old) { old = old || {}; return { v: (old.v || 0) + 1, t: old.t || 1, ref: old.ref || null, cup: null, host: old.host || null, phase: 'lobby', round: 0, rounds: 0, map: null, world: null, startAt: 0, endAt: 0, places: 0, alive: [], fin: [], out: [], ranks: [], paused: false, next: 0, names: {}, ban: old.ban || [] }; }
+  function lobby(old) { old = old || {}; return { v: (old.v || 0) + 1, t: old.t || 1, ref: old.ref || null, cup: null, host: old.host || null, phase: 'lobby', round: 0, rounds: 0, map: null, world: null, startAt: 0, endAt: 0, places: 0, alive: [], fin: [], out: [], ranks: [], paused: false, next: 0, names: {}, ready: [], ban: old.ban || [] }; }
   function put(s, o) { return Object.assign({}, s, o, { v: s.v + 1 }); }
   function has(a, id) { return a.indexOf(id) >= 0; }
   function without(a, id) { return a.filter(function (q) { return q !== id; }); }
@@ -67,6 +68,8 @@
     switch (e.t) {
       case 'claim': return s.host || !e.id || has(s.ban, e.id) ? s : put(s, { host: e.id });
       case 'unclaim': return s.host && (!e.id || e.id === s.host) ? put(s, { host: null, paused: false, next: s.paused && s.phase === 'result' ? now + T.result : s.next }) : s;
+      case 'ready': if (s.phase !== 'lobby' && s.phase !== 'podium' || !ID.test(e.id) || has(s.ban, e.id) || has(s.ready, e.id) === !!e.on || e.on && s.ready.length >= MAX) return s;
+        return put(s, { ready: e.on ? s.ready.concat([e.id]) : without(s.ready, e.id) });
       case 'start': /* people: [{id, name, color}] of everybody who rides */
         ids = {}; n = []; (e.people || []).forEach(function (p) { if (n.length < MAX && ID.test(p.id) && !ids[p.id]) { ids[p.id] = [cleanName(p.name), cleanColor(p.color)]; n.push(p.id); } });
         if (s.phase !== 'lobby' && s.phase !== 'podium' || !n.length) return s;
@@ -84,6 +87,11 @@
       case 'tick':
         n = s = step(s, now); ids = e.gone || [];
         if (s.host && has(ids, s.host)) n = reduce(n, { t: 'unclaim', now: now });
+        if ((n.phase === 'lobby' || n.phase === 'podium') && e.here) { /* here: everybody in the room, able: those who know how to ride. A moment of patience, so that somebody who comes in or changes his mind can still stop it */
+          ids = n.ready.filter(function (id) { return has(e.able, id); }); if (ids.length !== n.ready.length) n = put(n, { ready: ids });
+          if (ids.length < enough(e.here.length)) return n.next ? put(n, { next: 0 }) : n;
+          return !n.next ? put(n, { next: now + T.ready }) : now >= n.next ? reduce(n, { t: 'start', cup: e.cup, people: e.people, now: now }) : n;
+        }
         if (riding(n)) { ids.forEach(function (id) { n = drop(n, id); }); if (n.alive.length !== s.alive.length) n = settle(n, now, e.prog); }
         if (n.phase === 'load') { if (now >= n.next || now >= n.next - T.load + T.loadMin && e.ready) n = put(n, { phase: 'count', startAt: now + T.count, endAt: now + T.count + T.limit, next: 0 }); }
         else if (n.phase === 'race') { if ((n.fin.length >= n.places ? now >= n.next : now >= n.endAt + T.grace) && (now >= n.endAt + T.over || !waits(n, e.still))) n = close(n, now, e.prog); }
@@ -106,7 +114,7 @@
       var known = function (i) { if (!names[id(i)]) throw 0; return i; };
       o = { v: int(s.v, 0, 1e9), t: int(s.t, 1, 1e9), ref: id(s.ref), cup: s.cup === null ? null : typeof s.cup === 'string' && /^[a-z0-9]{1,16}$/.test(s.cup) ? s.cup : num(NaN), host: orNull(s.host), phase: s.phase, round: int(s.round, 0, 3), rounds: int(s.rounds, 0, 4), map: null, world: null,
         startAt: time(s.startAt), endAt: time(s.endAt), places: int(s.places, 0, MAX), alive: once(list(s.alive, known)), fin: list(s.fin, function (f) { return [known(f[0]), int(f[1], 0, T.limit + T.over)]; }), out: list(s.out, function (q) { return [known(q[0]), int(q[1], 0, 3), int(q[2], 1, MAX)]; }),
-        ranks: once(list(s.ranks, known)), paused: s.paused === true, next: time(s.next), names: names, ban: list(s.ban, id) };
+        ranks: once(list(s.ranks, known)), paused: s.paused === true, next: time(s.next), names: names, ready: once(list(s.ready || [], id)), ban: list(s.ban, id) };
       once(o.fin.map(function (f) { return f[0]; })); once(o.out.map(function (q) { return q[0]; }).concat(o.alive));
       if (o.phase === 'lobby') return o; var w = ROUNDS.filter(function (r) { return r.map === s.map && r.world === s.world; })[0];
       if (!w || !o.cup || !o.alive.length || !o.places || o.round >= o.rounds || o.alive.length + o.out.length !== k.length) return null; o.map = w.map; o.world = w.world;
@@ -118,7 +126,7 @@
   /* ---------- one phone in the cup ----------
      o: id, send(type, data), now() shared clock, mono() own clock, up() connected?, people() [{id, meta:{name,color,tut}, joinedAt}] with me in it,
         progress(id) -> {p: 0..1, age: ms, start: still on the start ramp} | null, changed(state, before), random(), memory: the state before the page was loaded again, finish: {key: cup:round, ms}
-     Messages: st (the state), hb (referee: I am here, term and version), need (tell me the state), old (to a new referee: this is what you missed), fin, claim, free, cmd (host), bye, ask + prog (progress, when no positions arrive) */
+     Messages: st (the state), hb (referee: I am here, term and version), need (tell me the state), old (to a new referee: this is what you missed), fin, ready (I want to start, or not yet), claim, free, cmd (host), bye, ask + prog (progress, when no positions arrive) */
   function Brain(o) {
     var B = this, s = null, none = [], rnd = o.random || Math.random, me = o.id;
     var t0 = o.mono(), lastTick = t0, woke = -1e9, heard = t0, due = 0, seen = {}, sign = {}, prog = {}, moved = {}, askAt = -1e9, progKey = '', fins = {}, sentSt = -1e9, sentHb = -1e9, dirty = false, sentPhase = '', needAt = 0, needed = -1e9, asked = '', answer = 0, mine = null, mineAt = -1e9, wish = [], known = {}, handed = null, blank = false, odd = 0, behind = false, led = -1e9, better = null, votes = {}, doubt = {}, gave = null, gaveAt = 0;
@@ -136,7 +144,7 @@
       if (n === s) return; var old = s; s = n; due = 0; if (key(s) !== progKey) { progKey = key(s); prog = {}; moved = {}; fins = {}; asked = ''; answer = 0; mine = null; mineAt = -1e9; } o.changed(s, old);
     }
     function tell() { if (!ref()) return; dirty = false; sentSt = sentHb = o.mono(); sentPhase = s.phase; o.send('st', s); }
-    function act(n) { if (n === s) return; var loud = n.phase !== s.phase || n.host !== s.host || n.paused !== s.paused || n.ban.length !== s.ban.length || n.round !== s.round || n.cup !== s.cup; become(n); dirty = true; if (loud) tell(); }
+    function act(n) { if (n === s) return; var loud = n.phase !== s.phase || n.host !== s.host || n.paused !== s.paused || n.ban.length !== s.ban.length || n.round !== s.round || n.cup !== s.cup || n.phase === s.phase && (n.phase === 'lobby' || n.phase === 'podium') && n.next !== s.next; become(n); dirty = true; if (loud) tell(); }
     function need(m) { if (m - needed < 1500) { needAt = m + 1500 + rnd() * 1000; return; } needed = m; needAt = 0; if (ref()) { sentHb = m; o.send('hb', { t: s.t, v: s.v }); } else o.send('need', { lost: !s }); } /* the referee says where he is, and whoever knows better answers */
     function give(to) { if (!ref() || to === me) return; become(Object.assign({}, s, { ref: to, t: s.t + 1, v: s.v + 1 })); heard = o.mono(); dirty = false; sentSt = heard; gave = s; gaveAt = heard; handed = { s: s, from: heard, at: heard, n: 0 }; o.send('st', s); }
     function lead() { /* I am the referee now */
@@ -173,7 +181,7 @@
       needAt = 0; behind = false; become(step(n, o.now())); if (s.ref === me && before0.ref !== me) { sentHb = m; o.send('hb', { t: s.t, v: s.v }); Object.keys(fins).forEach(function (id) { act(reduce(s, fins[id])); }); }
     }
     B.message = function (from, type, d, late) {
-      var m = o.mono(), e; if (from === me || !ID.test(from)) return; awake(m); d = d && typeof d === 'object' ? d : {}; if (s && has(s.ban, from) && type !== 'st') return; sign[from] = m; if (late && /^(bye|cmd|hb|need|old|ask|claim|free)$/.test(type)) return; /* old news that the network found again later */
+      var m = o.mono(), e; if (from === me || !ID.test(from)) return; awake(m); d = d && typeof d === 'object' ? d : {}; if (s && has(s.ban, from) && type !== 'st') return; sign[from] = m; if (late && /^(bye|cmd|hb|need|old|ask|ready|claim|free)$/.test(type)) return; /* old news that the network found again later */
       switch (type) {
         case 'st': take(from, d); break;
         case 'hb':
@@ -186,6 +194,7 @@
         case 'old': /* I took over and had missed something. Two who say the same are right (one, when there are hardly any others) */
           if (!ref() || m - led > 12000) break; e = clean(d, o.now()); if (!e || !further(e, s) || !has(line(), from)) break; votes[from] = [e.cup, e.round, e.phase, e.alive.length, e.host].join();
           if (Object.keys(votes).filter(function (k) { return votes[k] === votes[from]; }).length >= (line().length > 3 ? 2 : 1)) { votes = {}; become(step(Object.assign(e, { ref: me, t: s.t + 1, v: Math.max(s.v, e.v) + 1 }), o.now())); tell(); } break;
+        case 'ready': if (ref() && able(from)) act(reduce(s, { t: 'ready', id: from, on: d.on === true })); break;
         case 'claim': if (ref()) grant(from); break;
         case 'free': if (ref()) act(reduce(s, { t: 'unclaim', id: from, now: o.now() })); break;
         case 'cmd': if (ref() && from === s.host) command(d); break;
@@ -194,14 +203,16 @@
         case 'prog': if (s && d.c === s.cup && d.r === s.round && typeof d.p === 'number' && d.p >= 0 && d.p <= 1) prog[from] = Math.max(prog[from] || 0, d.p); break;
       }
     };
+    function able(id) { return people().some(function (p) { return p.id === id && p.meta && p.meta.tut; }); }
+    function here() { return people().filter(function (p) { return p.id === me || seen[p.id] !== -1e9; }); }
     function forged(id) { var q = o.progress(id); return !!q && q.age < 1500 && q.p < .6; } /* somebody who can be seen halfway down the track has not finished */
     function grant(id) { if (!has(line(), id)) return; var n = reduce(s, { t: 'claim', id: id }); if (n === s) return; act(n); if (id !== me) give(id); }
     function command(d) {
-      var now = o.now(), e = d.do === 'start' ? { t: 'start', cup: d.cup, people: people().filter(function (p) { return p.meta && p.meta.tut; }).map(rank) } : d.do === 'pause' ? { t: 'pause', on: !!d.on } : d.do === 'stop' ? { t: 'stop' } : d.do === 'kick' ? { t: 'kick', id: d.id, prog: prog } : null;
-      if (!e || e.t === 'start' && !/^[a-z0-9]{1,16}$/.test(e.cup)) return; e.now = now; act(reduce(s, e));
+      var now = o.now(), e = d.do === 'pause' ? { t: 'pause', on: !!d.on } : d.do === 'stop' ? { t: 'stop' } : d.do === 'kick' ? { t: 'kick', id: d.id, prog: prog } : null;
+      if (!e) return; e.now = now; act(reduce(s, e));
     }
-    function ask(type, d, done) { /* to the referee, again until it shows */ var w = { type: type, d: d, done: done, n: 0, at: -1e9 }; if (ref() && o.up() && o.mono() - woke > 1500) mind(w); if (type === 'cmd') wish = wish.filter(function (q) { return q.type !== 'cmd' || q.d.do === 'kick' && d.do === 'kick' || d.do === 'kick' && q.d.do !== 'kick'; }); else wish = wish.filter(function (q) { return q.type === 'cmd'; }); wish.push(w); }
-    function mind(w) { w.type === 'cmd' ? command(w.d) : w.type === 'claim' ? grant(me) : act(reduce(s, { t: 'unclaim', id: me, now: o.now() })); }
+    function ask(type, d, done) { /* to the referee, again until it shows */ var w = { type: type, d: d, done: done, n: 0, at: -1e9 }; if (ref() && o.up() && o.mono() - woke > 1500) mind(w); if (type === 'cmd') wish = wish.filter(function (q) { return q.type !== 'cmd' || q.d.do === 'kick' && d.do === 'kick' || d.do === 'kick' && q.d.do !== 'kick'; }); else wish = wish.filter(function (q) { return q.type === 'cmd' || (q.type === 'ready') !== (type === 'ready'); }); wish.push(w); }
+    function mind(w) { w.type === 'cmd' ? command(w.d) : w.type === 'claim' ? grant(me) : w.type === 'ready' ? act(reduce(s, { t: 'ready', id: me, on: w.d.on })) : act(reduce(s, { t: 'unclaim', id: me, now: o.now() })); }
 
     B.tick = function () {
       var m = o.mono(), now = o.now(), sleepy = awake(m), ps = people(), l, k, e, n, wait; if (!o.up()) { if (s) become(step(s, now)); return; }
@@ -222,6 +233,7 @@
       if (sleepy) { if (ref() && m - sentHb > 1000) { sentHb = m; o.send('hb', { t: s.t, v: s.v }); } else if (!ref()) need(m); return; }
 
       e = { t: 'tick', now: now, prog: prog, gone: Object.keys(seen).filter(function (id) { return id !== me && m - seen[id] > T.gone; }) };
+      if (s.phase === 'lobby' || s.phase === 'podium') { l = here(); e.here = l.map(function (p) { return p.id; }); l = l.filter(function (p) { return p.meta && p.meta.tut; }); e.able = l.map(function (p) { return p.id; }); e.people = l.map(rank); e.cup = 'c' + Math.floor(rnd() * 1e9).toString(36); }
       if (s.phase === 'race') e.still = s.alive.filter(function (id) { return moved[id] && m - moved[id].at < T.still; });
       if (s.phase === 'load') e.ready = s.alive.every(function (id) { var q = o.progress(id); return m - (seen[id] || 0) > 1000 && id !== me || q && q.start && q.age < now - (s.next - T.load); });
       n = reduce(s, e);
@@ -243,9 +255,12 @@
     B.finishTime = function () { return mine; };
     B.claim = function () { if (!s || s.host && s.host !== me) return false; if (s.host !== me) ask('claim', {}, function (q) { return !!q.host; }); return true; };
     B.free = function () { if (s && s.host === me) ask('free', {}, function (q) { return q.host !== me; }); };
+    B.ready = function (on) { on = !!on; if (!s || riding(s) || on && !able(me)) return false; ask('ready', { on: on }, function (q) { return riding(q) || has(q.ready, me) === on; }); return true; };
+    B.isReady = function (id) { if (!s || riding(s)) return false; var w = id === me && wish.filter(function (q) { return q.type === 'ready'; })[0]; return w ? w.d.on : has(s.ready, id); }; /* my own press shows at once */
+    B.count = function () { var l = here(); return { here: l.length, ready: l.filter(function (p) { return B.isReady(p.id); }).length, need: enough(l.length), left: s && !riding(s) && s.next ? Math.max(0, s.next - o.now()) : -1 }; };
     B.command = function (d) { /* host only */
-      if (!s || s.host !== me) return false; if (d.do === 'start') { d.cup = d.cup || 'c' + Math.floor(rnd() * 1e9).toString(36); if (riding(s) || !people().some(function (p) { return p.meta && p.meta.tut; })) return false; }
-      ask('cmd', d, d.do === 'start' ? function (q) { return q.cup === d.cup || riding(q); } : d.do === 'pause' ? function (q) { return q.paused === !!d.on || !riding(q); } : d.do === 'stop' ? function (q) { return q.phase === 'lobby'; } : function (q) { return has(q.ban, d.id) || q.host !== me; }); return true;
+      if (!s || s.host !== me) return false;
+      ask('cmd', d, d.do === 'pause' ? function (q) { return q.paused === !!d.on || !riding(q); } : d.do === 'stop' ? function (q) { return q.phase === 'lobby'; } : function (q) { return has(q.ban, d.id) || q.host !== me; }); return true;
     };
     B.sleep = function () { /* the phone goes into a pocket: whoever is awake becomes referee, without a gap */
       if (!ref()) return; var m = o.mono(), l = without(line(), me), w, c = l.filter(function (id) { return s.names[id]; }); if (c.length) l = c; /* rather a rider than a stranger */ w = l.filter(function (id) { var q = o.progress(id); return m - (sign[id] || -1e9) < 5000 || q && q.age < 3000; }); if (l.length) give(w[0] || l[0]);
@@ -254,7 +269,7 @@
     B.id = me;
   }
 
-  var api = { ROUNDS: ROUNDS, COLORS: COLORS, MAX: MAX, T: T, places: places, tracks: tracks, lobby: lobby, reduce: reduce, step: step, order: order, clean: clean, cleanName: cleanName, cleanColor: cleanColor, Brain: Brain };
+  var api = { ROUNDS: ROUNDS, COLORS: COLORS, MAX: MAX, T: T, places: places, enough: enough, tracks: tracks, lobby: lobby, reduce: reduce, step: step, order: order, clean: clean, cleanName: cleanName, cleanColor: cleanColor, Brain: Brain };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.RaceRules = api;
 })();

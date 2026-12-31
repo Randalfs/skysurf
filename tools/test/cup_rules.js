@@ -32,6 +32,13 @@ for (let n = 2; n <= 24; n++) { const p = [n, ...R.places(n)]; ok('somebody goes
   c = run(2); c.s = R.reduce(c.s, { t: 'tick', now: c.now, gone: [pid(0), pid(1)] }); ok('even if everybody leaves there is a winner', c.s.phase === 'podium' && c.s.ranks.length === 2);
   c = run(1); c.go(); ok('alone: a ride for trying', c.s.phase === 'race'); c.tick(30000); c.fin(0, 29000); c.tick(T.grace); ok('alone: podium', c.s.phase === 'podium');
   let s = R.reduce(R.reduce(null, { t: 'claim', id: pid(1) }), { t: 'claim', id: pid(2) }); ok('only the first claim makes a host', s.host === pid(1)); ok('nobody else can give it up', R.reduce(s, { t: 'unclaim', id: pid(2) }) === s);
+  { /* nobody starts a cup: 80 % ready do */
+    same('how many have to be ready', [1, 2, 3, 4, 5, 6, 10, 18, 24].map(R.enough), [2, 2, 3, 4, 4, 5, 8, 15, 20]);
+    let q = R.reduce(null, { t: 'claim', id: pid(9) }), now = 1000; const all = folk(5), ids = all.map(p => p.id), t = (d, here = ids, able = ids) => q = R.reduce(q, { t: 'tick', now: now += d, here, able, people: all.filter(p => able.includes(p.id)), cup: 'c7' }), on = (i, y = true) => q = R.reduce(q, { t: 'ready', id: pid(i), on: y });
+    on(0); on(1); on(2); on(2); t(100); t(60000); ok('3 of 5 are not enough', q.phase === 'lobby' && !q.next && q.ready.length === 3); on(3); t(100); ok('4 of 5: a short count', q.phase === 'lobby' && q.next === now + T.ready); on(3, false); t(100); ok('somebody changes his mind: stopped', q.phase === 'lobby' && !q.next);
+    on(3); t(100); t(100, ids.concat(['x1x1x1x1', 'x2x2x2x2'])); ok('two more come in: stopped', !q.next); t(100); t(T.ready - 1); ok('not earlier', q.phase === 'lobby'); t(1); same('then it starts for all five', [q.phase, q.alive.length, q.ready.length, q.next], ['load', 5, 0, now + T.load]);
+    q = R.lobby(); on(0); on(1); t(100, ids.slice(0, 2), ids.slice(0, 1)); ok('who still learns is not ready', q.ready.length === 1 && !q.next); q = R.lobby(); on(0); t(100, ids.slice(0, 1)); t(9000, ids.slice(0, 1)); ok('nobody starts alone', q.phase === 'lobby');
+  }
   c = run(18); c.s = Object.assign({}, c.s, { ref: pid(0) }); ok('a good state passes', !!R.clean(c.s, 1000)); const bad = o => R.clean(Object.assign(JSON.parse(JSON.stringify(c.s)), o), 1000);
   for (const o of [{ phase: 'x' }, { alive: null }, { alive: ['<img>'] }, { alive: [pid(0), pid(0)] }, { v: 'a' }, { v: Infinity }, { t: 1e12 }, { ref: null }, { map: 'evil' }, { startAt: 1e15 }, { names: null }, { round: 7 }, { fin: [[pid(0)]] }, { out: 5 }, { ranks: [pid(50)] }, { ban: 'x' }]) ok('a broken state is thrown away', bad(o) === null, JSON.stringify(o)); for (const x of [null, 5, 'x', [], {}]) ok('no state at all', R.clean(x, 0) === null);
   same('names', ['  Íñigo  ', '<b>x</b>', 'ABCDEFGHIJKLMNOP', '', null].map(R.cleanName), ['Íñigo', 'bxb', 'ABCDEFGHIJKL', '?', '?']);
@@ -67,7 +74,7 @@ function cup(seed) {
   }
   let F = null; function forge() {
     const s = ph[0].B.state(), who = pick(ph).id, st = s ? JSON.parse(JSON.stringify(s)) : {}; if (st.names && st.alive.length) { st.alive.reverse(); st.t += pick([0, 1, 50]); st.v += 100; st.ref = FORGER; st.host = FORGER; }
-    const m = pick([['st', st], ['st', { v: 1 }], ['st', null], ['fin', { c: s && s.cup, r: s && s.round, ms: 12345 }], ['fin', { c: {}, r: 'x', ms: {} }], ['cmd', { do: 'stop' }], ['cmd', { do: 'kick', id: who }], ['cmd', { do: 'start', cup: 'evil' }], ['free', {}], ['hb', { t: 'x' }], ['hb', { t: 1e9, v: 1e9 }], ['prog', { c: s && s.cup, r: s && s.round, p: 99 }], ['ask', { ids: 7 }], ['wat', 5], ['need', 0]]); post(F, m[0], m[1]);
+    const m = pick([['st', st], ['st', { v: 1 }], ['st', null], ['fin', { c: s && s.cup, r: s && s.round, ms: 12345 }], ['fin', { c: {}, r: 'x', ms: {} }], ['cmd', { do: 'stop' }], ['cmd', { do: 'kick', id: who }], ['ready', { on: true }], ['ready', { on: 7 }], ['free', {}], ['hb', { t: 'x' }], ['hb', { t: 1e9, v: 1e9 }], ['prog', { c: s && s.cup, r: s && s.round, p: 99 }], ['ask', { ids: 7 }], ['wat', 5], ['need', 0]]); post(F, m[0], m[1]);
   }
   for (let i = 0; i < n; i++) { phone(pid(i)); if (r() < .5) advance(STEP); } advance(9000);
   const fail = why => { console.error(`WRONG  cup with seed ${seed} (${n} people, ${mode}, loss ${(loss * 100).toFixed(0)} %, lag ${lag.toFixed(0)}${forger ? ', forger' : ''}${noPos ? ', no positions' : ''}): ${why}`); for (const p of ph) { const s = p.B.state(); console.error('  ', p.id, p.on ? '' : 'off', p.off ? 'left' : '', s && [s.t, s.v, s.ref, s.phase, s.round, s.alive.length, s.host, (s.ranks || []).map(x => +x.slice(-3)).join(' ')].join(' | ')); } process.exit(1); };
@@ -75,8 +82,10 @@ function cup(seed) {
   for (let k = 0; k < 60 && !agree(); k++) advance(500); if (!agree()) fail('no common waiting room');
   const host = pick(ph.filter(p => p.on)), second = pick(ph); host.B.claim(); if (second !== host) second.B.claim(); advance(5000); for (let k = 0; k < 60 && !(agree() && ph[0].B.state().host); k++) advance(500);
   const h = ph.find(p => p.id === p.B.state().host); if (!h) fail('nobody became host'); if (second !== h && second.B.claim()) fail('two hosts');
-  if (forger) { F = phone(FORGER); F.tut = false; F.off = true; advance(1500); }
-  const members = ph.filter(p => p.on && p.id !== FORGER).length; h.B.command({ do: 'start' }); const t0 = now; let left = 0;
+  const strange = () => { F = phone(FORGER); F.tut = false; F.off = true; advance(1500); }; if (forger && n > 4) strange(); /* he counts as somebody who is not ready */
+  const members = ph.filter(p => p.on && p.id !== FORGER).length, need = R.enough(ph.length), order = ph.filter(p => p.id !== FORGER).sort(() => r() - .5), begun = () => ph.some(p => p.id !== FORGER && p.B.state().cup);
+  order.slice(0, need - 1).forEach(p => { p.B.ready(true); advance(STEP * Math.floor(r() * 5)); }); advance(8000); if (begun()) fail('started with too few'); order[need - 1].B.ready(true); for (let k = 0; k < 120 && !begun(); k++) advance(500); if (!begun()) fail('did not start with 80 % ready');
+  const t0 = now; let left = 0; if (forger && n <= 4) strange();
   let limit = 4 * (T.load + T.count + T.limit + T.over + T.grace + T.result) + 90000; let done = false, trouble = calm ? 1e15 : now + r() * 60000, kicked = false, hurt = false;
   while (!done) {
     advance(1000); const w = awake(); done = w.length > 0 && w.every(p => { const s = p.B.state(); return s && s.phase === 'podium'; }) && agree();

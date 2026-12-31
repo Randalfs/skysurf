@@ -4,9 +4,9 @@
   var html = document.documentElement, MODE = null;
   var ART = { family: 'img/mode_family.jpg?v=2', single: 'img/mode_single.jpg', multi: 'img/mode_online.jpg?v=3', hot: 'img/mode_local.jpg?v=3' };
   Lang.add({
-    mf_how: ['Elige cómo jugar', 'Choose how to play'], mf_fam: ['Carrera familiar', 'Family race'], mf_fam_s: ['Todos juntos, en directo', 'Everybody together, live'], mf_fam_go: ['Jugar', 'Play'],
+    mf_how: ['Elige cómo jugar', 'Choose how to play'], mf_fam: ['Juega con amigos', 'Play with friends'], mf_fam_s: ['Todos juntos, en directo', 'Everybody together, live'], mf_fam_go: ['Jugar', 'Play'],
     mf_single: ['Un jugador', 'Single player'], mf_single_s: ['Mejora tu tiempo y gana a los fantasmas', 'Chase your best time and the world ghosts'], mf_single_go: ['Jugar', 'Play'],
-    mf_multi: ['Online', 'Online multiplayer'], mf_multi_s: ['Salas online con tus amigos', 'Online rooms · race friends live'], mf_multi_go: ['Seguir', 'Continue'],
+    mf_multi: ['Online', 'Online multiplayer'], mf_multi_s: ['Partida rápida o sala con código', 'Quick match or a room with a code'], mf_multi_go: ['Seguir', 'Continue'],
     mf_hot: ['Por turnos', 'Local multiplayer'], mf_hot_s: ['Un solo móvil, de mano en mano', 'One device · pass it around · slowest drives'], mf_hot_go: ['Elegir jugadores', 'Choose players'],
     mf_mode: ['Modo', 'Mode'], mf_learn: ['Aprender', 'Learn to surf'], mf_lb: ['Récords', 'Leaderboard'], mf_ctl: ['Controles', 'Controls'], mf_ok: ['Vale', 'Got it'],
     mc_slide: ['Desliza el dedo', 'Slide your finger'], mc_slide_s: ['para girar', 'to steer'], mc_mouse: ['Mueve el ratón', 'Move the mouse'], mc_back: ['Volver', 'Respawn'], mc_back_s: ['si te caes', 'if you fall off'], mc_re: ['Reiniciar', 'Restart'], mc_re_s: ['desde el principio', 'from the start'],

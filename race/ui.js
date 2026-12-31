@@ -10,8 +10,8 @@
   /* ---------- words ---------- */
   var W = {
     ui_name: ['Tu nombre', 'Your name'], ui_go: ['¡Vamos!', 'Let’s go!'], ui_joining: ['Entrando…', 'Joining…'], ui_back: ['Atrás', 'Back'], ui_color: ['Color', 'Colour'],
-    ui_room: ['¿Quién corre?', 'Who’s racing?'], ui_wait: ['Esperando al anfitrión', 'Waiting for the host'], ui_again: ['Practicar', 'Practise'],
-    ui_start: ['¡Empezar!', 'Start!'], ui_startq: ['¿Empezamos?', 'Shall we start?'], ui_ready: ['{n} listos', '{n} ready'], ui_ready1: ['1 listo', '1 ready'], ui_learning: ['{n} aprendiendo', '{n} learning'], ui_notyet: ['Aún no', 'Not yet'], ui_more: ['Faltan corredores', 'We need more riders'],
+    ui_room: ['¿Quién corre?', 'Who’s racing?'], ui_again: ['Practicar', 'Practise'],
+    ui_ready: ['¡Listo!', 'Ready!'], ui_unready: ['Listo · toca para cancelar', 'Ready · tap to cancel'], ui_of: ['{n} de {m} listos', '{n} of {m} ready'], ui_need: ['Empieza con {n}', 'Starts with {n}'], ui_more: ['Falta alguien más', 'We need one more'], ui_in3: ['Empieza en {n}', 'Starts in {n}'],
     ui_kickq: ['¿Quitar a {name}?', 'Remove {name}?'], ui_kick: ['Quitar', 'Remove'], ui_no: ['No', 'No'], ui_drop: ['Ceder el mando', 'Hand over'], ui_dropq: ['¿Ceder el mando?', 'Hand over the controls?'], ui_yes: ['Sí', 'Yes'],
     ui_round: ['Ronda {n}', 'Round {n}'], ui_final: ['¡Final!', 'Final!'], ui_pass: ['Pasan {n}', '{n} go through'], ui_one: ['Solo gana uno', 'Only one wins'], ui_ya: ['¡YA!', 'GO!'],
     ui_free: ['Quedan {n} plazas', '{n} places left'], ui_free1: ['¡Queda 1 plaza!', '1 place left!'], ui_freen: ['¡Quedan {n} plazas!', '{n} places left!'],
@@ -19,9 +19,9 @@
     ui_in: ['¡Pasas!', 'You’re in!'], ui_win: ['¡Has ganado!', 'You win!'], ui_late: ['¡Corres en la próxima!', 'You race in the next one!'],
     ui_out: ['¡Casi!', 'So close!'], ui_cheer: ['Ahora, ¡a animar!', 'Now cheer them on!'], ui_see: ['¡A animar!', 'Cheer them on!'], ui_next: ['Siguiente', 'Up next'], ui_podium: ['El podio', 'The podium'], ui_paused: ['Pausa', 'Paused'], ui_pause: ['Pausa', 'Pause'], ui_resume: ['Seguir', 'Go on'], ui_wins: ['¡Gana {name}!', '{name} wins!'],
     ui_leaveq: ['¿Salir de la carrera?', 'Leave the race?'], ui_stay: ['Seguir', 'Keep going'], ui_leave: ['Salir', 'Leave'], ui_stop: ['Parar la copa', 'End the cup'], ui_stopq: ['¿Parar la copa?', 'End the cup?'], ui_stopp: ['Se acaba para todos.', 'It ends for everybody.'],
-    ui_name1: ['Escribe tu nombre', 'Type your name first'], ui_net: ['Conectando…', 'Reconnecting…'], ui_lost: ['Sin conexión', 'No connection'], ui_lostp: ['Mira si tienes internet.', 'Check your internet.'], ui_retry: ['Otra vez', 'Try again'], ui_removed: ['Has salido de la sala', 'You left the room'], ui_removedp: ['Pregunta al anfitrión.', 'Ask the host.'],
+    ui_name1: ['Escribe tu nombre', 'Type your name first'], ui_net: ['Conectando…', 'Reconnecting…'], ui_lost: ['Sin conexión', 'No connection'], ui_lostp: ['Mira si tienes internet.', 'Check your internet.'], ui_retry: ['Otra vez', 'Try again'], ui_removed: ['Has salido de la sala', 'You left the room'], ui_removedp: ['Podrás volver en la próxima.', 'You can come back for the next one.'],
     ui_stopped: ['La copa se ha parado', 'The cup was stopped'], ui_stoppedp: ['Pronto habrá otra.', 'There will be another one soon.'], ui_ok: ['Vale', 'OK'], ui_full: ['La sala está llena', 'The room is full'], ui_fullp: ['Prueba en un ratito.', 'Try again in a moment.'], ui_menu: ['Al menú', 'To the menu'],
-    ui_turn: ['Gira el móvil', 'Turn your phone'], ui_turnp: ['¿No gira? Quita el bloqueo de rotación.', 'Not turning? Switch off the rotation lock.'], ui_host: ['Anfitrión', 'Host'],
+    ui_turn: ['Gira el móvil', 'Turn your phone'], ui_turnp: ['¿No gira? Quita el bloqueo de rotación.', 'Not turning? Switch off the rotation lock.'],
     ui_w_skysurf: ['Skysurf', 'Skysurf'], ui_w_fortnite: ['Isla de Colores', 'Colour Island'], ui_w_minecraft: ['Mundo de Bloques', 'Block World'], ui_w_skatecity: ['Skate City', 'Skate City']
   };
   if (window.Lang && Lang.add) Lang.add(W);
@@ -36,6 +36,7 @@
     back: ic('<path d="M15 4.5 7.5 12l7.5 7.5"/>'), ok: ic('<path d="m5 12.6 4.7 4.7L19.2 7.4" stroke-width="3.6"/>'), x: ic('<path d="m6.5 6.5 11 11m0-11-11 11"/>'), pen: ic('<path d="M4 20l1.2-4.6L16.4 4.2a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7L8.6 18.8 4 20Z"/>'),
     people: ic('<circle cx="8.6" cy="8" r="4"/><path d="M1.2 20.5c0-4.3 3.2-7 7.4-7s7.4 2.7 7.4 7Z"/><circle cx="17.4" cy="9" r="3.1"/><path d="M16.9 13.6c3.6-.3 6 2 6 5.6v1.3h-5c0-2.700-.3-4.900-1-6.900Z"/>', 1),
     finger: ic('<path d="M9.2 13.600V5.100a1.700 1.700 0 0 1 3.400 0v5.700l5 1.100a2.300 2.300 0 0 1 1.800 2.500l-.5 3.800a3.700 3.700 0 0 1-3.700 3.300h-2.900a4 4 0 0 1-3.200-1.600l-3.400-4.700c-1-1.500.7-3.100 2.200-2.200Z"/><path d="M5.800 6.500H2m0 0 1.900-1.900M2 6.500l1.900 1.900M16.200 6.500H22m0 0-1.900-1.900M22 6.500l-1.900 1.900" stroke-width="2"/>'),
+    open: ic('<circle cx="12" cy="12" r="8.500"/>'),
     flag: ic('<path d="M5 2.500a1.300 1.300 0 0 1 1.300 1.300V21a1.300 1.300 0 0 1-2.600 0V3.800A1.300 1.300 0 0 1 5 2.500Z"/><path fill-rule="evenodd" d="M7 4h14v11H7Zm0 0h3.500v3.670H7Zm7 0h3.500v3.670H14Zm-3.500 3.670H14v3.670h-3.500Zm7 0H21v3.670h-3.500ZM7 11.330h3.500V15H7Zm7 0h3.500V15H14Z"/>', 1),
     crown: ic('<path d="M3 18.500 1.600 7.300a.8.8 0 0 1 1.300-.7l4.300 3.300 4-6.300a1 1 0 0 1 1.600 0l4 6.300 4.300-3.300a.8.8 0 0 1 1.300.7L21 18.500Zm.2 1.300h17.600v1.900H3.200Z"/>', 1),
     heart: ic('<path d="M12 21C5.500 16.300 2 12.700 2 8.600A5.400 5.400 0 0 1 7.400 3.200c1.900 0 3.600 1 4.600 2.600a5.400 5.400 0 0 1 4.600-2.600A5.400 5.400 0 0 1 22 8.600c0 4.100-3.500 7.700-10 12.400Z"/>', 1),
@@ -168,20 +169,20 @@
     box.classList.toggle('hosting', host); box.querySelector('.rc-uk').classList.toggle('mine', host); list.className = 'rc-list ' + size;
     var have = {}; [].slice.call(list.children).forEach(function (e) { have[e.dataset.id] = e; });
     L.forEach(function (p, i) {
-      var mine = p.id === m.id, wait = mine ? !m.tut : !p.tut, off = p.online === false, sig = [p.name, p.color, p.who, size === 'l'].join('|'), e = have[p.id]; delete have[p.id];
+      var mine = p.id === m.id, wait = mine ? !m.tut : !p.tut, off = p.online === false, set = !wait && !off && !!p.ready, sig = [p.name, p.color, p.who, size === 'l'].join('|'), e = have[p.id]; delete have[p.id];
       if (!e) { e = D.createElement('button'); e.type = 'button'; e.dataset.id = p.id; e.dataset.a = 'person'; e.style.animationDelay = Math.min(i, 24) * (list.children.length ? 0 : 28) + 'ms'; }
       if (e._s !== sig) { e._s = sig; e.style.setProperty('--c', hex(p.color)); e.innerHTML = '<span class="av">' + pic('ride', p.color, p.who) + '</span><span class="nm">' + esc(p.name) + '</span><span class="st"></span>'; dress(e); }
-      e.className = 'rc-p' + (mine ? ' me' : '') + (wait ? ' wait' : '') + (off ? ' off' : ''); var t = off ? 'wifi' : wait ? 'finger' : 'ok', q = e.querySelector('.st'); if (q.dataset.t !== t) { q.dataset.t = t; q.innerHTML = I[t]; } if (list.children[i] !== e) list.insertBefore(e, list.children[i] || null);
+      e.className = 'rc-p' + (mine ? ' me' : '') + (wait ? ' wait' : set ? ' set' : '') + (off ? ' off' : ''); var t = off ? 'wifi' : wait ? 'finger' : set ? 'ok' : 'open', q = e.querySelector('.st'); if (q.dataset.t !== t) { q.dataset.t = t; q.innerHTML = I[t]; } if (list.children[i] !== e) list.insertBefore(e, list.children[i] || null);
     });
     for (var k in have) have[k].remove(); var ls_ = size + L.map(function (p) { return p.id + p.name; }).join(); if (list._f !== ls_) { list._f = ls_; fit(list); }
-    var fs = host + '|' + !!m.tut + '|' + es() + '|' + (n < 2); if (foot._s !== fs) { foot._s = fs; var tut = window.KidsTutorial && KidsTutorial.run ? '<button type="button" class="rc-b' + (m.tut ? '' : ' call') + '" data-a="tut">' + I.finger + '<span>' + esc(S('ui_again')) + '</span></button>' : ''; foot.innerHTML = tut + (host ? '<button type="button" class="rc-go' + (n < 2 ? ' dim' : '') + '" data-a="start">' + I.play + '<span>' + esc(S('ui_start')) + '</span></button><button type="button" class="rc-b" data-a="drop">' + '<span>' + esc(S('ui_drop')) + '</span></button>' : '<div class="rc-wait"><span>' + esc(S('ui_wait')) + '</span><span class="dots"><i></i><i></i><i></i></span></div>'); }
+    var fs = host + '|' + !!m.tut + '|' + es() + '|' + !!m.ready; if (foot._s !== fs) { foot._s = fs; var tut = window.KidsTutorial && KidsTutorial.run ? '<button type="button" class="rc-b' + (m.tut ? '' : ' call') + '" data-a="tut">' + I.finger + '<span>' + esc(S('ui_again')) + '</span></button>' : '';
+      foot.innerHTML = tut + '<div class="rc-need" aria-live="polite"><b></b><small></small></div>' + (m.ready ? '<button type="button" class="rc-b set" data-a="ready">' + I.ok + '<span>' + esc(S('ui_unready')) + '</span></button>' : '<button type="button" class="rc-go' + (m.tut ? '' : ' dim') + '" data-a="ready">' + I.ok + '<span>' + esc(S('ui_ready')) + '</span></button>') + (host ? '<button type="button" class="rc-b" data-a="drop"><span>' + esc(S('ui_drop')) + '</span></button>' : ''); foot._n = ''; }
+    needs();
   }
-  function ready() { var m = me(), a = 0, b = 0; people().forEach(function (p) { if (p.online === false) return; if (p.id === m.id ? m.tut : p.tut) a++; else b++; }); return [a, b]; }
-  function startAsk() {
-    var c = ready(); if (c[0] + c[1] < 2) { message(I.people, 'ui_more', 'ui_wait1', 'ui_ok'); return; }
-    ask({ kind: 'start', title: S('ui_startq'), html: '<div class="rc-cnt"><span>' + I.ok + esc(c[0] === 1 ? S('ui_ready1') : S('ui_ready', { n: c[0] })) + '</span>' + (c[1] ? '<span class="y">' + I.finger + esc(S('ui_learning', { n: c[1] })) + '</span>' : '') + '</div>', yes: [I.play, S('ui_start'), function () { R('start'); }], no: ['', S('ui_notyet')] });
+  function needs() { /* how many are ready, and how many it takes; then the last three seconds */
+    var q = el.main.querySelector('.rc-need'), foot = q && q.parentNode, c = q && R('count'); if (!c) return; var left = c.left >= 0 ? Math.max(1, Math.ceil(c.left / 1000)) : 0, sig = [c.ready, c.here, c.need, left, es()].join(); if (foot._n === sig) return; if (left && String(foot._n).split(',')[3] !== String(left)) snd('checkpoint', .3, 1); foot._n = sig;
+    q.classList.toggle('now', !!left); q.firstChild.textContent = left ? S('ui_in3', { n: left }) : S('ui_of', { n: c.ready, m: c.here }); q.lastChild.textContent = left ? '' : c.here < 2 ? S('ui_more') : S('ui_need', { n: c.need });
   }
-  W.ui_wait1 = ['Hacen falta 2 o más.', 'It takes 2 or more.']; if (window.Lang && Lang.add) Lang.add({ ui_wait1: W.ui_wait1 });
   function flag(b) { /* taken: a tiny wobble that says nothing */
     if (me().host) { ask({ kind: 'drop', title: S('ui_dropq'), yes: ['', S('ui_no')], no: ['', S('ui_yes'), function () { R('dropHost'); go(); }] }); return; }
     var no = function () { again(b, 'wob'); }; Promise.resolve(R('claimHost')).then(function (ok) { if (!ok && !me().host) return no(); go(); if (!me().host) { b.classList.add('try'); later(9000, function () { b.classList.remove('try'); }); } }, no); /* on its way: with a bad line it takes some seconds */
@@ -274,7 +275,7 @@
     } else if (ph === 'result') result(s);
     else if (ph === 'podium') { if (window.RaceShow && RaceShow.podium) { shut(); el.over.innerHTML = ''; put('', '', ''); backdrop(''); H.classList.add('rc-on'); setPodium(true); } else plainPodium(s); }
   }
-  function tick(t) { if (!opened) { raf = 0; return; } raf = requestAnimationFrame(tick); if (!joined || teaching) return; if (podium && !me().id) { joined = false; RaceUI.close(); return; } /* left from the podium */ var s = st(); if (!s) return; count(s); if (scr === 'hud') ride(s, t); else if (scr === 'result') ringTick(s); }
+  function tick(t) { if (!opened) { raf = 0; return; } raf = requestAnimationFrame(tick); if (!joined || teaching) return; if (podium && !me().id) { joined = false; RaceUI.close(); return; } /* left from the podium */ var s = st(); if (!s) return; count(s); if (scr === 'lobby') needs(); if (scr === 'hud') ride(s, t); else if (scr === 'result') ringTick(s); }
 
   /* ---------- the outside ---------- */
   var heard = false;
@@ -287,7 +288,7 @@
   function tap(e) {
     var b = e.target.closest('[data-a]'), a = b && b.dataset.a, s; if (!b) return;
     if (window.__audio) __audio(); /* a phone lets a page make sound only after a tap */
-    if (a === 'home') RaceUI.close(); else if (a === 'color') color(+b.dataset.i); else if (a === 'enter') enter(); else if (a === 'uk') flag(b); else if (a === 'tut') school(true); else if (a === 'start') startAsk(); else if (a === 'ask' || a === 'leave') leaveAsk(); else if (a === 'stop') stopAsk(); else if (a === 'leaveNow') leave();
+    if (a === 'home') RaceUI.close(); else if (a === 'color') color(+b.dataset.i); else if (a === 'enter') enter(); else if (a === 'uk') flag(b); else if (a === 'tut') school(true); else if (a === 'ready') { if (!me().tut) school(true); else { snd('checkpoint', .35, me().ready ? .9 : 1.3); R('ready', !me().ready); go(); } } else if (a === 'ask' || a === 'leave') leaveAsk(); else if (a === 'stop') stopAsk(); else if (a === 'leaveNow') leave();
     else if (a === 'drop') flag(el.main.querySelector('.rc-uk')); else if (a === 'pause') { s = st(); R('pause', !(s && s.paused)); go(); }
     else if (a === 'person' && me().host && b.dataset.id !== me().id) { var id = b.dataset.id, p = people().filter(function (q) { return q.id === id; })[0]; if (p) ask({ kind: 'kick', title: S('ui_kickq', { name: p.name }), yes: ['', S('ui_no')], no: [I.x, S('ui_kick'), function () { R('kick', id); }, 'red'] }); }
   }

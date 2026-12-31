@@ -15,7 +15,7 @@
   var HOST = 'wss://lmfshkxknilusbnjstfz.supabase.co', KEY = 'sb_publishable_Y2we6jkDgTuaLyLCXbM47g_n3QTKsdK'; // public on purpose, same as multiplayer.js
   var STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
   var MAX = 24, MAX_MSG = 16000, POS_MS = 72, POS_BUDGET = 36, KEEP_MS = 60000, BUDGET = 72, GRANT_MS = 3500, TRY_MS = 13000, RETRY = [15000, 40000, 120000, 300000];
-  var LAST = { st: 1, hb: 1, need: 1, fin: 1, old: 1, prog: 1, claim: 1, free: 1, ask: 1 }, SHORT = { hb: 1, need: 1, claim: 1, free: 1, ask: 1 }; // of these only the newest counts while it waits; and these are not worth asking for later
+  var LAST = { st: 1, hb: 1, need: 1, fin: 1, old: 1, prog: 1, ready: 1, claim: 1, free: 1, ask: 1 }, SHORT = { hb: 1, need: 1, ready: 1, claim: 1, free: 1, ask: 1 }; // of these only the newest counts while it waits; and these are not worth asking for later
   var ID = /^[a-z0-9]{8}$/, WORD = /^[\w:.-]{1,24}$/;
 
   var api = { PAID: false }, on = {}, S = null;                 // S: everything about the open room; null while closed

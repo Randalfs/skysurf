@@ -57,19 +57,9 @@ html.rshow-pod #hud, html.rshow-pod #minimap, html.rshow-pod #muteBtn, html.rsho
 #rsPod .rp-foot button { height: 52px; min-width: 52px; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 16px; border-radius: 8px; background: rgba(12, 12, 14, .74); box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .26); font: 700 16px/1 var(--txt); white-space: nowrap; transition: transform .12s, filter .15s }
 #rsPod .rp-foot button:active { transform: scale(.95) }
 #rsPod .rp-foot button svg { width: 24px; height: 24px; flex: none }
-#rsPod .rp-foot .rp-again { display: none; padding: 0 24px 0 18px; background: #fff; color: #0e0e10; box-shadow: none; font: 700 19px/1 var(--big); letter-spacing: -.01em }
-#rsPod .rp-foot .rp-again:disabled { filter: saturate(.4) brightness(.8) }
-#rsPod.host .rp-foot .rp-again { display: flex }
-#rsPod.host .rp-wait { display: none }
-#rsPod .rp-foot .rp-uk { display: none; width: 62px; height: 52px; padding: 0; align-items: center; justify-content: center; background: none; box-shadow: none }
-#rsPod.free .rp-foot .rp-uk { display: flex }
-#rsPod .rp-uk svg { width: 42px; height: 28px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 3px 10px rgba(4, 8, 24, .4) }
-#rsPod .rp-wait { display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 4px; font: 700 18px/1 var(--txt); color: rgba(255, 255, 255, .92); text-shadow: 0 1px 6px rgba(12, 12, 14, .8) }
-#rsPod .rp-wait span { margin-right: 4px }
-#rsPod .rp-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--y); animation: rpDot 1.200s infinite both }
-#rsPod .rp-wait i:nth-of-type(2) { animation-delay: .16s }
-#rsPod .rp-wait i:nth-of-type(3) { animation-delay: .32s }
-@keyframes rpDot { 0%, 70%, 100% { transform: none; opacity: .45 } 35% { transform: translateY(-7px); opacity: 1 } }
+#rsPod .rp-foot .rp-again { padding: 0 24px 0 18px; background: #fff; color: #0e0e10; box-shadow: none; font: 700 19px/1 var(--big); letter-spacing: -.01em }
+#rsPod .rp-foot .rp-again.set { background: rgba(12, 12, 14, .74); color: #fff; box-shadow: inset 0 0 0 1.500px #7fd3a4 }
+#rsPod .rp-wait { display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 4px; white-space: nowrap; font-variant-numeric: tabular-nums; font: 700 18px/1 var(--txt); color: rgba(255, 255, 255, .92); text-shadow: 0 1px 6px rgba(12, 12, 14, .8) }
 
 @media (max-width: 800px) { #rsPod .rp-foot .rp-tab span, #rsPod .rp-foot .rp-exit span { display: none } #rsPod .rp-foot .rp-tab, #rsPod .rp-foot .rp-exit { width: 54px; padding: 0 } }
 

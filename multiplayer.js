@@ -1,15 +1,15 @@
 /* SKYSURF multiplayer: live "random track room" mode over Supabase Realtime (raw Phoenix-channel WebSocket, no libraries).
-   Load after ghost.js. Rooms: create / join by code / quick match ('PUBLIC'). Host (earliest joined) starts timed rounds on a shared
+   Load after ghost.js. Rooms: create / join by code / quick match ('PUBLIC'). Timed rounds on a shared
    random seed; everybody races the same generated track, best time in the round counts, live opponents are shown as skaters (skater/skater.js).
-   Quick match: always a random track. Anybody may press Start from two players on; then the "party host" (a role anybody can claim
-   while it is free) picks length, difficulty, time and world, or the last settings are used when the time is up.
+   Nobody has to start: a round begins when 80 % of the room (at least two) have pressed Ready. Whose phone sends it (the earliest) does not matter to anybody.
+   Quick match: always a random track; anybody may change length, difficulty, time and world, and everybody sees the change.
    Contract with maps/random.js: reads localStorage skysurf_seed (int), skysurf_len ('short'|'medium'|'long'), skysurf_diff ('normal'|'hard'). */
 (function () {
   'use strict';
   var SB_HOST = 'lmfshkxknilusbnjstfz.supabase.co';
   var SB_KEY = 'sb_publishable_Y2we6jkDgTuaLyLCXbM47g_n3QTKsdK';
   var HB_MS = 25000, SEND_MS = 100, BUFFER_MS = 150, STALE_MS = 3000;
-  var COUNTDOWN_MS = 8000, RESULTS_MS = 15000, SETUP_MS = 40000, OVER_MS = 180000, STILL_MS = 30000, DEFAULT_DUR = 240000;
+  var COUNTDOWN_MS = 8000, RESULTS_MS = 15000, READY_MS = 8000, OVER_MS = 180000, STILL_MS = 30000, DEFAULT_DUR = 240000, DURS = [180000, 240000, 300000, 420000];
   var MAX_PLAYERS = 16;
 
   /* ---------- tiny Phoenix channel client (works in browsers and node >= 22 for tests) ---------- */
@@ -91,7 +91,7 @@
   var players = {};           /* id -> {id,name,joinedAt,best, buf:[], ent} */
   var R = null;               /* round {rid,seed,len,diff,dur,startAt,endAt,over} (local clock). over: when somebody was last seen finishing his ride after the end */
   var run = null;             /* my ride: {t, i, at}. Whoever is on the way when the time is up may finish, and it counts */
-  var S = null;               /* quick match, after Start: {id, until} while the party host picks the settings */
+  var saidAt = 0, fullAt = 0, readyKey = '';   /* who is ready: players[id].rdy, the moment it was last heard */
   var myBest = 0, prevFin = false, sentRes = false, lastAutoRid = null, lastSync = {}, enteredOnce = false;
   var prevMapKeep = '', prevThemeKeep = '', lastSend = 0, panelOpen = false, toastEl = null, toastT = 0, resultsRid = null;
   var opts = { len: lsGet('skysurf_mp_len') || 'medium', diff: lsGet('skysurf_mp_diff') || 'hard', dur: +lsGet('skysurf_mp_dur') || DEFAULT_DUR, world: lsGet('skysurf_mp_world') || '' };
@@ -129,37 +129,27 @@
     return best ? best.id : null;
   }
   function isHost() { return !!room && hostId() === me.id; }
-  /* ---------- quick match: the party host and the choice of settings ---------- */
+  /* ---------- nobody has to start a round: it begins when 80 % of the room is ready ---------- */
   function isQuick() { return !!room && room.code === 'PUBLIC'; }
-  function partyId() { var b = null, k, p; if (isQuick()) for (k in players) { p = players[k]; if (p.claim && (!b || p.claim < b.claim || (p.claim === b.claim && p.id < b.id))) b = p; } return b ? b.id : null; }
-  function leads() { return isQuick() ? (partyId() || hostId()) === me.id : isHost(); } /* who starts the next round */
-  function myMeta() { var p = players[me.id], m = { name: me.name, t: p.joinedAt, c: window.__who || '' }; if (p.claim) m.h = p.claim; return m; }
-  function claimParty(on) {
-    var p = players[me.id]; if (!isQuick() || !p || (on ? partyId() : !p.claim)) return;
-    p.claim = on ? Date.now() : 0; room.ch.track(myMeta()); save(); renderPanel();
+  function myMeta() { var p = players[me.id]; return { name: me.name, t: p.joinedAt, c: window.__who || '' }; }
+  function need() { return Math.max(2, Math.ceil(count() * 4 / 5)); }
+  function isReady(p) { return !!p.rdy && (p.id === me.id || performance.now() - p.rdy < READY_MS * 3); }
+  function readies() { return Object.keys(players).filter(function (k) { return isReady(players[k]); }).length; }
+  function setReady(on) { var p = players[me.id]; if (!room || !p || racing() || room.status !== 'joined') return; p.rdy = on ? performance.now() : 0; sayReady(); renderPanel(); }
+  function sayReady() { var p = players[me.id]; if (!p || room.status !== 'joined') return; saidAt = performance.now(); room.ch.broadcast('rdy', { i: me.id, o: p.rdy ? 1 : 0 }); }
+  /* quick match: anybody may change the settings and everybody sees the same. Who came first tells them to newcomers, and starts the round with them */
+  function sendOpts() { if (isQuick() && room.status === 'joined') room.ch.broadcast('opt', { i: me.id, l: opts.len, d: opts.diff, u: opts.dur, w: hostPick().theme }); }
+  function gotOpts(p) {
+    if (!isQuick() || racing()) return; if ({ short: 1, medium: 1, long: 1 }[p.l] === 1) opts.len = p.l; if ({ normal: 1, hard: 1 }[p.d] === 1) opts.diff = p.d; if (DURS.indexOf(p.u) >= 0) opts.dur = p.u; if (typeof p.w === 'string' && validTheme(p.w)) opts.world = p.w; renderPanel();
   }
-  function startSetup() {
-    if (!isQuick() || S || racing() || onWay().length || count() < 2 || room.status !== 'joined') return;
-    openSetup(rnd(6), SETUP_MS); sendSetup();
-  }
-  function sendSetup() { room.ch.broadcast('setup', { i: me.id, q: S.id, n: Math.round(S.until - Date.now()) }); }
-  function openSetup(id, ms) {
-    S = { id: id, until: Date.now() + ms };
-    var mine = partyId() === me.id, menuUp = !$('overlay') || $('overlay').style.display !== 'none';
-    if (menuUp || mine || !partyId()) { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} openPanel(); }
-    else { toast(players[partyId()].name + ' picks the next track'); renderPanel(); }
-  }
-  function quickLogic(now) {
-    if (!S) return;
-    if (racing()) { S = null; return; }
-    if (count() < 2) { S = null; toast('Not enough players'); renderPanel(); return; }
-    var left = S.until - now, el = $('mpLeft'); if (el) el.textContent = Math.max(0, Math.ceil(left / 1000));
-    if (left > 0 || room.status !== 'joined') return;
-    /* time is up: start with the last settings. A party host who did not answer gives the role back. The others only step in when nothing comes */
-    if (leads()) { claimParty(false); hostStartRound(); } else if (isHost() && left < -2500) hostStartRound();
+  function readyLogic() {
+    var t = performance.now(), mine = players[me.id], go; if (racing()) { fullAt = 0; return; }
+    if (mine && mine.rdy && t - saidAt > READY_MS) sayReady(); /* again and again: a message can get lost, and newcomers have to know */
+    var key = readies() + '/' + count(); if (key !== readyKey) { readyKey = key; renderPanel(); }
+    go = count() >= 2 && readies() >= need() && !onWay().length; if (!go) { fullAt = 0; return; } fullAt = fullAt || t; if (isHost() && t - fullAt > 1500) { fullAt = 0; hostStartRound(); }
   }
   function count() { var n = 0, k; for (k in players) n++; return n; }
-  function save() { if (room) ssSet({ code: room.code, name: me.name, id: me.id, prevMap: prevMapKeep, prevTheme: prevThemeKeep, round: R, best: myBest, joinedAt: players[me.id] ? players[me.id].joinedAt : Date.now(), claim: players[me.id] ? players[me.id].claim || 0 : 0 }); else ssSet(null); }
+  function save() { if (room) ssSet({ code: room.code, name: me.name, id: me.id, prevMap: prevMapKeep, prevTheme: prevThemeKeep, round: R, best: myBest, joinedAt: players[me.id] ? players[me.id].joinedAt : Date.now() }); else ssSet(null); }
 
   function toast(t) {
     if (!toastEl) { toastEl = document.createElement('div'); toastEl.id = 'mpToast'; toastEl.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:99998;padding:7px 16px;background:rgba(18,18,21,.88);color:#fff;font:600 13px system-ui,sans-serif;border:1px solid rgba(255,255,255,.16);border-radius:6px;pointer-events:none;opacity:0;transition:opacity .25s'; document.body.appendChild(toastEl); }
@@ -167,16 +157,16 @@
   }
 
   /* ---------- networking glue ---------- */
-  function joinRoom(code, name, joinedAt0, claim0) {
+  function joinRoom(code, name, joinedAt0) {
     var keepPrev = prevMapKeep, keepTh = prevThemeKeep; leaveRoom(true); prevMapKeep = keepPrev; prevThemeKeep = keepTh;
     me.name = cleanName(name) || 'SURFER'; lsSet('skysurf_name', me.name);
     var st = ssGet() || {};
     me.id = st.id || (SS.getItem('skysurf_mp_id') || rnd(8)); try { SS.setItem('skysurf_mp_id', me.id); } catch (e) {}
     code = cleanCode(code) || 'PUBLIC';
-    players = {}; players[me.id] = { id: me.id, name: me.name, joinedAt: joinedAt0 || Date.now(), best: 0, buf: [], ent: null, claim: code === 'PUBLIC' && claim0 || 0 };
+    players = {}; players[me.id] = { id: me.id, name: me.name, joinedAt: joinedAt0 || Date.now(), best: 0, buf: [], ent: null };
     room = { code: code, status: 'connecting', ch: null };
     room.ch = new Channel({
-      topic: code === 'PUBLIC' ? 'skysurf-quick-2' : 'skysurf-room-' + code, key: me.id, meta: myMeta(), /* quick-2: older versions of the game start rounds in another way, so they do not meet */
+      topic: code === 'PUBLIC' ? 'skysurf-quick-3' : 'skysurf-room2-' + code, key: me.id, meta: myMeta(), /* quick-3, room2: older versions of the game start rounds in another way, so they do not meet */
       onState: function (s) { if (room) { room.status = s; renderPanel(); } },
       onBroadcast: onBroadcast, onPresenceState: onPresenceState, onPresenceDiff: onPresenceDiff
     });
@@ -185,7 +175,7 @@
   function leaveRoom(silent) {
     if (room) { try { room.ch.close(); } catch (e) {} }
     var prev = prevMapKeep, prevTh = prevThemeKeep, wasRandom = !!R; prevMapKeep = ''; prevThemeKeep = '';
-    room = null; R = null; S = null; myBest = 0; sentRes = false; clearOpponents(); players = {}; ssSet(null);
+    room = null; R = null; myBest = 0; sentRes = false; clearOpponents(); players = {}; ssSet(null);
     if (!silent) {
       if (wasRandom && prev) goTo(prev, prevTh); /* your own map and world again */
       toast('Left the room');
@@ -197,7 +187,7 @@
     if (typeof id !== 'string' || id.length > 24) return;
     var p = players[id];
     if (!p) { if (count() >= MAX_PLAYERS) return; p = players[id] = { id: id, name: 'SURFER', joinedAt: Date.now(), best: 0, buf: [], ent: null }; }
-    if (m) { if (typeof m.name === 'string') p.name = cleanName(m.name) || 'SURFER'; if (isFinite(+m.t)) p.joinedAt = +m.t; if (id !== me.id) p.claim = +m.h > 0 ? +m.h : 0; if (id !== me.id && typeof m.c === 'string' && /^[abc]?$/.test(m.c)) dress(p, m.c); }
+    if (m) { if (typeof m.name === 'string') p.name = cleanName(m.name) || 'SURFER'; if (isFinite(+m.t)) p.joinedAt = +m.t; if (id !== me.id && typeof m.c === 'string' && /^[abc]?$/.test(m.c)) dress(p, m.c); }
   }
   addEventListener('skysurf:who', function () { if (room && players[me.id]) room.ch.track(myMeta()); }); /* another character was picked while in the room */
   function dress(p, c) { /* the character he rides as: fetched already in the lobby, and worn once everything is ready, so the race does not stop for it */
@@ -220,8 +210,7 @@
   }
   function afterPresence(joined) {
     if (!players[me.id] && room) players[me.id] = { id: me.id, name: me.name, joinedAt: Date.now(), best: 0, buf: [], ent: null };
-    if (players[me.id] && players[me.id].claim && partyId() !== me.id) claimParty(false); /* two claimed at once: the first one has it */
-    if (S && isHost() && joined.some(function (k) { return k !== me.id; })) setTimeout(function () { if (room && S) sendSetup(); }, 700);
+    if (joined.some(function (k) { return k !== me.id; }) && !racing()) setTimeout(function () { if (room && !racing() && isHost()) sendOpts(); }, 700); /* who is ready comes by itself, every few seconds */
     /* host brings late joiners up to date */
     if (isHost() && R && phase() !== 'results') {
       joined.forEach(function (k) {
@@ -250,15 +239,15 @@
       if (typeof p.c === 'string' && /^[abc]?$/.test(p.c) && pl.whoAsk !== p.c && now - (pl.whoAt || -1e4) > 1000) { pl.whoAt = now; dress(pl, p.c); } /* the character this player rides as; older versions of the game do not send it */
     } else if (ev === 'res') {
       var q = players[from]; if (!q || !R || p.r !== R.rid) return; var rb = Math.round(num(p.b, 0, 36e6, 0)); if (rb && (!q.best || rb < q.best)) q.best = rb; renderHud();
-    } else if (ev === 'setup') gotSetup(p);
+    } else if (ev === 'opt') gotOpts(p);
+    else if (ev === 'rdy') { if (!players[from]) return; players[from].rdy = p.o ? now : 0; }
     else if (ev === 'round') {
-      if (players[from] && from !== hostId() && from !== partyId()) return;
+      if (players[from] && from !== hostId()) return;
       applyRound({ rid: String(p.r || '').slice(0, 16), seed: Math.floor(num(p.s, 1, 2147483646, 1)), len: ({ short: 1, medium: 1, long: 1 })[p.l] ? p.l : 'medium', diff: ({ normal: 1, hard: 1 })[p.d] ? p.d : 'hard', dur: num(p.u, 30000, 900000, DEFAULT_DUR), startIn: num(p.n, -900000, 120000, COUNTDOWN_MS),
         /* m/t = host map + theme (old clients omit them: random track, own theme) */
         map: typeof p.m === 'string' && validMap(p.m) ? p.m : 'random', theme: typeof p.t === 'string' && validTheme(p.t) ? p.t : '' });
     }
   }
-  function gotSetup(p) { if (!isQuick() || racing() || (S && S.id === p.q) || typeof p.q !== 'string') return; openSetup(p.q.slice(0, 16), num(p.n, 1000, SETUP_MS, SETUP_MS)); }
   function sendRound(isSync) {
     if (!room || !R) return;
     room.ch.broadcast('round', { i: me.id, r: R.rid, s: R.seed, l: R.len, d: R.diff, u: R.dur, n: Math.round(R.startAt - Date.now()), y: isSync ? 1 : 0, m: curMap(), t: R.theme || '' });
@@ -272,9 +261,9 @@
   }
   function applyRound(c) {
     if (!c.rid || (R && R.rid === c.rid)) return;
-    var now = Date.now(); S = null; closePanel(); enteredOnce = false;
+    var now = Date.now(); fullAt = 0; closePanel(); enteredOnce = false;
     R = { rid: c.rid, seed: c.seed, len: c.len, diff: c.diff, dur: c.dur, map: c.map || 'random', theme: c.theme || '', startAt: now + c.startIn, endAt: now + c.startIn + c.dur };
-    run = null; myBest = 0; sentRes = false; resultsRid = null; prevFin = false; for (var k in players) { players[k].best = 0; players[k].wayAt = 0; players[k].buf = []; }
+    run = null; myBest = 0; sentRes = false; resultsRid = null; prevFin = false; for (var k in players) { players[k].best = 0; players[k].rdy = 0; players[k].wayAt = 0; players[k].buf = []; }
     if (!prevMapKeep) prevMapKeep = lsGet('skysurf_map') || (window.__mapInfo ? window.__mapInfo().id : 'random');
     if (!prevThemeKeep) prevThemeKeep = lsGet('skysurf_theme') || 'skysurf';
     if (R.map === 'random') { lsSet('skysurf_seed', String(c.seed)); lsSet('skysurf_len', c.len); lsSet('skysurf_diff', c.diff); }
@@ -282,7 +271,7 @@
     goTo(R.map, R.theme, { cover: true, title: 'New round', sub: mapName(R.map) + ' · ' + (isQuick() ? 'Quick match' : 'room ' + room.code) });
   }
   function hostStartRound() {
-    if (!room || !(isHost() || leads()) || room.status !== 'joined') return;
+    if (!room || !isHost() || room.status !== 'joined') return;
     var seed = 1 + Math.floor(Math.random() * 2147483000);
     var now = Date.now(), rid = rnd(6);
     var pk = hostPick();
@@ -360,7 +349,7 @@
     '.mp-btn{padding:11px;border-radius:6px;border:1px solid var(--line,rgba(255,255,255,.18));background:rgba(255,255,255,.07);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}.mp-btn:hover{background:rgba(255,255,255,.16)}' +
     '.mp-btn.go{background:var(--mA,#fff);color:#0e0e10;border-color:transparent}.mp-btn.go:hover{filter:brightness(1.08)}.mp-btn[disabled]{opacity:.4;cursor:default}' +
     '.mp-code{font:800 38px system-ui,-apple-system,sans-serif;letter-spacing:.14em;text-indent:.14em;color:var(--mB,#fff);text-align:center;margin:6px 0}.mp-st{font-size:12px;text-align:center;color:rgba(238,240,246,.6);margin-bottom:8px}' +
-    '.mp-list{margin:10px 0;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:6px;overflow:hidden}.mp-p{display:flex;justify-content:space-between;padding:8px 12px;font-size:14px;background:rgba(255,255,255,.03)}.mp-p:nth-child(even){background:rgba(255,255,255,.07)}.mp-p b{font-weight:700}.mp-p i{font-style:normal;color:rgba(255,255,255,.7);font-size:11px;letter-spacing:.04em}' +
+    '.mp-list{margin:10px 0;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:6px;overflow:hidden}.mp-p{display:flex;justify-content:space-between;padding:8px 12px;font-size:14px;background:rgba(255,255,255,.03)}.mp-p:nth-child(even){background:rgba(255,255,255,.07)}.mp-p b{font-weight:700}.mp-p i{font-style:normal;color:rgba(255,255,255,.7);font-size:11px;letter-spacing:.04em}.mp-p i.on{color:#8fd6ae;font-weight:700}.mp-btn.set{border-color:#8fd6ae}' +
     '.mp-note{font-size:12px;color:rgba(238,240,246,.55);margin-top:10px;line-height:1.5}' +
     '#mpHud{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:15;display:none;min-width:230px;padding:8px 14px;border-radius:8px;background:rgba(14,14,16,.74);border:1px solid rgba(255,255,255,.14);font:600 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#eef0f6;pointer-events:none}' +
     '#mpHud .t{font-size:24px;font-weight:800;text-align:center;letter-spacing:-.02em;color:#fff}#mpHud .l{font-size:11px;text-align:center;color:rgba(238,240,246,.55)}#mpHud .r{display:flex;justify-content:space-between;gap:14px;margin-top:3px}#mpHud .me{color:#8fd6ae}' +
@@ -375,7 +364,7 @@
     'html.touch #mpPanel .mp-q{margin:0;gap:7px}html.touch #mpPanel .mp-q-t,html.touch #mpPanel .mp-q-s{font-size:12.5px;line-height:1.3}html.touch #mpPanel .mp-qm{font-size:19px}@media (orientation:landscape){html.touch #mpPanel .mp-box:has(#mpLeave)>.mp-q{grid-row:4/8}}';
   document.head.appendChild(css);
 
-  css.textContent += '.mp-box input:focus{outline:2px solid #fff;outline-offset:1px}.mp-tell{font-size:13px;line-height:1.35;color:#ffb4a8;text-align:center}.mp-tell:not(:empty){margin:6px 0}';
+  css.textContent += '.mp-rt{font-size:13px;line-height:1.3;text-align:center;color:rgba(238,240,246,.8)}.mp-box input:focus{outline:2px solid #fff;outline-offset:1px}.mp-tell{font-size:13px;line-height:1.35;color:#ffb4a8;text-align:center}.mp-tell:not(:empty){margin:6px 0}';
   var panel = document.createElement('div'); panel.id = 'mpPanel';
   var hud = document.createElement('div'); hud.id = 'mpHud';
   var big = document.createElement('div'); big.id = 'mpBig';
@@ -406,39 +395,31 @@
     if (room.status === 'reconnecting' || room.status === 'error') return 'No connection. Still trying.';
     return room.byCode && room.status === 'joined' && count() < 2 && !R ? 'Nobody else is in this room yet. Is the code right?' : '';
   }
-  /* the middle of the panel in a quick match */
-  function quickBody(live) {
-    var pid = partyId(), mine = pid === me.id, on = room.status === 'joined', n = count(), h = '<div class="mp-q">', o = function (v, t) { return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; };
-    var claim = '<button class="mp-btn' + (S ? ' go' : '') + '" id="mpClaim"' + (on ? '' : ' disabled') + '>&#9733; Be the party host</button>';
-    if (live) h += '<div class="mp-q-t">Random track · ' + esc(themeName(R.theme)) + '</div>' + (pid ? '' : claim) + '<button class="mp-btn go" id="mpClose">Back to race</button>';
-    else if (S) {
-      h += '<div class="mp-q-t">Random track · starts in <b id="mpLeft">' + Math.max(0, Math.ceil((S.until - Date.now()) / 1000)) + '</b> s</div>';
-      if (mine) h += '<div class="mp-q4"><select id="mpLen" aria-label="Track length">' + o('short', 'Short track') + o('medium', 'Medium track') + o('long', 'Long track') + '</select><select id="mpDiff" aria-label="Difficulty">' + o('normal', 'Normal') + o('hard', 'Hard') + '</select><select id="mpDur" aria-label="Round time">' + o('180000', '3 min') + o('240000', '4 min') + o('300000', '5 min') + o('420000', '7 min') + '</select><select id="mpWorld" aria-label="World">' + themeList().map(function (t) { return o(t.id, t.name); }).join('') + '</select></div><button class="mp-btn go" id="mpGo"' + (on ? '' : ' disabled') + '>Go</button>';
-      else if (pid) h += '<div class="mp-q-s"><b>' + esc(players[pid].name) + '</b> is picking the settings…</div>';
-      else h += '<div class="mp-q-s">Nobody is party host yet. The first to tap picks the settings.</div>' + claim;
-    } else {
-      h += '<div class="mp-q-s">' + (n < 2 ? 'Waiting for one more player…' : mine ? 'You are the party host. You pick the settings after Start.' : pid ? '<b>' + esc(players[pid].name) + '</b> picks the settings after Start.' : 'The party host picks the settings after Start.') + '</div>';
-      h += mine ? '<button class="mp-btn" id="mpUnclaim">Give up party host</button>' : pid ? '' : claim;
-      h += '<button class="mp-btn go" id="mpBegin"' + (on && n > 1 && !onWay().length ? '' : ' disabled') + '>' + (n > 1 ? 'Start' : 'Start (2 players needed)') + '</button>';
-    }
+  /* ready or not, the same in a quick match and in a private room */
+  function readyText() { var n = count(); return n < 2 ? 'Waiting for one more player…' : readies() + ' of ' + n + ' ready · starts with ' + need(); }
+  function readyBtn() { var on = room.status === 'joined', r = isReady(players[me.id] || {}); return '<button class="mp-btn' + (r ? ' set' : ' go') + '" id="mpReady"' + (on ? '' : ' disabled') + '>' + (r ? 'Cancel' : 'Ready') + '</button>'; }
+  function quickBody(live) { /* the middle of the panel in a quick match */
+    var h = '<div class="mp-q">', o = function (v, t) { return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; };
+    if (live) h += '<div class="mp-q-t">Random track · ' + esc(themeName(R.theme)) + '</div><button class="mp-btn go" id="mpClose">Back to race</button>';
+    else h += '<div class="mp-q4"><select id="mpLen" aria-label="Track length">' + o('short', 'Short track') + o('medium', 'Medium track') + o('long', 'Long track') + '</select><select id="mpDiff" aria-label="Difficulty">' + o('normal', 'Normal') + o('hard', 'Hard') + '</select><select id="mpDur" aria-label="Round time">' + o('180000', '3 min') + o('240000', '4 min') + o('300000', '5 min') + o('420000', '7 min') + '</select><select id="mpWorld" aria-label="World">' + themeList().map(function (t) { return o(t.id, t.name); }).join('') + '</select></div><div class="mp-q-s">' + readyText() + '</div>' + readyBtn();
     return h + '</div>';
   }
   var panelKey = '';
   function renderPanel() {
     if (!panelOpen) return;
-    var key = [room && room.code, S && S.id, partyId(), phase()].join('|'), act = document.activeElement;
-    if (key === panelKey && S && act && act.tagName === 'SELECT' && panel.contains(act)) return; /* do not close a list somebody is choosing from */
+    var key = [room && room.code, phase(), isHost()].join('|'), act = document.activeElement;
+    if (key === panelKey && room && act && act.tagName === 'SELECT' && panel.contains(act)) { var n0 = panel.querySelector('.mp-q-s,.mp-rt'); if (n0) n0.textContent = readyText(); return; } /* do not close a list somebody is choosing from */
     panelKey = key;
-    var h = '<div class="mp-box"><h2 class="mp-h">Multiplayer</h2><div class="mp-sub">' + (isQuick() ? 'random track every time' : 'host picks the track') + ' · best time wins</div>';
+    var h = '<div class="mp-box"><h2 class="mp-h">Multiplayer</h2><div class="mp-sub">' + (isQuick() ? 'random track every time' : 'the first one in picks the track') + ' · best time wins</div>';
     if (!room) {
       h += '<div class="mp-row"><input id="mpName" type="text" maxlength="14" placeholder="YOUR NAME" value="' + esc(lsGet('skysurf_name') || '') + '"></div>' +
         '<div class="mp-row"><button class="mp-btn go" id="mpCreate">Create room</button><button class="mp-btn go" id="mpQuick">Quick match</button></div>' +
         '<div class="mp-row"><input id="mpJoinCode" type="text" maxlength="8" placeholder="ROOM CODE"><button class="mp-btn" id="mpJoin">Join</button></div><div class="mp-tell" id="mpTell"></div>' +
-        '<div class="mp-note"><b>Quick match:</b> starts from 2 players, always on a random track. <b>Room:</b> everyone races the same track (the host\'s menu map and theme, or a generated one if the host picked Random) for a timed round (4 min by default). Restart as often as you like, your best time counts. A new track starts automatically after results.</div>';
+        '<div class="mp-note"><b>Quick match:</b> always on a random track. <b>Room:</b> the track that the first one in has chosen in the menu. A round starts when almost everybody is ready. Restart as often as you like, your best time counts.</div>';
     } else {
-      var quick = isQuick(), hid = quick ? partyId() : hostId(), live = racing(), list = R ? standings() : Object.keys(players).map(function (k) { return players[k]; }).sort(function (a, b) { return a.joinedAt - b.joinedAt; });
+      var quick = isQuick(), live = racing(), list = R ? standings() : Object.keys(players).map(function (k) { return players[k]; }).sort(function (a, b) { return a.joinedAt - b.joinedAt; });
       h += '<div class="mp-code">' + (isQuick() ? '<span class="mp-qm">QUICK MATCH</span>' : esc(room.code)) + '</div><div class="mp-st">' + statusText() + ' · ' + list.length + ' player' + (list.length === 1 ? '' : 's') + (isQuick() ? '' : ' · share this code') + '</div>' + (lineNote() ? '<div class="mp-tell">' + lineNote() + '</div>' : '') + '<div class="mp-list">';
-      list.forEach(function (p) { h += '<div class="mp-p"><b>' + esc(p.name) + (p.id === me.id ? ' (you)' : '') + '</b>' + (p.id === hid ? '<i>' + (isQuick() ? '&#9733; HOST' : 'HOST') + '</i>' : '') + (R && p.best ? '<em>' + fmt(p.best) + '</em>' : '') + '</div>'; });
+      list.forEach(function (p) { h += '<div class="mp-p"><b>' + esc(p.name) + (p.id === me.id ? ' (you)' : '') + '</b>' + (!live && isReady(p) ? '<i class="on">READY</i>' : '') + (R && p.best ? '<em>' + fmt(p.best) + '</em>' : '') + '</div>'; });
       h += '</div>';
       if (quick) h += quickBody(live);
       var ph = phase(), shown = quick ? null : R ? { map: curMap(), theme: R.theme } : isHost() ? hostPick() : null;
@@ -448,16 +429,16 @@
       else if (isHost()) {
         h += '<div class="mp-row mp-r-set"><select id="mpLen"><option value="short">Short track</option><option value="medium">Medium track</option><option value="long">Long track</option></select>' +
           '<select id="mpDiff"><option value="normal">Normal</option><option value="hard">Hard</option></select>' +
-          '<select id="mpDur"><option value="180000">3 min</option><option value="240000">4 min</option><option value="300000">5 min</option><option value="420000">7 min</option></select></div>' +
-          (live ? '' : '<div class="mp-row mp-r-go"><button class="mp-btn go" id="mpStart"' + (room.status === 'joined' ? '' : ' disabled') + '>' + (ph === 'lobby' ? 'Start round' : 'Start new round now') + '</button></div>');
-      } else h += '<div class="mp-note" style="text-align:center">' + (ph === 'lobby' ? 'Waiting for the host to start…' : 'Round in progress, next track follows the results.') + '</div>';
+          '<select id="mpDur"><option value="180000">3 min</option><option value="240000">4 min</option><option value="300000">5 min</option><option value="420000">7 min</option></select></div>';
+      } else if (live) h += '<div class="mp-note" style="text-align:center">Round in progress, next track follows the results.</div>';
+      if (!quick && !live) h += '<div class="mp-row mp-r-go"><span class="mp-rt">' + readyText() + '</span>' + readyBtn() + '</div>';
       if (live && !quick) h += '<div class="mp-row mp-r-go"><button class="mp-btn go" id="mpClose">Back to race</button></div>';
-      h += '<div class="mp-row mp-r-end"><button class="mp-btn" id="mpLeave">Leave room</button>' + (live ? (leads() ? '<button class="mp-btn" id="mpStart"' + (room.status === 'joined' ? '' : ' disabled') + '>New round</button>' : '') : '<button class="mp-btn" id="mpClose">Close</button>') + '</div>';
+      h += '<div class="mp-row mp-r-end"><button class="mp-btn" id="mpLeave">Leave room</button>' + (live ? (!quick && isHost() ? '<button class="mp-btn" id="mpStart"' + (room.status === 'joined' ? '' : ' disabled') + '>New round</button>' : '') : '<button class="mp-btn" id="mpClose">Close</button>') + '</div>';
     }
     if (!room) h += '<div class="mp-row"><button class="mp-btn" id="mpClose">Close</button></div>';
     h += '</div>'; panel.innerHTML = h;
     var q = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
-    q('mpClose', backToRace); q('mpClaim', function () { claimParty(true); }); q('mpUnclaim', function () { claimParty(false); }); q('mpBegin', startSetup); q('mpGo', function () { if (partyId() === me.id) hostStartRound(); }); q('mpLeave', function () { leaveRoom(); });
+    q('mpClose', backToRace); q('mpReady', function () { setReady(!isReady(players[me.id] || {})); }); q('mpLeave', function () { leaveRoom(); });
     q('mpCreate', function () { var n = cleanName($('mpName').value); if (!n) { tell('mpName', 'Type your name first.'); return; } joinRoom(rid4(), n); });
     q('mpQuick', function () { var n = cleanName($('mpName').value); if (!n) { tell('mpName', 'Type your name first.'); return; } joinRoom('PUBLIC', n); });
     q('mpJoin', function () { var n = cleanName($('mpName').value), c = cleanCode($('mpJoinCode').value); if (!n) { tell('mpName', 'Type your name first.'); return; } if (c.length < 4) { tell('mpJoinCode', 'A room code has at least 4 letters.'); return; } joinRoom(c, n); if (room) { room.byCode = true; renderPanel(); } });
@@ -468,7 +449,7 @@
     });
     [['mpLen', 'len', 'skysurf_mp_len'], ['mpDiff', 'diff', 'skysurf_mp_diff'], ['mpDur', 'dur', 'skysurf_mp_dur'], ['mpWorld', 'world', 'skysurf_mp_world']].forEach(function (a) {
       var el = $(a[0]); if (!el) return; el.value = a[1] === 'world' ? hostPick().theme : String(opts[a[1]]); if (a[1] !== 'world' && el.value !== String(opts[a[1]])) el.selectedIndex = 1;
-      el.addEventListener('change', function () { opts[a[1]] = a[1] === 'dur' ? +el.value : el.value; lsSet(a[2], String(opts[a[1]])); });
+      el.addEventListener('change', function () { opts[a[1]] = a[1] === 'dur' ? +el.value : el.value; lsSet(a[2], String(opts[a[1]])); sendOpts(); el.blur(); });
     });
   }
   function standings() {
@@ -492,7 +473,7 @@
       var nxt = Math.max(0, nextAt() - now), way = onWay();
       h = '<div class="box"><h2>RESULTS</h2>';
       st.forEach(function (p, n) { h += '<div class="r' + (p.id === me.id ? ' me' : '') + '"><span>' + (n + 1) + '. ' + esc(p.name) + '</span><span>' + fmt(p.best) + '</span></div>'; });
-      h += '<div class="f">' + (way.length ? (way.length === 1 ? esc(way[0].name) + ' is finishing the last run' : way.length + ' players are finishing their last run') : S ? 'The party host picks the next track' : nxt > 0 ? 'Next track in ' + Math.ceil(nxt / 1000) + 's' : 'Next track starting…') + ' · Esc menu → Multiplayer to leave</div></div>';
+      h += '<div class="f">' + (way.length ? (way.length === 1 ? esc(way[0].name) + ' is finishing the last run' : way.length + ' players are finishing their last run') : nxt > 0 ? 'Next track in ' + Math.ceil(nxt / 1000) + 's' : 'Next track starting…') + ' · Esc menu → Multiplayer to leave</div></div>';
       resEl.innerHTML = h;
     }
     renderBig();
@@ -521,10 +502,10 @@
       if (ph === 'racing' && window.__g && onMapReady()) { try { window.__g.restartRun(); } catch (e) {} }
       wasPhase = ph; renderPanel();
     }
-    pollRun(); trackRun(); quickLogic(now); if (!room) return;
+    pollRun(); trackRun(); readyLogic();
     if (now - lastSend >= SEND_MS) { lastSend = now; var ov = $('overlay'); if (!ov || ov.style.display === 'none') sendPos(); }
-    if (leads() && room.status === 'joined') {
-      if (ph === 'results' && !S && lastAutoRid !== R.rid && now >= nextAt() && !onWay().length) { lastAutoRid = R.rid; hostStartRound(); }
+    if (isHost() && room.status === 'joined') {
+      if (ph === 'results' && lastAutoRid !== R.rid && now >= nextAt() && !onWay().length) { lastAutoRid = R.rid; hostStartRound(); }
     }
     renderHud();
   }
@@ -548,8 +529,8 @@
     var rr = st0.round; me.id = st0.id;
     R = rr && rr.rid && isFinite(+rr.startAt) && isFinite(+rr.endAt) ? { rid: String(rr.rid), seed: rr.seed, len: rr.len, diff: rr.diff, dur: +rr.dur || DEFAULT_DUR, map: typeof rr.map === 'string' && validMap(rr.map) ? rr.map : 'random', theme: typeof rr.theme === 'string' ? rr.theme : '', startAt: +rr.startAt, endAt: +rr.endAt, over: Date.now() > +rr.endAt ? Date.now() - RESULTS_MS + 4000 : 0 } : null; /* the first seconds show who is still on the way */
     var keepR = R, keepB = +st0.best || 0; prevMapKeep = st0.prevMap || ''; prevThemeKeep = st0.prevTheme || '';
-    joinRoom(st0.code, st0.name, +st0.joinedAt || 0, +st0.claim || 0);   /* resets round state, so restore it afterwards */
+    joinRoom(st0.code, st0.name, +st0.joinedAt || 0);   /* resets round state, so restore it afterwards */
     R = keepR; myBest = keepB; wasPhase = phase(); if (R && myBest) players[me.id].best = myBest; save();
   }
-  window.Multiplayer = { open: openPanel, close: closePanel, racing: racing, look: function () { return room && me.id ? { color: colorFor(me.id), key: me.id } : null; } /* how the others see you */, leave: function () { leaveRoom(); }, state: function () { return { room: room && room.code, phase: phase(), host: leads(), party: partyId(), setup: !!S, round: R, players: Object.keys(players).length, myBest: myBest }; } };
+  window.Multiplayer = { open: openPanel, close: closePanel, racing: racing, look: function () { return room && me.id ? { color: colorFor(me.id), key: me.id } : null; } /* how the others see you */, leave: function () { leaveRoom(); }, state: function () { return { room: room && room.code, phase: phase(), host: isHost(), ready: room ? readies() : 0, need: need(), opts: [opts.len, opts.diff, opts.dur, opts.world], round: R, players: Object.keys(players).length, myBest: myBest }; } };
 })();

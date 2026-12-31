@@ -2,7 +2,7 @@
 """Whole family race cups with 18 pretend players, from the first screen to the podium. Two of them are complete copies of the game (a Spanish phone and an
 English computer) that click through every screen and ride with the real physics; 16 are small pages with the real rules, race and connection, which ride
 recorded rides (shots/cup_rides.json, made by cup_rides.py). The online service is a pretend one, with the limit of the free plan: more than 100 messages in a second and everybody is cut off.
-  python3 tools/test/cup.py [cups] [direct | blocked | trouble] [people]      blocked: no phone reaches another one. trouble: people drop out, come back, arrive late, the host leaves
+  python3 tools/test/cup.py [cups] [direct | blocked | trouble] [people]      blocked: no phone reaches another one. trouble: people drop out, come back, arrive late, the computer leaves
 A cup takes about 6 minutes. Pictures: shots/cup_*.png"""
 import re
 from cup_net import *
@@ -61,19 +61,24 @@ def main():
             B.js("localStorage.skysurf_kidtut='1'"); tap(B, '#famBtn'); B.page.wait_for_timeout(700); B.page.fill('#rcName', 'Grandpa Joe'); pic(B, '03_name_en'); tap(B, '#rcUi [data-a=enter]'); until(B, "!!document.querySelector('.rc-lob')", 25, 'the computer is in the waiting room too')
             # ---- 16 others
             br = p.chromium.launch(channel='chromium', args=FLAGS + ['--disable-features=WebRtcHideLocalIpsWithMdns', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']); base = A.url.split('/index.html')[0]; bots = []; berr = []
+            MANY_HERE = lambda: A.js('Race.people().length')
             def newbot(k, name=None):
                 pg = br.new_context().new_page(); pg.on('pageerror', lambda e: berr.append(str(e)[:200])); pg.goto(base + '/version.json'); pg.evaluate(BOT, {'rides': rides, 'k': k, 'nortc': nort, 'pace': .8 - .02 * (k % 14)})
                 for f in ('rules', 'net', 'race'): pg.add_script_tag(url=f'/race/{f}.js')
                 pg.evaluate("([n,c])=>Race.join({name:n,color:c}).then(()=>{Race.setTut()})", [name or NAMES[k], k % 12]); return pg
             for k in range(MANY - 2 - (1 if MODE == 'trouble' else 0)): bots.append(newbot(k))
             until(A, f"Race.people().length==={MANY - (1 if MODE == 'trouble' else 0)}", 40, 'everybody is in the waiting room'); A.page.wait_for_timeout(6000); pic(A, '05_waiting'); pic(B, '05_waiting_en')
-            ok('nobody but the host can start', not B.js('Race.start()')); tap(B, '[data-a=uk]'); t1 = time.time(); until(B, 'Race.me().host', 10 if MODE == 'blocked' else 3, 'the flag'); note(f'the flag took {time.time() - t1:.1f} s'); chip('waiting room'); ok('one tap on the flag makes the computer the host', B.js('Race.me().host')); tap(A, '[data-a=uk]'); A.page.wait_for_timeout(1200); ok('the second tap on it does nothing', not A.js('Race.me().host') and B.js('Race.me().host')); pic(B, '06_host')
+            chip('waiting room'); J = lambda pg: pg.evaluate('Race.count()'); all0 = J(A.page); ok('80 % have to be ready', all0['need'] == -(-MANY_HERE() * 4 // 5) and not all0['ready'], all0)
+            tap(A, '.rc-foot [data-a=ready]'); A.page.wait_for_timeout(1500); ok('one tap on Ready, and everybody sees it', A.js('Race.me().ready') and J(B.page)['ready'] == 1, J(B.page)); pic(A, '06_ready'); pic(B, '06_ready_en')
+            tap(A, '.rc-foot [data-a=ready]'); A.page.wait_for_timeout(1500); ok('and one more tap takes it back', J(B.page)['ready'] == 0); tap(A, '.rc-foot [data-a=ready]')
             A.js(PILOT, {'height': .4, 'lag': 0, 'keys': True}); B.js(PILOT, {'height': .3, 'lag': 12}); C = lambda: [x for x in [A.page, B.page] + bots]; winners = []
             def state(pg): return pg.evaluate("(()=>{const s=Race.state(),m=Race.me();return s?{phase:s.phase,round:s.round,alive:s.alive,out:s.out,ranks:s.ranks,names:s.names,places:s.places,role:m&&m.role,cup:s.cup,rounds:s.rounds,host:s.host,fin:s.fin}:null})()")
             for cup in range(CUPS):
                 since = time.time()
-                if cup == 0: tap(B, '.rc-foot [data-a=start]'); B.page.wait_for_timeout(500); pic(B, '07_start_question'); B.page.click('#rcUi >> text=/^Start/ >> nth=-1', timeout=8000)
-                else: B.js('Race.claimHost()'); until(B, 'Race.me().host', 10, 'the flag again'); ok('another cup', B.js('Race.start()'))
+                if cup: tap(A, '.rp-again')
+                want_r = J(A.page)['need']; [b.evaluate('Race.ready()') for b in bots[:want_r - 2]]; A.page.wait_for_timeout(6000); s = J(A.page); ok('one too few: nothing starts', s['ready'] == want_r - 1 and s['left'] < 0 and A.js("/lobby|podium/.test(Race.state().phase)"), s)
+                if cup: pic(A, '14_podium_ready')
+                bots[want_r - 2].evaluate('Race.ready()'); until(A, 'Race.count().left>0', 6, '80 % are ready: it counts down'); pic(A, '07_countdown_lobby' if not cup else '15_podium_count')
                 if not until(A, "Race.state()&&Race.state().phase!=='lobby'&&Race.state().phase!=='podium'", 20, 'the cup begins'): break
                 s = state(A.page); want = A.js(f'RaceRules.places({len(s["alive"])})'); note(f'cup {cup + 1}: {len(s["alive"])} people, places {want}')
                 r = 0; host_gone = False
@@ -89,7 +94,7 @@ def main():
                         B.page.locator('[data-k=fire]').first.click(timeout=5000); A.page.wait_for_timeout(700); pic(A, '11_cheer_arrives'); pic(B, '11_watching_and_cheer')
                     if MODE == 'trouble' and cup == 0:
                         if r == 0: bots[3].context.set_offline(True) if False else bots[3].close(); bots.pop(3); bots.append(newbot(17, 'Tarde')); note('one closes the game, one arrives late')
-                        if r == 1: B.js('Race.leave()'); host_gone = True; note('the host leaves'); A.page.wait_for_timeout(1500); ok('the flag is free again', not state(A.page)['host'])
+                        if r == 1: B.js('Race.leave()'); host_gone = True; note('the computer leaves'); A.page.wait_for_timeout(1500)
                         if r == 1: bots[1].evaluate("Race.leave()"); note('one more leaves')
                     until(A, "r=>{const s=Race.state();return s.phase==='podium'||s.phase==='result'||s.round>r}", 260, f'round {r + 1} ends', r); A.page.wait_for_timeout(1800); s = state(A.page)
                     if MODE == 'trouble' and r == 0: ok('who arrives late watches', state(bots[-1])['role'] == 'late', state(bots[-1])['role'])

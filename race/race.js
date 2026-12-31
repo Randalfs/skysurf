@@ -4,7 +4,7 @@
    side; that fades away in the first seconds of the ride. Nobody has a longer or a higher way. */
 (function () {
   'use strict';
-  var RR = window.RaceRules, TOPIC = 'skysurf-family-1', STORE = 'skysurf_race', KINDS = ['clap', 'fire', 'heart', 'wow'], FADE = 2600, COAST = 1400;
+  var RR = window.RaceRules, TOPIC = 'skysurf-friends-2', STORE = 'skysurf_race', KINDS = ['clap', 'fire', 'heart', 'wow'], FADE = 2600, COAST = 1400;
   var on = {}, me = null, B = null, people = [], net = 'closed', joined = false, engaged = false, prev = null, waiting = null, wired = false, timer = 0, raf = 0;
   var have = { map: '', world: '' }, loading = false, tries = 0, tryAt = 0, fin0 = 500;       /* the track that stands */
   var ride = null, watching = null, lastSave = 0, comeback = null, cheers = {}, cheered = -1e9, tab = null, tabAt = 0, viewOn = '', wasOnline = {};
@@ -172,12 +172,12 @@
   function whoOf(m) { return m && typeof m.who === 'string' && /^[abc]$/.test(m.who) ? m.who : ''; } /* the character somebody rides as (characters.js) */
   function person(id) { return people.filter(function (p) { return p.id === id; })[0]; }
   function list() {
-    var s = state(), l = people.filter(function (p) { return !s || !has(s.ban, p.id); }).map(function (p) { return { id: p.id, name: RR.cleanName(p.meta.name), color: RR.cleanColor(p.meta.color), tut: p.id === me.id ? me.tut : !!p.meta.tut, who: whoOf(p.meta), online: !(B && B.gone(p.id)), direct: p.id === me.id || !!RaceNet.direct(p.id) }; });
+    var s = state(), l = people.filter(function (p) { return !s || !has(s.ban, p.id); }).map(function (p) { return { id: p.id, name: RR.cleanName(p.meta.name), color: RR.cleanColor(p.meta.color), tut: p.id === me.id ? me.tut : !!p.meta.tut, who: whoOf(p.meta), ready: !!B && B.isReady(p.id), online: !(B && B.gone(p.id)), direct: p.id === me.id || !!RaceNet.direct(p.id) }; });
     if (s && s.cup) Object.keys(s.names).forEach(function (id) { if (!person(id) && !has(s.ban, id)) l.push({ id: id, name: s.names[id][0], color: s.names[id][1], tut: true, online: false, direct: false }); }); return l;
   }
   function self() {
     if (!me) return null; var s = state(), role = !s || s.phase === 'lobby' ? 'racer' : !s.names[me.id] ? 'late' : has(s.alive, me.id) ? 'racer' : 'out';
-    return { id: me.id, name: me.name, color: me.color, role: role, tut: me.tut, referee: !!B && B.referee(), host: !!s && s.host === me.id, riding: rides() && ride.state !== 'done', finished: !!B && B.finishTime() || 0 };
+    return { id: me.id, name: me.name, color: me.color, role: role, tut: me.tut, ready: !!B && B.isReady(me.id), referee: !!B && B.referee(), host: !!s && s.host === me.id, riding: rides() && ride.state !== 'done', finished: !!B && B.finishTime() || 0 };
   }
   function cheer(kind, n, to) {
     if (!me || !has(KINDS, kind)) return false; var t = performance.now(); if (t - cheered < 700) return false; cheered = t; n = Math.max(1, Math.min(20, n | 0 || 1)); to = to || watching || null; RaceNet.send('cheer', { k: kind, n: n, to: to }, { lossy: true }); emit('cheer', { from: me.id, kind: kind, n: n, to: to }); return true;
@@ -187,7 +187,7 @@
   var Race = window.Race = {
     TOPIC: TOPIC, join: join, leave: function () { return quit('self'); }, on: function (ev, f) { (on[ev] = on[ev] || []).push(f); }, off: function (ev, f) { on[ev] = (on[ev] || []).filter(function (q) { return q !== f; }); },
     state: state, me: self, people: function () { return me ? list() : []; }, table: function () { return me ? table() : []; },
-    claimHost: function () { return !!B && B.claim(); }, dropHost: function () { if (B) B.free(); }, start: function () { return !!B && B.command({ do: 'start' }); }, pause: function (y) { return !!B && B.command({ do: 'pause', on: y !== false }); }, stop: function () { return !!B && B.command({ do: 'stop' }); }, kick: function (id) { return !!B && id !== me.id && B.command({ do: 'kick', id: id }); },
+    claimHost: function () { return !!B && B.claim(); }, dropHost: function () { if (B) B.free(); }, ready: function (y) { var ok = !!B && B.ready(y !== false); if (ok) emit('people', list()); return ok; }, count: function () { return B ? B.count() : { here: 0, ready: 0, need: 2, left: -1 }; }, pause: function (y) { return !!B && B.command({ do: 'pause', on: y !== false }); }, stop: function () { return !!B && B.command({ do: 'stop' }); }, kick: function (id) { return !!B && id !== me.id && B.command({ do: 'kick', id: id }); },
     cheer: cheer, watch: watch, watching: function () { return watching; }, setTut: function () { if (!me || me.tut) return; me.tut = true; RaceNet.setMeta(meta()); people = people.map(function (p) { return p.id === me.id ? { id: p.id, meta: meta(), joinedAt: p.joinedAt } : p; }); save(); emit('people', list()); beat(); },
     status: function () { return net; }, now: function () { return me ? now() : Date.now(); }, _ride: function () { return ride; }
   };
